@@ -34,26 +34,26 @@ type NavigationProp = NativeStackNavigationProp<FAManagementStackParamList, 'For
 type RouteProps = RouteProp<FAManagementStackParamList, 'FormTemplateDetail'>;
 
 // 实体类型显示名称映射
-const ENTITY_TYPE_LABELS: Record<EntityType, { zh: string; en: string; icon: string; color: string }> = {
-  QUALITY_CHECK: { zh: '质检表单', en: 'Quality Check', icon: 'clipboard-check', color: '#52c41a' },
-  MATERIAL_BATCH: { zh: '原料批次', en: 'Material Batch', icon: 'package-variant', color: '#1890ff' },
-  PROCESSING_BATCH: { zh: '生产批次', en: 'Processing Batch', icon: 'cog', color: '#722ed1' },
-  SHIPMENT: { zh: '出货记录', en: 'Shipment', icon: 'truck-delivery', color: '#fa8c16' },
-  EQUIPMENT: { zh: '设备信息', en: 'Equipment', icon: 'tools', color: '#13c2c2' },
-  DISPOSAL_RECORD: { zh: '报废记录', en: 'Disposal Record', icon: 'delete', color: '#f5222d' },
-  PRODUCT_TYPE: { zh: '产品类型', en: 'Product Type', icon: 'barcode', color: '#2196f3' },
-  PRODUCTION_PLAN: { zh: '生产计划', en: 'Production Plan', icon: 'calendar-clock', color: '#ff9800' },
-  SCALE_DEVICE: { zh: '电子秤设备', en: 'Scale Device', icon: 'scale', color: '#607d8b' },
-  SCALE_PROTOCOL: { zh: '电子秤协议', en: 'Scale Protocol', icon: 'file-document-outline', color: '#795548' },
-  ISAPI_DEVICE: { zh: 'ISAPI设备', en: 'ISAPI Device', icon: 'video', color: '#9c27b0' },
-  RAW_MATERIAL_TYPE: { zh: '原料类型', en: 'Raw Material Type', icon: 'package-variant-closed', color: '#00897b' },
-  PURCHASE_ORDER: { zh: '采购订单', en: 'Purchase Order', icon: 'file-document-edit', color: '#5c6bc0' },
+const ENTITY_TYPE_LABELS: Record<EntityType, { labelKey: string; icon: string; color: string }> = {
+  QUALITY_CHECK: { labelKey: 'formTemplate.entityTypes.QUALITY_CHECK', icon: 'clipboard-check', color: '#52c41a' },
+  MATERIAL_BATCH: { labelKey: 'formTemplate.entityTypes.MATERIAL_BATCH', icon: 'package-variant', color: '#1890ff' },
+  PROCESSING_BATCH: { labelKey: 'formTemplate.entityTypes.PROCESSING_BATCH', icon: 'cog', color: '#722ed1' },
+  SHIPMENT: { labelKey: 'formTemplate.entityTypes.SHIPMENT', icon: 'truck-delivery', color: '#fa8c16' },
+  EQUIPMENT: { labelKey: 'formTemplate.entityTypes.EQUIPMENT', icon: 'tools', color: '#13c2c2' },
+  DISPOSAL_RECORD: { labelKey: 'formTemplate.entityTypes.DISPOSAL_RECORD', icon: 'delete', color: '#f5222d' },
+  PRODUCT_TYPE: { labelKey: 'formTemplate.entityTypes.PRODUCT_TYPE', icon: 'barcode', color: '#2196f3' },
+  PRODUCTION_PLAN: { labelKey: 'formTemplate.entityTypes.PRODUCTION_PLAN', icon: 'calendar-clock', color: '#ff9800' },
+  SCALE_DEVICE: { labelKey: 'formTemplate.entityTypes.SCALE_DEVICE', icon: 'scale', color: '#607d8b' },
+  SCALE_PROTOCOL: { labelKey: 'formTemplate.entityTypes.SCALE_PROTOCOL', icon: 'file-document-outline', color: '#795548' },
+  ISAPI_DEVICE: { labelKey: 'formTemplate.entityTypes.ISAPI_DEVICE', icon: 'video', color: '#9c27b0' },
+  RAW_MATERIAL_TYPE: { labelKey: 'formTemplate.entityTypes.RAW_MATERIAL_TYPE', icon: 'package-variant-closed', color: '#00897b' },
+  PURCHASE_ORDER: { labelKey: 'formTemplate.entityTypes.PURCHASE_ORDER', icon: 'file-document-edit', color: '#5c6bc0' },
 };
 
 type TabType = 'fields' | 'preview' | 'history';
 
 // 生成示例数据
-function generateSampleData(schema: FormSchema): Record<string, unknown> {
+function generateSampleData(schema: FormSchema, sampleText: string): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   const properties = schema.properties || {};
 
@@ -76,7 +76,7 @@ function generateSampleData(schema: FormSchema): Record<string, unknown> {
     } else if (fieldType === 'boolean') {
       data[key] = true;
     } else {
-      data[key] = config.title || '示例文本';
+      data[key] = config.title || sampleText;
     }
   });
 
@@ -109,7 +109,6 @@ export function FormTemplateDetailScreen() {
   const route = useRoute<RouteProps>();
   const { entityType } = route.params;
   const { t, i18n } = useTranslation('home');
-  const isZh = i18n.language.startsWith('zh');
   const config = ENTITY_TYPE_LABELS[entityType as EntityType];
 
   const [template, setTemplate] = useState<FormTemplate | null>(null);
@@ -139,8 +138,8 @@ export function FormTemplateDetailScreen() {
   // 示例数据
   const sampleData = useMemo(() => {
     if (!parsedSchema) return {};
-    return generateSampleData(parsedSchema);
-  }, [parsedSchema]);
+    return generateSampleData(parsedSchema, t('formTemplate.detailExtra.sampleText'));
+  }, [parsedSchema, t]);
 
   const loadTemplate = useCallback(async () => {
     try {
@@ -192,23 +191,21 @@ export function FormTemplateDetailScreen() {
     if (!template?.id) return;
 
     Alert.alert(
-      isZh ? '确认回滚' : 'Confirm Rollback',
-      isZh
-        ? `确定要回滚到版本 ${version} 吗？当前配置将被覆盖。`
-        : `Are you sure to rollback to version ${version}? Current config will be overwritten.`,
+      t('formTemplate.detail.confirmRollback'),
+      t('formTemplate.detailExtra.rollbackOverwriteMessage', { version }),
       [
-        { text: isZh ? '取消' : 'Cancel', style: 'cancel' },
+        { text: t('formTemplate.detail.cancel'), style: 'cancel' },
         {
-          text: isZh ? '确认回滚' : 'Confirm',
+          text: t('formTemplate.detailExtra.confirmRollbackAction'),
           style: 'destructive',
           onPress: async () => {
             try {
               setRollbackLoading(true);
               await formTemplateApiClient.rollbackToVersion(template.id, version);
-              Alert.alert(isZh ? '成功' : 'Success', isZh ? '回滚成功' : 'Rollback successful');
+              Alert.alert(t('formTemplate.detailExtra.success'), t('formTemplate.detailExtra.rollbackOk'));
               loadData(true);
             } catch (error) {
-              Alert.alert(isZh ? '回滚失败' : 'Rollback Failed', String(error));
+              Alert.alert(t('formTemplate.detailExtra.rollbackFailedTitle'), String(error));
             } finally {
               setRollbackLoading(false);
             }
@@ -216,7 +213,7 @@ export function FormTemplateDetailScreen() {
         },
       ]
     );
-  }, [template?.id, isZh, loadData]);
+  }, [template?.id, t, loadData]);
 
   const handleGoBack = () => {
     navigation.goBack();
@@ -246,7 +243,7 @@ export function FormTemplateDetailScreen() {
             <View style={[styles.headerIcon, { backgroundColor: config.color + '15' }]}>
               <Icon source={config.icon} size={20} color={config.color} />
             </View>
-            <Text style={styles.headerTitle}>{isZh ? config.zh : config.en}</Text>
+            <Text style={styles.headerTitle}>{t(config.labelKey)}</Text>
           </View>
           {hasTemplate && (
             <View style={styles.headerMeta}>
@@ -260,7 +257,7 @@ export function FormTemplateDetailScreen() {
                   color: template.source === 'AI_ASSISTANT' ? '#1890ff' : '#52c41a',
                 }}
               >
-                {template.source === 'AI_ASSISTANT' ? 'AI' : isZh ? '手动' : 'Manual'}
+                {String(template.source === 'AI_ASSISTANT' ? 'AI' : t('formTemplate.detailExtra.manual'))}
               </Chip>
               <Text style={styles.versionBadge}>v{template.version}</Text>
             </View>
@@ -275,7 +272,7 @@ export function FormTemplateDetailScreen() {
           onPress={() => setActiveTab('fields')}
         >
           <Text style={[styles.tabText, activeTab === 'fields' && styles.tabTextActive]}>
-            {isZh ? '字段列表' : 'Fields'}
+            {t('formTemplate.detailExtra.tabFields')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -290,7 +287,7 @@ export function FormTemplateDetailScreen() {
               !hasTemplate && styles.tabTextDisabled,
             ]}
           >
-            {isZh ? '表单预览' : 'Preview'}
+            {t('formTemplate.detailExtra.tabPreview')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -305,7 +302,7 @@ export function FormTemplateDetailScreen() {
               !hasTemplate && styles.tabTextDisabled,
             ]}
           >
-            {isZh ? '版本历史' : 'History'}
+            {t('formTemplate.detailExtra.tabHistory')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -321,19 +318,17 @@ export function FormTemplateDetailScreen() {
           <View style={styles.emptyContainer}>
             <Icon source="file-document-outline" size={64} color="#ccc" />
             <Text style={styles.emptyTitle}>
-              {isZh ? '暂无自定义配置' : 'No Custom Config'}
+              {t('formTemplate.detail.noCustomConfig')}
             </Text>
             <Text style={styles.emptySubtitle}>
-              {isZh
-                ? '该表单使用系统默认字段，您可以通过 AI 助手添加自定义字段'
-                : 'This form uses default fields. You can add custom fields via AI Assistant'}
+              {t('formTemplate.detailExtra.noCustomSubtitle')}
             </Text>
             <Button
               mode="contained"
               style={styles.addButton}
               onPress={() => navigation.navigate('SchemaConfig')}
             >
-              {isZh ? '前往 AI 配置' : 'Go to AI Config'}
+              {t('formTemplate.detailExtra.goToAiConfig')}
             </Button>
           </View>
         )}
@@ -343,7 +338,7 @@ export function FormTemplateDetailScreen() {
           <View style={styles.fieldListContainer}>
             <View style={styles.fieldListHeader}>
               <Text style={styles.fieldListTitle}>
-                {isZh ? `共 ${fields.length} 个自定义字段` : `${fields.length} Custom Fields`}
+                {t('formTemplate.detailExtra.totalCustomFields', { count: fields.length })}
               </Text>
             </View>
             {fields.map((field, index) => (
@@ -371,7 +366,7 @@ export function FormTemplateDetailScreen() {
             <View style={styles.previewHeader}>
               <Icon source="eye" size={16} color="#1d39c4" />
               <Text style={styles.previewHint}>
-                {isZh ? '预览模式 - 仅供查看表单布局' : 'Preview mode - View form layout only'}
+                {t('formTemplate.detail.previewHint')}
               </Text>
             </View>
             <View style={styles.previewContent}>
@@ -392,14 +387,14 @@ export function FormTemplateDetailScreen() {
               <View style={styles.historyLoading}>
                 <ActivityIndicator size="small" color="#667eea" />
                 <Text style={styles.historyLoadingText}>
-                  {isZh ? '加载版本历史...' : 'Loading history...'}
+                  {t('formTemplate.detailExtra.loadingHistory')}
                 </Text>
               </View>
             ) : versions.length === 0 ? (
               <View style={styles.historyEmpty}>
                 <Icon source="history" size={48} color="#ccc" />
                 <Text style={styles.historyEmptyText}>
-                  {isZh ? '暂无版本历史' : 'No version history'}
+                  {t('formTemplate.detail.noVersions')}
                 </Text>
               </View>
             ) : (
@@ -422,12 +417,12 @@ export function FormTemplateDetailScreen() {
                           style={styles.currentChip}
                           textStyle={{ fontSize: 10, color: '#52c41a' }}
                         >
-                          {isZh ? '当前' : 'Current'}
+                          {String(t('formTemplate.detail.currentTag'))}
                         </Chip>
                       )}
                     </View>
                     <Text style={styles.versionDate}>
-                      {new Date(version.createdAt).toLocaleString(isZh ? 'zh-CN' : 'en-US')}
+                      {new Date(version.createdAt).toLocaleString(i18n.language)}
                     </Text>
                     {version.changeSummary && (
                       <Text style={styles.versionSummary}>{version.changeSummary}</Text>
@@ -440,7 +435,7 @@ export function FormTemplateDetailScreen() {
                       >
                         <Icon source="backup-restore" size={14} color="#667eea" />
                         <Text style={styles.rollbackText}>
-                          {isZh ? '回滚到此版本' : 'Rollback'}
+                          {t('formTemplate.detailExtra.rollbackToVersion')}
                         </Text>
                       </TouchableOpacity>
                     )}

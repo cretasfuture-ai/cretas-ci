@@ -1302,6 +1302,42 @@
       "loadFailed": "加载模版详情失败",
       "formPreview": "表单预览",
       "previewHint": "预览模式 - 仅供查看表单布局"
+    },
+    "entityTypes": {
+      "QUALITY_CHECK": "质检表单",
+      "MATERIAL_BATCH": "原料批次",
+      "PROCESSING_BATCH": "生产批次",
+      "SHIPMENT": "发货记录",
+      "EQUIPMENT": "设备信息",
+      "DISPOSAL_RECORD": "报废记录",
+      "PRODUCT_TYPE": "产品类型",
+      "PRODUCTION_PLAN": "生产计划",
+      "SCALE_DEVICE": "电子秤设备",
+      "SCALE_PROTOCOL": "电子秤协议",
+      "ISAPI_DEVICE": "ISAPI设备",
+      "RAW_MATERIAL_TYPE": "原料类型",
+      "PURCHASE_ORDER": "采购订单"
+    },
+    "customFieldsCount": "{{count}} 个自定义字段",
+    "loadFailedTitle": "加载失败",
+    "loadFailedMessage": "无法加载模版列表，请稍后重试",
+    "loading": "加载中...",
+    "detailExtra": {
+      "sampleText": "示例文本",
+      "rollbackOverwriteMessage": "确定要回滚到版本 {{version}} 吗？当前配置将被覆盖。",
+      "confirmRollbackAction": "确认回滚",
+      "success": "成功",
+      "rollbackOk": "回滚成功",
+      "rollbackFailedTitle": "回滚失败",
+      "manual": "手动",
+      "tabFields": "字段列表",
+      "tabPreview": "表单预览",
+      "tabHistory": "版本历史",
+      "noCustomSubtitle": "该表单使用系统默认字段，您可以通过 AI 助手添加自定义字段",
+      "goToAiConfig": "前往 AI 配置",
+      "totalCustomFields": "共 {{count}} 个自定义字段",
+      "loadingHistory": "加载版本历史...",
+      "rollbackToVersion": "回滚到此版本"
     }
   },
   "productTypeSchemaConfig": {
@@ -1433,5 +1469,93 @@
     "showModule": "显示模块",
     "moduleSize": "模块大小",
     "moduleConfig": "模块配置"
+  },
+  "faIntentView": {
+    "groups": {
+      "QUERY": "查询类意图",
+      "DATA_OP": "数据操作类",
+      "EQUIPMENT": "设备类",
+      "SHIPMENT": "发货类",
+      "CRM": "客户类",
+      "QUALITY": "质量类",
+      "HR": "人事类",
+      "REPORT": "报告/分析类",
+      "ALERT": "告警类意图",
+      "FORM": "表单类",
+      "SCHEDULE": "排程类",
+      "SYSTEM": "系统/配置类",
+      "OTHER": "其他"
+    },
+    "priority": {
+      "1": "P0 紧急",
+      "2": "P1 高",
+      "3": "P2 中",
+      "4": "P3 低"
+    },
+    "sensitivity": {
+      "HIGH": "高敏感",
+      "MEDIUM": "中敏感",
+      "LOW": "低敏感"
+    },
+    "loadError": "加载意图配置失败，请稍后重试",
+    "disabled": "已禁用",
+    "operationRead": "只读",
+    "operationWrite": "写入",
+    "viewDetail": "点击查看详情",
+    "loading": "加载中...",
+    "totalIntents": "总意图数",
+    "enabledCount": "已启用",
+    "categoryCount": "分类数",
+    "infoBanner": "意图配置由平台管理员统一管理，此处仅供查看",
+    "empty": "暂无意图配置"
+  },
+  "aiLayoutAssistant": {
+    "presets": {
+      "minimal": {
+        "name": "简洁高效",
+        "description": "突出核心指标，减少视觉干扰"
+      },
+      "dataIntensive": {
+        "name": "数据密集",
+        "description": "展示更多数据和统计信息"
+      },
+      "actionFocused": {
+        "name": "操作优先",
+        "description": "快捷操作放在显眼位置"
+      }
+    },
+    "commands": {
+      "statsTop": {
+        "label": "把统计放到最上面",
+        "prompt": "把统计网格模块移动到页面最顶部，作为第一个显示的模块"
+      },
+      "hideDev": {
+        "label": "隐藏开发者工具",
+        "prompt": "隐藏开发者工具模块，不在首页显示"
+      },
+      "enlargeAi": {
+        "label": "放大AI洞察卡片",
+        "prompt": "放大AI洞察卡片，让它占据更大的空间，更突出显示"
+      },
+      "compactMode": {
+        "label": "紧凑模式",
+        "prompt": "让所有模块更紧凑，减少空白间距，在一屏内显示更多信息"
+      }
+    },
+    "previewTitle": "布局预览",
+    "cancel": "取消",
+    "applyLayout": "应用布局",
+    "clarificationTitle": "请补充以下信息：",
+    "layoutGenerated": "布局已生成，请查看预览。",
+    "generateError": "抱歉，生成布局时遇到问题，请稍后重试。",
+    "networkError": "网络连接失败，请检查网络后重试。",
+    "presetPrompt": "使用\"{{name}}\"风格重新设计首页布局。{{description}}",
+    "thinking": "AI正在思考...",
+    "suggestionsTitle": "你可能还想：",
+    "headerTitle": "AI布局助手",
+    "headerSubtitle": "用自然语言描述你想要的布局",
+    "sectionPresets": "选择风格预设",
+    "sectionCommands": "快捷指令",
+    "inputPlaceholder": "描述你想要的布局..."
   }
 }

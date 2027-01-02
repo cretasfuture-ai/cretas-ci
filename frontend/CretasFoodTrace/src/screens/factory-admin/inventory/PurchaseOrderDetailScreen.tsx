@@ -3,6 +3,7 @@ import { View, StyleSheet, ScrollView } from 'react-native';
 import { Text, Appbar, Card, Chip, Button, ActivityIndicator, DataTable, Divider } from 'react-native-paper';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { FAManagementStackParamList } from '../../../types/navigation';
 import { purchaseApiClient, PurchaseOrder } from '../../../services/api/purchaseApiClient';
 import { formatVisibleOrderAmount } from '../../../utils/visibleOrderAmount';
@@ -20,6 +21,7 @@ type Nav = NativeStackNavigationProp<FAManagementStackParamList>;
 // ⛔ 不要在这里再抄一份 STATUS_MAP (见该文件顶部的背景说明)。
 
 export default function PurchaseOrderDetailScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((state) => state.user);
   const isOperationsReadOnly = isMobileBusinessObserver(user);
@@ -37,8 +39,8 @@ export default function PurchaseOrderDetailScreen() {
   if (!orderId) {
     return (
       <MissingRouteParams
-        title="采购单详情"
-        hint="请从采购单列表点开一张单子进入。"
+        title={t('purchaseOrderDetail.title')}
+        hint={t('purchaseOrderDetail.missingHint')}
         onBack={() => navigation.goBack()}
       />
     );
@@ -49,7 +51,7 @@ export default function PurchaseOrderDetailScreen() {
       setLoading(true);
       const res = await purchaseApiClient.getOrder(orderId);
       if (res.success) setOrder(res.data);
-    } catch { appAlert('错误', '加载失败'); }
+    } catch { appAlert(t('purchaseOrderDetail.errorTitle'), t('purchaseOrderDetail.loadError')); }
     finally { setLoading(false); }
   };
 
@@ -57,11 +59,14 @@ export default function PurchaseOrderDetailScreen() {
     const currentUser = useAuthStore.getState().user;
     if (!currentUser || isMobileBusinessObserver(currentUser)) return;
     const actionLabels: Record<string, string> = {
-      submit: '提交审批', approve: '审批通过', reject: '驳回', cancel: '取消',
+      submit: t('purchaseOrderDetail.actions.submit'),
+      approve: t('purchaseOrderDetail.actions.approve'),
+      reject: t('purchaseOrderDetail.actions.reject'),
+      cancel: t('purchaseOrderDetail.actions.cancel'),
     };
-    appAlert('确认', `确认${actionLabels[action]}？`, [
-      { text: '取消', style: 'cancel' },
-      { text: '确定', onPress: async () => {
+    appAlert(t('purchaseOrderDetail.confirmTitle'), t('purchaseOrderDetail.confirmAction', { action: actionLabels[action] }), [
+      { text: t('purchaseOrderDetail.cancel'), style: 'cancel' },
+      { text: t('purchaseOrderDetail.confirm'), onPress: async () => {
         const currentUser = useAuthStore.getState().user;
         if (!currentUser || isMobileBusinessObserver(currentUser)) return;
         try {
@@ -72,8 +77,8 @@ export default function PurchaseOrderDetailScreen() {
             case 'reject': res = await purchaseApiClient.rejectOrder(orderId); break;
             case 'cancel': res = await purchaseApiClient.cancelOrder(orderId); break;
           }
-          if (res?.success) { appAlert('成功', '操作成功'); loadOrder(); }
-        } catch { appAlert('错误', '操作失败'); }
+          if (res?.success) { appAlert(t('purchaseOrderDetail.successTitle'), t('purchaseOrderDetail.actionSuccess')); loadOrder(); }
+        } catch { appAlert(t('purchaseOrderDetail.errorTitle'), t('purchaseOrderDetail.actionFailed')); }
       }},
     ]);
   };
@@ -83,8 +88,8 @@ export default function PurchaseOrderDetailScreen() {
     if (!order || !currentUser || isMobileBusinessObserver(currentUser)) return;
     // ⛔ 原本用 Alert.prompt —— iOS 专有 API, Android 上「编辑备注」是死按钮。
     appPrompt(
-      '编辑备注',
-      '修改采购单备注（其他字段请在Web端编辑）',
+      t('purchaseOrderDetail.editRemarkTitle'),
+      t('purchaseOrderDetail.editRemarkMessage'),
       async (newRemark) => {
           const currentUser = useAuthStore.getState().user;
           if (!currentUser || isMobileBusinessObserver(currentUser)) return;
@@ -92,7 +97,7 @@ export default function PurchaseOrderDetailScreen() {
             const items: { materialTypeId: string; quantity: number; unitPrice: number; unit: string }[] = [];
             for (const item of order.items || []) {
               if (item.unitPrice === null || !Number.isFinite(item.unitPrice)) {
-                appAlert('无法保存', '订单单价未提供，请刷新订单或联系有价格权限的管理员');
+                appAlert(t('purchaseOrderDetail.cannotSaveTitle'), t('purchaseOrderDetail.missingUnitPrice'));
                 return;
               }
               items.push({
@@ -110,24 +115,30 @@ export default function PurchaseOrderDetailScreen() {
               items,
               remark: newRemark || order.remark,
             });
-            if (res?.success) { appAlert('成功', '已更新'); loadOrder(); }
-          } catch { appAlert('更新失败', '请稍后重试，或在 Web 端修改备注'); }
+            if (res?.success) { appAlert(t('purchaseOrderDetail.successTitle'), t('purchaseOrderDetail.updated')); loadOrder(); }
+          } catch { appAlert(t('purchaseOrderDetail.updateFailedTitle'), t('purchaseOrderDetail.updateFailedMessage')); }
       },
-      { defaultValue: order.remark || '', placeholder: '填写备注', multiline: true, confirmText: '保存', required: false },
+      {
+        defaultValue: order.remark || '',
+        placeholder: t('purchaseOrderDetail.remarkPlaceholder'),
+        multiline: true,
+        confirmText: t('purchaseOrderDetail.save'),
+        required: false,
+      },
     );
   };
 
   if (loading) return (
     <View style={styles.container}>
-      <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title="采购单详情" /></Appbar.Header>
+      <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title={t('purchaseOrderDetail.title')} /></Appbar.Header>
       <ActivityIndicator style={styles.loader} size="large" />
     </View>
   );
 
   if (!order) return (
     <View style={styles.container}>
-      <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title="采购单详情" /></Appbar.Header>
-      <Text style={styles.empty}>订单不存在</Text>
+      <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title={t('purchaseOrderDetail.title')} /></Appbar.Header>
+      <Text style={styles.empty}>{t('purchaseOrderDetail.notFound')}</Text>
     </View>
   );
 
@@ -137,7 +148,7 @@ export default function PurchaseOrderDetailScreen() {
     <View style={styles.container}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="采购单详情" />
+        <Appbar.Content title={t('purchaseOrderDetail.title')} />
         <Appbar.Action icon="refresh" onPress={loadOrder} />
       </Appbar.Header>
 
@@ -147,28 +158,28 @@ export default function PurchaseOrderDetailScreen() {
           <Card.Content>
             <View style={styles.row}>
               <Text variant="titleMedium" style={styles.bold}>{order.orderNumber}</Text>
-              <Chip style={{ backgroundColor: status.color + '20' }} textStyle={{ color: status.color, fontSize: 12 }}>{status.label}</Chip>
+              <Chip style={{ backgroundColor: status.color + '20' }} textStyle={{ color: status.color, fontSize: 12 }}>{String(status.label)}</Chip>
             </View>
             <Divider style={styles.divider} />
-            <InfoRow label="供应商" value={order.supplierName || order.supplierId} />
-            <InfoRow label="总金额" value={formatVisibleOrderAmount(order.totalAmount)} valueStyle={styles.amountText} />
-            <InfoRow label="下单日期" value={order.orderDate} />
-            <InfoRow label="预计到货" value={order.expectedDeliveryDate || '-'} />
-            <InfoRow label="审批人" value={order.approvedBy || '-'} />
-            {order.remark ? <InfoRow label="备注" value={order.remark} /> : null}
+            <InfoRow label={t('purchaseOrderDetail.supplier')} value={order.supplierName || order.supplierId} />
+            <InfoRow label={t('purchaseOrderDetail.totalAmount')} value={formatVisibleOrderAmount(order.totalAmount)} valueStyle={styles.amountText} />
+            <InfoRow label={t('purchaseOrderDetail.orderDate')} value={order.orderDate} />
+            <InfoRow label={t('purchaseOrderDetail.expectedDelivery')} value={order.expectedDeliveryDate || '-'} />
+            <InfoRow label={t('purchaseOrderDetail.approvedBy')} value={order.approvedBy || '-'} />
+            {order.remark ? <InfoRow label={t('purchaseOrderDetail.remark')} value={order.remark} /> : null}
           </Card.Content>
         </Card>
 
         {/* 订单明细 */}
         <Card style={styles.card}>
-          <Card.Title title="订单明细" titleVariant="titleSmall" />
+          <Card.Title title={t('purchaseOrderDetail.itemsTitle')} titleVariant="titleSmall" />
           <Card.Content>
             <DataTable>
               <DataTable.Header>
-                <DataTable.Title>原料</DataTable.Title>
-                <DataTable.Title numeric>数量</DataTable.Title>
-                <DataTable.Title numeric>已收</DataTable.Title>
-                <DataTable.Title numeric>单价</DataTable.Title>
+                <DataTable.Title>{t('purchaseOrderDetail.colMaterial')}</DataTable.Title>
+                <DataTable.Title numeric>{t('purchaseOrderDetail.colQuantity')}</DataTable.Title>
+                <DataTable.Title numeric>{t('purchaseOrderDetail.colReceived')}</DataTable.Title>
+                <DataTable.Title numeric>{t('purchaseOrderDetail.colUnitPrice')}</DataTable.Title>
               </DataTable.Header>
               {(order.items || []).map((item, idx) => (
                 <DataTable.Row key={idx}>
@@ -185,7 +196,7 @@ export default function PurchaseOrderDetailScreen() {
         {/* 收货记录 */}
         {(order.receiveRecords || []).length > 0 && (
           <Card style={styles.card}>
-            <Card.Title title="收货记录" titleVariant="titleSmall" />
+            <Card.Title title={t('purchaseOrderDetail.receiveRecordsTitle')} titleVariant="titleSmall" />
             <Card.Content>
               {order.receiveRecords!.map((rec, idx) => (
                 <View key={idx} style={styles.receiveItem}>
@@ -206,7 +217,7 @@ export default function PurchaseOrderDetailScreen() {
 
         {/* 附件 (C-ATT-1) */}
         <Card style={styles.card}>
-          <Card.Title title="附件" titleVariant="titleSmall" />
+          <Card.Title title={t('purchaseOrderDetail.attachmentsTitle')} titleVariant="titleSmall" />
           <Card.Content>
             <AttachmentList
               entityType="PURCHASE_ORDER"
@@ -226,15 +237,15 @@ export default function PurchaseOrderDetailScreen() {
         {!isOperationsReadOnly && <View style={styles.actionBar}>
           {order.status === 'DRAFT' && (
             <>
-              <Button mode="contained" onPress={() => handleAction('submit')} style={styles.actionBtn}>提交审批</Button>
-              <Button mode="contained-tonal" onPress={handleEditDraft} style={styles.actionBtn}>编辑</Button>
-              <Button mode="outlined" onPress={() => handleAction('cancel')} style={styles.actionBtn}>取消</Button>
+              <Button mode="contained" onPress={() => handleAction('submit')} style={styles.actionBtn}>{t('purchaseOrderDetail.actions.submit')}</Button>
+              <Button mode="contained-tonal" onPress={handleEditDraft} style={styles.actionBtn}>{t('purchaseOrderDetail.edit')}</Button>
+              <Button mode="outlined" onPress={() => handleAction('cancel')} style={styles.actionBtn}>{t('purchaseOrderDetail.cancel')}</Button>
             </>
           )}
           {order.status === 'SUBMITTED' && (
             <>
-              <Button mode="contained" onPress={() => handleAction('approve')} style={styles.actionBtn}>审批通过</Button>
-              <Button mode="outlined" textColor="#f56c6c" onPress={() => handleAction('reject')} style={styles.actionBtn}>驳回</Button>
+              <Button mode="contained" onPress={() => handleAction('approve')} style={styles.actionBtn}>{t('purchaseOrderDetail.actions.approve')}</Button>
+              <Button mode="outlined" textColor="#f56c6c" onPress={() => handleAction('reject')} style={styles.actionBtn}>{t('purchaseOrderDetail.actions.reject')}</Button>
             </>
           )}
         </View>}

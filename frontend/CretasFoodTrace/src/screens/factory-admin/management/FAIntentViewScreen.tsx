@@ -29,20 +29,20 @@ type IntentConfig = AIIntentConfig & {
 // ============ Fallback 默认配置（API 加载失败时使用）============
 
 // 默认分组显示配置
-const DEFAULT_GROUP_CONFIG: Record<string, { label: string; icon: string; color: string }> = {
-  QUERY: { label: '查询类意图', icon: 'magnify', color: '#1890ff' },
-  DATA_OP: { label: '数据操作类', icon: 'database-edit', color: '#52c41a' },
-  EQUIPMENT: { label: '设备类', icon: 'cog', color: '#722ed1' },
-  SHIPMENT: { label: '出货类', icon: 'truck-delivery', color: '#13c2c2' },
-  CRM: { label: '客户类', icon: 'account-group', color: '#eb2f96' },
-  QUALITY: { label: '质量类', icon: 'check-decagram', color: '#52c41a' },
-  HR: { label: '人事类', icon: 'badge-account', color: '#fa8c16' },
-  REPORT: { label: '报告/分析类', icon: 'chart-line', color: '#fa8c16' },
-  ALERT: { label: '告警类意图', icon: 'alert-circle', color: '#f5222d' },
-  FORM: { label: '表单类', icon: 'form-select', color: '#722ed1' },
-  SCHEDULE: { label: '排程类', icon: 'calendar-clock', color: '#fa8c16' },
-  SYSTEM: { label: '系统/配置类', icon: 'cog', color: '#8c8c8c' },
-  OTHER: { label: '其他', icon: 'help-circle', color: '#bfbfbf' },
+const DEFAULT_GROUP_CONFIG: Record<string, { labelKey: string; icon: string; color: string }> = {
+  QUERY: { labelKey: 'faIntentView.groups.QUERY', icon: 'magnify', color: '#1890ff' },
+  DATA_OP: { labelKey: 'faIntentView.groups.DATA_OP', icon: 'database-edit', color: '#52c41a' },
+  EQUIPMENT: { labelKey: 'faIntentView.groups.EQUIPMENT', icon: 'cog', color: '#722ed1' },
+  SHIPMENT: { labelKey: 'faIntentView.groups.SHIPMENT', icon: 'truck-delivery', color: '#13c2c2' },
+  CRM: { labelKey: 'faIntentView.groups.CRM', icon: 'account-group', color: '#eb2f96' },
+  QUALITY: { labelKey: 'faIntentView.groups.QUALITY', icon: 'check-decagram', color: '#52c41a' },
+  HR: { labelKey: 'faIntentView.groups.HR', icon: 'badge-account', color: '#fa8c16' },
+  REPORT: { labelKey: 'faIntentView.groups.REPORT', icon: 'chart-line', color: '#fa8c16' },
+  ALERT: { labelKey: 'faIntentView.groups.ALERT', icon: 'alert-circle', color: '#f5222d' },
+  FORM: { labelKey: 'faIntentView.groups.FORM', icon: 'form-select', color: '#722ed1' },
+  SCHEDULE: { labelKey: 'faIntentView.groups.SCHEDULE', icon: 'calendar-clock', color: '#fa8c16' },
+  SYSTEM: { labelKey: 'faIntentView.groups.SYSTEM', icon: 'cog', color: '#8c8c8c' },
+  OTHER: { labelKey: 'faIntentView.groups.OTHER', icon: 'help-circle', color: '#bfbfbf' },
 };
 
 // 默认分类映射
@@ -105,18 +105,18 @@ function buildGroupOrder(configs: IntentCategoryConfig[]): string[] {
 }
 
 // 优先级配置
-const PRIORITY_CONFIG: Record<number, { label: string; color: string }> = {
-  1: { label: 'P0 紧急', color: '#f5222d' },
-  2: { label: 'P1 高', color: '#fa8c16' },
-  3: { label: 'P2 中', color: '#1890ff' },
-  4: { label: 'P3 低', color: '#8c8c8c' },
+const PRIORITY_CONFIG: Record<number, { labelKey: string; color: string }> = {
+  1: { labelKey: 'faIntentView.priority.1', color: '#f5222d' },
+  2: { labelKey: 'faIntentView.priority.2', color: '#fa8c16' },
+  3: { labelKey: 'faIntentView.priority.3', color: '#1890ff' },
+  4: { labelKey: 'faIntentView.priority.4', color: '#8c8c8c' },
 };
 
 // 敏感度配置
-const SENSITIVITY_CONFIG: Record<string, { label: string; color: string }> = {
-  HIGH: { label: '高敏感', color: '#f5222d' },
-  MEDIUM: { label: '中敏感', color: '#fa8c16' },
-  LOW: { label: '低敏感', color: '#52c41a' },
+const SENSITIVITY_CONFIG: Record<string, { labelKey: string; color: string }> = {
+  HIGH: { labelKey: 'faIntentView.sensitivity.HIGH', color: '#f5222d' },
+  MEDIUM: { labelKey: 'faIntentView.sensitivity.MEDIUM', color: '#fa8c16' },
+  LOW: { labelKey: 'faIntentView.sensitivity.LOW', color: '#52c41a' },
 };
 
 interface GroupedIntents {
@@ -136,7 +136,7 @@ export function FAIntentViewScreen() {
 
   // 动态分类配置（从 API 加载）
   const [categoryGroupMap, setCategoryGroupMap] = useState<Record<string, string>>(DEFAULT_CATEGORY_GROUP_MAP);
-  const [groupConfig, setGroupConfig] = useState<Record<string, { label: string; icon: string; color: string }>>(DEFAULT_GROUP_CONFIG);
+  const [groupConfig, setGroupConfig] = useState<Record<string, { label: string; icon: string; color: string }> | null>(null);
   const [groupOrder, setGroupOrder] = useState<string[]>(DEFAULT_GROUP_ORDER);
 
   const loadData = useCallback(async () => {
@@ -162,12 +162,12 @@ export function FAIntentViewScreen() {
       }
     } catch (err) {
       console.error('Failed to load intents:', err);
-      setError('加载意图配置失败，请稍后重试');
+      setError(t('faIntentView.loadError'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadData();
@@ -235,10 +235,19 @@ export function FAIntentViewScreen() {
     );
   };
 
+  const resolveGroupConfig = (groupKey: string): { label: string; icon: string; color: string } => {
+    if (groupConfig?.[groupKey]) return groupConfig[groupKey]!;
+    const fallbackDef = DEFAULT_GROUP_CONFIG[groupKey] ?? DEFAULT_GROUP_CONFIG.OTHER;
+    if (fallbackDef) {
+      return { label: t(fallbackDef.labelKey), icon: fallbackDef.icon, color: fallbackDef.color };
+    }
+    return { label: groupKey, icon: 'help-circle', color: '#bfbfbf' };
+  };
+
   const renderIntentItem = (intent: IntentConfig) => {
     // 安全获取配置，防止 undefined
-    const defaultPriority = { label: 'P3 低', color: '#8c8c8c' };
-    const defaultSensitivity = { label: '低敏感', color: '#52c41a' };
+    const defaultPriority = { labelKey: 'faIntentView.priority.4', color: '#8c8c8c' };
+    const defaultSensitivity = { labelKey: 'faIntentView.sensitivity.LOW', color: '#52c41a' };
     const priority = intent.priority as keyof typeof PRIORITY_CONFIG | undefined;
     const priorityConfig = (priority ? PRIORITY_CONFIG[priority] : null) ?? defaultPriority;
     const sensitivityLevel = intent.sensitivityLevel as keyof typeof SENSITIVITY_CONFIG | undefined;
@@ -250,7 +259,7 @@ export function FAIntentViewScreen() {
     // 获取原始分类对应的分组配置
     const rawCategory = intent.intentCategory || 'OTHER';
     const mappedGroup = categoryGroupMap[rawCategory] || 'OTHER';
-    const categoryConfig = groupConfig[mappedGroup];
+    const categoryConfig = resolveGroupConfig(mappedGroup);
 
     return (
       <TouchableOpacity
@@ -268,7 +277,7 @@ export function FAIntentViewScreen() {
                 </Text>
                 {!isActive && (
                   <Chip style={styles.disabledChip} textStyle={styles.disabledChipText}>
-                    已禁用
+                    {String(t('faIntentView.disabled'))}
                   </Chip>
                 )}
               </View>
@@ -297,17 +306,19 @@ export function FAIntentViewScreen() {
                 style={[styles.tagChip, { backgroundColor: priorityConfig.color + '15' }]}
                 textStyle={[styles.tagChipText, { color: priorityConfig.color }]}
               >
-                {priorityConfig.label}
+                {String(t(priorityConfig.labelKey))}
               </Chip>
               <Chip
                 style={[styles.tagChip, { backgroundColor: sensitivityConfig.color + '15' }]}
                 textStyle={[styles.tagChipText, { color: sensitivityConfig.color }]}
               >
-                {sensitivityConfig.label}
+                {String(t(sensitivityConfig.labelKey))}
               </Chip>
               {(intent as unknown as { operationType?: string }).operationType && (
                 <Chip style={styles.tagChip} textStyle={styles.tagChipText}>
-                  {(intent as unknown as { operationType?: string }).operationType === 'READ' ? '只读' : '写入'}
+                  {String((intent as unknown as { operationType?: string }).operationType === 'READ'
+                    ? t('faIntentView.operationRead')
+                    : t('faIntentView.operationWrite'))}
                 </Chip>
               )}
             </View>
@@ -318,7 +329,7 @@ export function FAIntentViewScreen() {
             {/* 查看详情提示 */}
             <View style={styles.viewDetailHint}>
               <Icon source="chevron-right" size={16} color="#999" />
-              <Text style={styles.viewDetailText}>点击查看详情</Text>
+              <Text style={styles.viewDetailText}>{t('faIntentView.viewDetail')}</Text>
             </View>
           </Card.Content>
         </Card>
@@ -331,7 +342,7 @@ export function FAIntentViewScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#1890ff" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('faIntentView.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -361,21 +372,21 @@ export function FAIntentViewScreen() {
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
               <Text style={styles.statValue}>{intents.length}</Text>
-              <Text style={styles.statLabel}>总意图数</Text>
+              <Text style={styles.statLabel}>{t('faIntentView.totalIntents')}</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
               <Text style={styles.statValue}>
                 {intents.filter(i => i.isActive ?? i.enabled ?? true).length}
               </Text>
-              <Text style={styles.statLabel}>已启用</Text>
+              <Text style={styles.statLabel}>{t('faIntentView.enabledCount')}</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
               <Text style={styles.statValue}>
                 {Object.keys(groupedIntents).length}
               </Text>
-              <Text style={styles.statLabel}>分类数</Text>
+              <Text style={styles.statLabel}>{t('faIntentView.categoryCount')}</Text>
             </View>
           </View>
         </Surface>
@@ -384,14 +395,13 @@ export function FAIntentViewScreen() {
         <View style={styles.infoBox}>
           <Icon source="information" size={16} color="#1890ff" />
           <Text style={styles.infoText}>
-            意图配置由平台管理员统一管理，此处仅供查看
+            {t('faIntentView.infoBanner')}
           </Text>
         </View>
 
         {/* 分类列表 - 使用排序后的分组 */}
         {sortedGroups.map(([groupKey, categoryIntents]) => {
-          const fallbackConfig = { label: groupKey, icon: 'help-circle', color: '#bfbfbf' };
-          const currentGroupConfig = groupConfig[groupKey] ?? groupConfig.OTHER ?? DEFAULT_GROUP_CONFIG.OTHER ?? fallbackConfig;
+          const currentGroupConfig = resolveGroupConfig(groupKey);
           const isExpanded = expandedCategories.has(groupKey);
 
           return (
@@ -420,7 +430,7 @@ export function FAIntentViewScreen() {
         {intents.length === 0 && (
           <View style={styles.emptyContainer}>
             <Icon source="robot-off" size={64} color="#bfbfbf" />
-            <Text style={styles.emptyText}>暂无意图配置</Text>
+            <Text style={styles.emptyText}>{t('faIntentView.empty')}</Text>
           </View>
         )}
       </ScrollView>

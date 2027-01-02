@@ -34,6 +34,7 @@ import {
 } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 
 import { apiClient } from '../../../services/api/apiClient';
 import { getFactoryId, FactoryIdStrategy } from '../../../utils/factoryIdHelper';
@@ -82,21 +83,21 @@ interface ApiResponse<T> {
 
 // ─── Decision Options (Rule 3 防呆 — dropdown) ─────────────────────────────
 
-const OVER_DECISIONS: { value: ExceptionDecision; label: string; desc: string }[] = [
-  { value: 'ACCEPT_OVER', label: '接受超收', desc: '接收多余货品，调整采购量' },
-  { value: 'RETURN_OVER', label: '退回超收', desc: '将超收部分退回供应商' },
+const OVER_DECISIONS: { value: ExceptionDecision; labelKey: string; descKey: string }[] = [
+  { value: 'ACCEPT_OVER', labelKey: 'purchaseExceptionList.decisions.ACCEPT_OVER.label', descKey: 'purchaseExceptionList.decisions.ACCEPT_OVER.desc' },
+  { value: 'RETURN_OVER', labelKey: 'purchaseExceptionList.decisions.RETURN_OVER.label', descKey: 'purchaseExceptionList.decisions.RETURN_OVER.desc' },
 ];
 
-const SHORT_DECISIONS: { value: ExceptionDecision; label: string; desc: string }[] = [
-  { value: 'ACCEPT_SHORT', label: '接受少收', desc: '接受实际收货量，关闭差异' },
-  { value: 'REQUEST_RESUPPLY', label: '要求补货', desc: '通知供应商补发缺少部分' },
+const SHORT_DECISIONS: { value: ExceptionDecision; labelKey: string; descKey: string }[] = [
+  { value: 'ACCEPT_SHORT', labelKey: 'purchaseExceptionList.decisions.ACCEPT_SHORT.label', descKey: 'purchaseExceptionList.decisions.ACCEPT_SHORT.desc' },
+  { value: 'REQUEST_RESUPPLY', labelKey: 'purchaseExceptionList.decisions.REQUEST_RESUPPLY.label', descKey: 'purchaseExceptionList.decisions.REQUEST_RESUPPLY.desc' },
 ];
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-const EXCEPTION_TYPE_LABEL: Record<ExceptionType, string> = {
-  OVER_RECEIVE: '超收',
-  UNDER_RECEIVE: '少收',
+const EXCEPTION_TYPE_LABEL_KEYS: Record<ExceptionType, string> = {
+  OVER_RECEIVE: 'purchaseExceptionList.types.OVER_RECEIVE',
+  UNDER_RECEIVE: 'purchaseExceptionList.types.UNDER_RECEIVE',
 };
 
 const EXCEPTION_TYPE_COLOR: Record<ExceptionType, string> = {
@@ -124,6 +125,7 @@ function formatDate(s: string | null | undefined): string {
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function PurchaseExceptionListScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation();
   const factoryId = getFactoryId(undefined, FactoryIdStrategy.REQUIRED);
 
@@ -146,15 +148,15 @@ export default function PurchaseExceptionListScreen() {
       if (res.success) {
         setExceptions(res.data ?? []);
       } else {
-        Alert.alert('加载失败', res.message || '请重试');
+        Alert.alert(t('purchaseExceptionList.loadFailedTitle'), res.message || t('purchaseExceptionList.retry'));
       }
     } catch (err) {
-      handleError(err, { title: '加载采购异常列表失败' });
+      handleError(err, { title: t('purchaseExceptionList.loadFailedTitleFull') });
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [factoryId, filterStatus]);
+  }, [factoryId, filterStatus, t]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -187,15 +189,15 @@ export default function PurchaseExceptionListScreen() {
         { decision },
       );
       if (res.success) {
-        Alert.alert('成功', '异常决策已提交');
+        Alert.alert(t('purchaseExceptionList.successTitle'), t('purchaseExceptionList.decideSuccess'));
         closeDecisionDialog();
         fetchData();
       } else {
-        Alert.alert('操作失败', res.message || '请重试');
+        Alert.alert(t('purchaseExceptionList.actionFailedTitle'), res.message || t('purchaseExceptionList.retry'));
       }
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      Alert.alert('决策失败', msg || '请检查权限或重试');
+      Alert.alert(t('purchaseExceptionList.decideFailedTitle'), msg || t('purchaseExceptionList.decideFailedFallback'));
     } finally {
       setDeciding(false);
     }
@@ -207,27 +209,34 @@ export default function PurchaseExceptionListScreen() {
     if (!decideTarget) return null;
     const isOver = decideTarget.exceptionType === 'OVER_RECEIVE';
     const options = isOver ? OVER_DECISIONS : SHORT_DECISIONS;
+    const targetTypeLabel = EXCEPTION_TYPE_LABEL_KEYS[decideTarget.exceptionType]
+      ? t(EXCEPTION_TYPE_LABEL_KEYS[decideTarget.exceptionType])
+      : decideTarget.exceptionType;
 
     return (
       <View style={styles.dialogOverlay}>
         <View style={styles.dialogBox}>
           {/* Title (Rule 2: 上下文) */}
           <Text variant="titleMedium" style={styles.dialogTitle}>
-            异常决策 — {decideTarget.exceptionNumber}
+            {t('purchaseExceptionList.dialogTitle', { exceptionNumber: decideTarget.exceptionNumber })}
           </Text>
 
           {/* Context info */}
           <View style={styles.contextBlock}>
             <Text variant="bodySmall" style={styles.contextRow}>
-              物料: {decideTarget.materialName || '—'}
+              {t('purchaseExceptionList.materialLabel', { name: decideTarget.materialName || '—' })}
             </Text>
             <Text variant="bodySmall" style={styles.contextRow}>
-              采购单: {decideTarget.purchaseOrderNumber || '未能关联到采购单号'}
+              {t('purchaseExceptionList.poLabel', {
+                value: decideTarget.purchaseOrderNumber || t('purchaseExceptionList.poUnlinked'),
+              })}
             </Text>
             <Text variant="bodySmall" style={styles.contextRow}>
-              异常: {EXCEPTION_TYPE_LABEL[decideTarget.exceptionType] || decideTarget.exceptionType}
+              {t('purchaseExceptionList.exceptionLabel', { type: targetTypeLabel })}
               {decideTarget.varianceQuantity != null
-                ? `  差异: ${decideTarget.varianceQuantity}${decideTarget.unit ?? ''}`
+                ? t('purchaseExceptionList.varianceInline', {
+                    value: `${decideTarget.varianceQuantity}${decideTarget.unit ?? ''}`,
+                  })
                 : ''}
             </Text>
           </View>
@@ -235,7 +244,7 @@ export default function PurchaseExceptionListScreen() {
           <Divider style={styles.divider} />
 
           {/* Decision options (Rule 3: 约束选择) */}
-          <Text variant="labelLarge" style={styles.optionLabel}>选择处理方式</Text>
+          <Text variant="labelLarge" style={styles.optionLabel}>{t('purchaseExceptionList.chooseOption')}</Text>
           <RadioButton.Group
             onValueChange={(v) => setDecision(v as ExceptionDecision)}
             value={decision}
@@ -244,8 +253,8 @@ export default function PurchaseExceptionListScreen() {
               <View key={opt.value} style={styles.radioRow}>
                 <RadioButton value={opt.value} />
                 <View style={styles.radioText}>
-                  <Text variant="bodyMedium">{opt.label}</Text>
-                  <Text variant="bodySmall" style={styles.radioDesc}>{opt.desc}</Text>
+                  <Text variant="bodyMedium">{t(opt.labelKey)}</Text>
+                  <Text variant="bodySmall" style={styles.radioDesc}>{t(opt.descKey)}</Text>
                 </View>
               </View>
             ))}
@@ -260,7 +269,7 @@ export default function PurchaseExceptionListScreen() {
               style={styles.dialogBtn}
               testID="purchase-exception-decision-cancel"
             >
-              取消
+              {t('purchaseExceptionList.cancel')}
             </Button>
             <Button
               mode="contained"
@@ -270,7 +279,7 @@ export default function PurchaseExceptionListScreen() {
               style={[styles.dialogBtn, { backgroundColor: '#1B65A8' }]}
               testID="purchase-exception-decision-confirm"
             >
-              确认决策
+              {t('purchaseExceptionList.confirmDecision')}
             </Button>
           </View>
         </View>
@@ -282,6 +291,9 @@ export default function PurchaseExceptionListScreen() {
 
   function renderItem({ item }: { item: PurchaseException }) {
     const typeColor = EXCEPTION_TYPE_COLOR[item.exceptionType] ?? EXCEPTION_TYPE_COLOR_FALLBACK;
+    const typeLabel = EXCEPTION_TYPE_LABEL_KEYS[item.exceptionType]
+      ? t(EXCEPTION_TYPE_LABEL_KEYS[item.exceptionType])
+      : item.exceptionType;
     const isPending = item.status === 'PENDING';
     return (
       <Card style={styles.card} elevation={1}>
@@ -295,7 +307,7 @@ export default function PurchaseExceptionListScreen() {
               style={[styles.typeChip, { backgroundColor: typeColor + '22' }]}
               textStyle={{ color: typeColor, fontSize: 11 }}
             >
-              {EXCEPTION_TYPE_LABEL[item.exceptionType] || item.exceptionType}
+              {String(typeLabel)}
             </Chip>
           </View>
 
@@ -311,24 +323,33 @@ export default function PurchaseExceptionListScreen() {
             万一仍然拿不到，就明说拿不到。
           */}
           <Text variant="bodySmall" style={styles.subInfo}>
-            采购单: {item.purchaseOrderNumber || '未能关联到采购单号'}
+            {t('purchaseExceptionList.poLabel', {
+              value: item.purchaseOrderNumber || t('purchaseExceptionList.poUnlinked'),
+            })}
           </Text>
           {/* 原来 supplierName 为空时整行不渲染 —— 屏上分不清「没有供应商」和「没查到」。 */}
           <Text variant="bodySmall" style={styles.subInfo}>
-            供应商: {item.supplierName || '—'}
+            {t('purchaseExceptionList.supplierLabel', { name: item.supplierName || '—' })}
           </Text>
 
           {item.varianceQuantity != null && (
             <Text variant="bodySmall" style={[styles.subInfo, { color: typeColor }]}>
-              差异数量: {item.varianceQuantity > 0 ? '+' : ''}
-              {item.varianceQuantity}{item.unit ?? ''}
-              {item.orderedQuantity != null ? `（订: ${item.orderedQuantity}${item.unit ?? ''} 收: ${item.receivedQuantity ?? '—'}${item.unit ?? ''}）` : ''}
+              {t('purchaseExceptionList.varianceLabel', {
+                sign: item.varianceQuantity > 0 ? '+' : '',
+                value: `${item.varianceQuantity}${item.unit ?? ''}`,
+              })}
+              {item.orderedQuantity != null
+                ? t('purchaseExceptionList.varianceDetail', {
+                    ordered: `${item.orderedQuantity}${item.unit ?? ''}`,
+                    received: `${item.receivedQuantity ?? '—'}${item.unit ?? ''}`,
+                  })
+                : ''}
             </Text>
           )}
 
           <View style={styles.cardFooter}>
             <Text variant="bodySmall" style={styles.dateText}>
-              创建: {formatDate(item.createdAt)}
+              {t('purchaseExceptionList.createdAt', { date: formatDate(item.createdAt) })}
             </Text>
             {isPending ? (
               <Button
@@ -339,11 +360,11 @@ export default function PurchaseExceptionListScreen() {
                 labelStyle={styles.decideButtonLabel}
                 testID={`purchase-exception-open-decision-${item.id}`}
               >
-                处理异常
+                {t('purchaseExceptionList.handleButton')}
               </Button>
             ) : (
               <Chip compact style={styles.resolvedChip} textStyle={styles.resolvedText}>
-                已处理: {item.decision || '—'}
+                {String(t('purchaseExceptionList.resolvedLabel', { decision: item.decision || '—' }))}
               </Chip>
             )}
           </View>
@@ -359,11 +380,11 @@ export default function PurchaseExceptionListScreen() {
       <SafeAreaView style={styles.container} edges={['top']}>
         <Appbar.Header>
           <Appbar.BackAction onPress={() => navigation.goBack()} />
-          <Appbar.Content title="采购异常处理" />
+          <Appbar.Content title={t('purchaseExceptionList.title')} />
         </Appbar.Header>
         <View style={styles.center}>
           <ActivityIndicator size="large" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('purchaseExceptionList.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -376,8 +397,12 @@ export default function PurchaseExceptionListScreen() {
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
         <Appbar.Content
-          title="采购异常处理"
-          subtitle={pendingCount > 0 ? `${pendingCount} 笔待决策` : '全部已处理'}
+          title={t('purchaseExceptionList.title')}
+          subtitle={
+            pendingCount > 0
+              ? t('purchaseExceptionList.subtitlePending', { count: pendingCount })
+              : t('purchaseExceptionList.subtitleAllResolved')
+          }
         />
         <Appbar.Action icon="refresh" onPress={onRefresh} />
       </Appbar.Header>
@@ -392,7 +417,13 @@ export default function PurchaseExceptionListScreen() {
             style={styles.filterChip}
             compact
           >
-            {s === 'PENDING' ? '待处理' : s === 'RESOLVED' ? '已处理' : '全部'}
+            {String(
+              s === 'PENDING'
+                ? t('purchaseExceptionList.filterPending')
+                : s === 'RESOLVED'
+                  ? t('purchaseExceptionList.filterResolved')
+                  : t('purchaseExceptionList.filterAll'),
+            )}
           </Chip>
         ))}
       </View>
@@ -409,9 +440,9 @@ export default function PurchaseExceptionListScreen() {
         }
         ListEmptyComponent={
           <View style={styles.emptyCenter}>
-            <Text variant="bodyLarge" style={styles.emptyTitle}>暂无采购异常</Text>
+            <Text variant="bodyLarge" style={styles.emptyTitle}>{t('purchaseExceptionList.emptyTitle')}</Text>
             <Text variant="bodySmall" style={styles.emptySubtitle}>
-              超收或少收的收货记录将自动生成异常单
+              {t('purchaseExceptionList.emptySubtitle')}
             </Text>
           </View>
         }

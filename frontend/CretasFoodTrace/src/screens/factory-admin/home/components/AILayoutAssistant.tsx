@@ -29,6 +29,7 @@ import {
 } from 'react-native';
 import { IconButton } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { decorationApiClient } from '../../../../services/api/decorationApiClient';
 import { useHomeLayoutStore } from '../../../../store/homeLayoutStore';
 import type {
@@ -58,8 +59,8 @@ export interface AILayoutAssistantProps {
 /** 风格预设 */
 interface StylePreset {
   id: string;
-  name: string;
-  description: string;
+  nameKey: string;
+  descriptionKey: string;
   icon: string;
   gradient: [string, string];
 }
@@ -67,8 +68,8 @@ interface StylePreset {
 /** 快捷指令 */
 interface QuickCommand {
   id: string;
-  label: string;
-  prompt: string;
+  labelKey: string;
+  promptKey: string;
 }
 
 /** 对话消息 */
@@ -93,22 +94,22 @@ interface ChatMessage {
 const STYLE_PRESETS: StylePreset[] = [
   {
     id: 'minimal',
-    name: '简洁高效',
-    description: '突出核心指标，减少视觉干扰',
+    nameKey: 'aiLayoutAssistant.presets.minimal.name',
+    descriptionKey: 'aiLayoutAssistant.presets.minimal.description',
     icon: 'view-dashboard-outline',
     gradient: ['#667eea', '#764ba2'],
   },
   {
     id: 'data-intensive',
-    name: '数据密集',
-    description: '展示更多数据和统计信息',
+    nameKey: 'aiLayoutAssistant.presets.dataIntensive.name',
+    descriptionKey: 'aiLayoutAssistant.presets.dataIntensive.description',
     icon: 'chart-bar',
     gradient: ['#11998e', '#38ef7d'],
   },
   {
     id: 'action-focused',
-    name: '操作优先',
-    description: '快捷操作放在显眼位置',
+    nameKey: 'aiLayoutAssistant.presets.actionFocused.name',
+    descriptionKey: 'aiLayoutAssistant.presets.actionFocused.description',
     icon: 'cursor-default-click',
     gradient: ['#f093fb', '#f5576c'],
   },
@@ -118,23 +119,23 @@ const STYLE_PRESETS: StylePreset[] = [
 const QUICK_COMMANDS: QuickCommand[] = [
   {
     id: 'stats-top',
-    label: '把统计放到最上面',
-    prompt: '把统计网格模块移动到页面最顶部，作为第一个显示的模块',
+    labelKey: 'aiLayoutAssistant.commands.statsTop.label',
+    promptKey: 'aiLayoutAssistant.commands.statsTop.prompt',
   },
   {
     id: 'hide-dev',
-    label: '隐藏开发者工具',
-    prompt: '隐藏开发者工具模块，不在首页显示',
+    labelKey: 'aiLayoutAssistant.commands.hideDev.label',
+    promptKey: 'aiLayoutAssistant.commands.hideDev.prompt',
   },
   {
     id: 'enlarge-ai',
-    label: '放大AI洞察卡片',
-    prompt: '放大AI洞察卡片，让它占据更大的空间，更突出显示',
+    labelKey: 'aiLayoutAssistant.commands.enlargeAi.label',
+    promptKey: 'aiLayoutAssistant.commands.enlargeAi.prompt',
   },
   {
     id: 'compact-mode',
-    label: '紧凑模式',
-    prompt: '让所有模块更紧凑，减少空白间距，在一屏内显示更多信息',
+    labelKey: 'aiLayoutAssistant.commands.compactMode.label',
+    promptKey: 'aiLayoutAssistant.commands.compactMode.prompt',
   },
 ];
 
@@ -152,6 +153,7 @@ function StylePresetCard({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const { t } = useTranslation('home');
   return (
     <TouchableOpacity
       style={[styles.presetCard, selected && styles.presetCardSelected]}
@@ -165,8 +167,8 @@ function StylePresetCard({
         <IconButton icon={preset.icon} size={24} iconColor="#fff" />
       </LinearGradient>
       <View style={styles.presetContent}>
-        <Text style={styles.presetName}>{preset.name}</Text>
-        <Text style={styles.presetDescription}>{preset.description}</Text>
+        <Text style={styles.presetName}>{t(preset.nameKey)}</Text>
+        <Text style={styles.presetDescription}>{t(preset.descriptionKey)}</Text>
       </View>
       {selected && (
         <View style={styles.presetCheckmark}>
@@ -187,6 +189,7 @@ function QuickCommandButton({
   onPress: () => void;
   disabled: boolean;
 }) {
+  const { t } = useTranslation('home');
   return (
     <TouchableOpacity
       style={[styles.quickCommandButton, disabled && styles.quickCommandButtonDisabled]}
@@ -195,7 +198,7 @@ function QuickCommandButton({
       activeOpacity={0.7}
     >
       <Text style={[styles.quickCommandText, disabled && styles.quickCommandTextDisabled]}>
-        {command.label}
+        {t(command.labelKey)}
       </Text>
     </TouchableOpacity>
   );
@@ -251,11 +254,12 @@ function LayoutPreviewCard({
   onApply: () => void;
   onCancel: () => void;
 }) {
+  const { t } = useTranslation('home');
   const visibleModules = modules.filter((m) => m.visible).sort((a, b) => a.order - b.order);
 
   return (
     <View style={styles.previewCard}>
-      <Text style={styles.previewTitle}>布局预览</Text>
+      <Text style={styles.previewTitle}>{t('aiLayoutAssistant.previewTitle')}</Text>
       <View style={styles.previewContent}>
         {visibleModules.map((module, index) => (
           <View
@@ -275,14 +279,14 @@ function LayoutPreviewCard({
       </View>
       <View style={styles.previewActions}>
         <TouchableOpacity style={styles.cancelButton} onPress={onCancel}>
-          <Text style={styles.cancelButtonText}>取消</Text>
+          <Text style={styles.cancelButtonText}>{t('aiLayoutAssistant.cancel')}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.applyButton} onPress={onApply}>
           <LinearGradient
             colors={['#667eea', '#764ba2']}
             style={styles.applyButtonGradient}
           >
-            <Text style={styles.applyButtonText}>应用布局</Text>
+            <Text style={styles.applyButtonText}>{t('aiLayoutAssistant.applyLayout')}</Text>
           </LinearGradient>
         </TouchableOpacity>
       </View>
@@ -298,9 +302,10 @@ function ClarificationQuestions({
   questions: string[];
   onAnswer: (answer: string) => void;
 }) {
+  const { t } = useTranslation('home');
   return (
     <View style={styles.clarificationContainer}>
-      <Text style={styles.clarificationTitle}>请补充以下信息：</Text>
+      <Text style={styles.clarificationTitle}>{t('aiLayoutAssistant.clarificationTitle')}</Text>
       {questions.map((question, index) => (
         <TouchableOpacity
           key={index}
@@ -325,6 +330,7 @@ export function AILayoutAssistant({
   onClose,
   onApplyLayout,
 }: AILayoutAssistantProps) {
+  const { t } = useTranslation('home');
   // 动画值
   const slideAnim = useRef(new Animated.Value(MODAL_HEIGHT)).current;
 
@@ -433,7 +439,7 @@ export function AILayoutAssistant({
             msg.id === assistantMessageId
               ? {
                   ...msg,
-                  content: aiResponse.explanation || '布局已生成，请查看预览。',
+                  content: aiResponse.explanation || t('aiLayoutAssistant.layoutGenerated'),
                   isLoading: false,
                   layout: aiResponse.layout,
                   theme: aiResponse.theme,
@@ -459,7 +465,7 @@ export function AILayoutAssistant({
             msg.id === assistantMessageId
               ? {
                   ...msg,
-                  content: response.message || '抱歉，生成布局时遇到问题，请稍后重试。',
+                  content: response.message || t('aiLayoutAssistant.generateError'),
                   isLoading: false,
                 }
               : msg
@@ -473,7 +479,7 @@ export function AILayoutAssistant({
           msg.id === assistantMessageId
             ? {
                 ...msg,
-                content: '网络连接失败，请检查网络后重试。',
+                content: t('aiLayoutAssistant.networkError'),
                 isLoading: false,
               }
             : msg
@@ -490,13 +496,19 @@ export function AILayoutAssistant({
     setSelectedPreset(presetId);
     const preset = STYLE_PRESETS.find((p) => p.id === presetId);
     if (preset) {
-      sendMessage(`使用"${preset.name}"风格重新设计首页布局。${preset.description}`, presetId);
+      sendMessage(
+        t('aiLayoutAssistant.presetPrompt', {
+          name: t(preset.nameKey),
+          description: t(preset.descriptionKey),
+        }),
+        presetId,
+      );
     }
   };
 
   // 处理快捷指令
   const handleQuickCommand = (command: QuickCommand) => {
-    sendMessage(command.prompt);
+    sendMessage(t(command.promptKey));
   };
 
   // 处理输入发送
@@ -554,7 +566,7 @@ export function AILayoutAssistant({
           </View>
           <View style={styles.aiMessageBubble}>
             <ActivityIndicator size="small" color="#667eea" />
-            <Text style={styles.loadingText}>AI正在思考...</Text>
+            <Text style={styles.loadingText}>{t('aiLayoutAssistant.thinking')}</Text>
           </View>
         </View>
       );
@@ -600,7 +612,7 @@ export function AILayoutAssistant({
         {/* 建议 */}
         {message.suggestions && message.suggestions.length > 0 && (
           <View style={styles.suggestionsContainer}>
-            <Text style={styles.suggestionsTitle}>你可能还想：</Text>
+            <Text style={styles.suggestionsTitle}>{t('aiLayoutAssistant.suggestionsTitle')}</Text>
             <View style={styles.suggestionsList}>
               {message.suggestions.map((suggestion, index) => (
                 <TouchableOpacity
@@ -651,9 +663,9 @@ export function AILayoutAssistant({
                   <IconButton icon="palette" size={24} iconColor="#fff" />
                 </LinearGradient>
                 <View style={styles.headerText}>
-                  <Text style={styles.headerTitle}>AI布局助手</Text>
+                  <Text style={styles.headerTitle}>{t('aiLayoutAssistant.headerTitle')}</Text>
                   <Text style={styles.headerSubtitle}>
-                    用自然语言描述你想要的布局
+                    {t('aiLayoutAssistant.headerSubtitle')}
                   </Text>
                 </View>
               </View>
@@ -682,7 +694,7 @@ export function AILayoutAssistant({
                     <>
                       {/* 风格预设 */}
                       <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>选择风格预设</Text>
+                        <Text style={styles.sectionTitle}>{t('aiLayoutAssistant.sectionPresets')}</Text>
                         {STYLE_PRESETS.map((preset) => (
                           <StylePresetCard
                             key={preset.id}
@@ -695,7 +707,7 @@ export function AILayoutAssistant({
 
                       {/* 快捷指令 */}
                       <View style={styles.section}>
-                        <Text style={styles.sectionTitle}>快捷指令</Text>
+                        <Text style={styles.sectionTitle}>{t('aiLayoutAssistant.sectionCommands')}</Text>
                         <View style={styles.quickCommandsGrid}>
                           {QUICK_COMMANDS.map((command) => (
                             <QuickCommandButton
@@ -732,7 +744,7 @@ export function AILayoutAssistant({
                       style={styles.input}
                       value={inputText}
                       onChangeText={setInputText}
-                      placeholder="描述你想要的布局..."
+                      placeholder={t('aiLayoutAssistant.inputPlaceholder')}
                       placeholderTextColor="#999"
                       multiline
                       maxLength={500}

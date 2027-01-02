@@ -26,6 +26,29 @@ jest.mock('../../../components/attachment', () => ({
 jest.mock('../../../components/ui', () => ({
   appAlert: jest.fn(), appPrompt: jest.fn(), AppDialogHost: () => null,
 }));
+jest.mock('react-i18next', () => {
+  const zhManagement = require('../../../i18n/locales/zh-CN/management.json');
+  const lookup = (obj: Record<string, unknown>, key: string): string => {
+    const val = key.split('.').reduce<unknown>(
+      (acc, part) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[part] : undefined),
+      obj,
+    );
+    return typeof val === 'string' ? val : key;
+  };
+  const t = (key: string, opts?: Record<string, unknown>): string => {
+    let text = lookup(zhManagement, key);
+    if (opts) {
+      for (const [k, v] of Object.entries(opts)) {
+        if (k !== 'defaultValue') {
+          text = text.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), String(v));
+        }
+      }
+    }
+    return text;
+  };
+  const value = { t, i18n: { language: 'zh-CN' } };
+  return { useTranslation: () => value };
+});
 // The shared paper Cell mock is a View; actual paper renders string cells as Text.
 jest.mock('react-native-paper', () => {
   const actual = jest.requireActual('react-native-paper');

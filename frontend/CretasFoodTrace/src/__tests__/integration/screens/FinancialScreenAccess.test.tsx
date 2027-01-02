@@ -14,6 +14,29 @@ jest.mock('../../../services/api/financeApiClient', () => ({ financeApiClient: {
 jest.mock('../../../services/api/purchaseApiClient', () => ({ purchaseApiClient: {
   getPriceLists: jest.fn(), getEffectivePriceLists: jest.fn(),
 } }));
+jest.mock('react-i18next', () => {
+  const zhManagement = require('../../../i18n/locales/zh-CN/management.json');
+  const lookup = (obj: Record<string, unknown>, key: string): string => {
+    const val = key.split('.').reduce<unknown>(
+      (acc, part) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[part] : undefined),
+      obj,
+    );
+    return typeof val === 'string' ? val : key;
+  };
+  const t = (key: string, opts?: Record<string, unknown>): string => {
+    let text = lookup(zhManagement, key);
+    if (opts) {
+      for (const [k, v] of Object.entries(opts)) {
+        if (k !== 'defaultValue') {
+          text = text.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), String(v));
+        }
+      }
+    }
+    return text;
+  };
+  const value = { t, i18n: { language: 'zh-CN' } };
+  return { useTranslation: () => value };
+});
 const finance = jest.mocked(financeApiClient);
 const purchase = jest.mocked(purchaseApiClient);
 const actor = (role: FactoryUser['factoryUser']['role'], level: ModulePermissionLevel, factoryId = 'F006',

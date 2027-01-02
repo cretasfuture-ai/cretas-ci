@@ -1129,6 +1129,42 @@
       "loadFailed": "Failed to load template details",
       "formPreview": "Form Preview",
       "previewHint": "Preview mode - View form layout only"
+    },
+    "entityTypes": {
+      "QUALITY_CHECK": "Quality Check",
+      "MATERIAL_BATCH": "Material Batch",
+      "PROCESSING_BATCH": "Processing Batch",
+      "SHIPMENT": "Shipment",
+      "EQUIPMENT": "Equipment",
+      "DISPOSAL_RECORD": "Disposal Record",
+      "PRODUCT_TYPE": "Product Type",
+      "PRODUCTION_PLAN": "Production Plan",
+      "SCALE_DEVICE": "Scale Device",
+      "SCALE_PROTOCOL": "Scale Protocol",
+      "ISAPI_DEVICE": "ISAPI Device",
+      "RAW_MATERIAL_TYPE": "Raw Material Type",
+      "PURCHASE_ORDER": "Purchase Order"
+    },
+    "customFieldsCount": "{{count}} custom fields",
+    "loadFailedTitle": "Load Failed",
+    "loadFailedMessage": "Failed to load templates, please try again",
+    "loading": "Loading...",
+    "detailExtra": {
+      "sampleText": "Sample text",
+      "rollbackOverwriteMessage": "Are you sure to rollback to version {{version}}? Current config will be overwritten.",
+      "confirmRollbackAction": "Confirm",
+      "success": "Success",
+      "rollbackOk": "Rollback successful",
+      "rollbackFailedTitle": "Rollback Failed",
+      "manual": "Manual",
+      "tabFields": "Fields",
+      "tabPreview": "Preview",
+      "tabHistory": "History",
+      "noCustomSubtitle": "This form uses default fields. You can add custom fields via AI Assistant",
+      "goToAiConfig": "Go to AI Config",
+      "totalCustomFields": "{{count}} Custom Fields",
+      "loadingHistory": "Loading history...",
+      "rollbackToVersion": "Rollback"
     }
   },
   "productTypeSchemaConfig": {
@@ -1443,5 +1479,93 @@
     "showModule": "Show Module",
     "moduleSize": "Module Size",
     "moduleConfig": "Module Settings"
+  },
+  "faIntentView": {
+    "groups": {
+      "QUERY": "Query Intents",
+      "DATA_OP": "Data Operations",
+      "EQUIPMENT": "Equipment",
+      "SHIPMENT": "Shipment",
+      "CRM": "CRM",
+      "QUALITY": "Quality",
+      "HR": "HR",
+      "REPORT": "Reports / Analytics",
+      "ALERT": "Alert Intents",
+      "FORM": "Forms",
+      "SCHEDULE": "Scheduling",
+      "SYSTEM": "System / Config",
+      "OTHER": "Other"
+    },
+    "priority": {
+      "1": "P0 Urgent",
+      "2": "P1 High",
+      "3": "P2 Medium",
+      "4": "P3 Low"
+    },
+    "sensitivity": {
+      "HIGH": "High",
+      "MEDIUM": "Medium",
+      "LOW": "Low"
+    },
+    "loadError": "Failed to load intent configurations, please try again",
+    "disabled": "Disabled",
+    "operationRead": "Read",
+    "operationWrite": "Write",
+    "viewDetail": "Tap to view details",
+    "loading": "Loading...",
+    "totalIntents": "Total Intents",
+    "enabledCount": "Enabled",
+    "categoryCount": "Categories",
+    "infoBanner": "Intent configs are managed by platform admins and are read-only here",
+    "empty": "No intent configurations"
+  },
+  "aiLayoutAssistant": {
+    "presets": {
+      "minimal": {
+        "name": "Clean & Focused",
+        "description": "Highlight core metrics with minimal clutter"
+      },
+      "dataIntensive": {
+        "name": "Data Intensive",
+        "description": "Display more data and statistical insights"
+      },
+      "actionFocused": {
+        "name": "Action Focused",
+        "description": "Keep quick actions in prominent positions"
+      }
+    },
+    "commands": {
+      "statsTop": {
+        "label": "Move stats to top",
+        "prompt": "Move the statistics grid module to the very top of the page as the first visible module"
+      },
+      "hideDev": {
+        "label": "Hide developer tools",
+        "prompt": "Hide the developer tools module so it does not appear on the home screen"
+      },
+      "enlargeAi": {
+        "label": "Enlarge AI insight card",
+        "prompt": "Enlarge the AI insight card so it takes up more space and stands out"
+      },
+      "compactMode": {
+        "label": "Compact mode",
+        "prompt": "Make all modules more compact with less spacing to show more information on one screen"
+      }
+    },
+    "previewTitle": "Layout Preview",
+    "cancel": "Cancel",
+    "applyLayout": "Apply Layout",
+    "clarificationTitle": "Please provide more details:",
+    "layoutGenerated": "Layout generated. Please review the preview.",
+    "generateError": "Sorry, something went wrong while generating the layout. Please try again.",
+    "networkError": "Network connection failed. Please check your network and try again.",
+    "presetPrompt": "Redesign the home layout using the \"{{name}}\" style. {{description}}",
+    "thinking": "AI is thinking...",
+    "suggestionsTitle": "You might also want to:",
+    "headerTitle": "AI Layout Assistant",
+    "headerSubtitle": "Describe your desired layout in natural language",
+    "sectionPresets": "Choose a Style Preset",
+    "sectionCommands": "Quick Commands",
+    "inputPlaceholder": "Describe the layout you want..."
   }
 }

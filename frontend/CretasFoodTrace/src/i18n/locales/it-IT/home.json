@@ -1334,6 +1334,42 @@
       "loadFailed": "Impossibile caricare i dettagli del modello",
       "formPreview": "Anteprima del modulo",
       "previewHint": "Anteprima del layout del modulo"
+    },
+    "entityTypes": {
+      "QUALITY_CHECK": "Modulo qualità",
+      "MATERIAL_BATCH": "Lotto materia prima",
+      "PROCESSING_BATCH": "Lotto di produzione",
+      "SHIPMENT": "Record di spedizione",
+      "EQUIPMENT": "Attrezzatura",
+      "DISPOSAL_RECORD": "Record di scarto",
+      "PRODUCT_TYPE": "Tipo di prodotto",
+      "PRODUCTION_PLAN": "Piano di produzione",
+      "SCALE_DEVICE": "Bilancia",
+      "SCALE_PROTOCOL": "Protocollo bilancia",
+      "ISAPI_DEVICE": "Dispositivo ISAPI",
+      "RAW_MATERIAL_TYPE": "Tipo materia prima",
+      "PURCHASE_ORDER": "Ordine d'acquisto"
+    },
+    "customFieldsCount": "{{count}} campi personalizzati",
+    "loadFailedTitle": "Caricamento non riuscito",
+    "loadFailedMessage": "Impossibile caricare i modelli, riprovare più tardi",
+    "loading": "Caricamento...",
+    "detailExtra": {
+      "sampleText": "Testo di esempio",
+      "rollbackOverwriteMessage": "Ripristinare la versione {{version}}? La configurazione corrente verrà sovrascritta.",
+      "confirmRollbackAction": "Conferma ripristino",
+      "success": "Operazione riuscita",
+      "rollbackOk": "Ripristino completato",
+      "rollbackFailedTitle": "Ripristino non riuscito",
+      "manual": "Manuale",
+      "tabFields": "Campi",
+      "tabPreview": "Anteprima",
+      "tabHistory": "Cronologia",
+      "noCustomSubtitle": "Questo modulo usa i campi predefiniti. Puoi aggiungere campi personalizzati tramite l'assistente AI",
+      "goToAiConfig": "Vai alla configurazione AI",
+      "totalCustomFields": "{{count}} campi personalizzati",
+      "loadingHistory": "Caricamento cronologia...",
+      "rollbackToVersion": "Ripristina questa versione"
     }
   },
   "productTypeSchemaConfig": {
@@ -1465,5 +1501,93 @@
     "showModule": "Mostra modulo",
     "moduleSize": "Dimensione modulo",
     "moduleConfig": "Configurazione modulo"
+  },
+  "faIntentView": {
+    "groups": {
+      "QUERY": "Intenti di query",
+      "DATA_OP": "Operazioni dati",
+      "EQUIPMENT": "Attrezzature",
+      "SHIPMENT": "Spedizioni",
+      "CRM": "CRM",
+      "QUALITY": "Qualità",
+      "HR": "Risorse umane",
+      "REPORT": "Report / Analisi",
+      "ALERT": "Intenti di avviso",
+      "FORM": "Moduli",
+      "SCHEDULE": "Pianificazione",
+      "SYSTEM": "Sistema / Config",
+      "OTHER": "Altro"
+    },
+    "priority": {
+      "1": "P0 Urgente",
+      "2": "P1 Alta",
+      "3": "P2 Media",
+      "4": "P3 Bassa"
+    },
+    "sensitivity": {
+      "HIGH": "Alta",
+      "MEDIUM": "Media",
+      "LOW": "Bassa"
+    },
+    "loadError": "Impossibile caricare le configurazioni degli intenti, riprovare più tardi",
+    "disabled": "Disabilitato",
+    "operationRead": "Sola lettura",
+    "operationWrite": "Scrittura",
+    "viewDetail": "Tocca per i dettagli",
+    "loading": "Caricamento...",
+    "totalIntents": "Totale intenti",
+    "enabledCount": "Abilitati",
+    "categoryCount": "Categorie",
+    "infoBanner": "Le configurazioni degli intenti sono gestite dagli amministratori di piattaforma e qui sono di sola lettura",
+    "empty": "Nessuna configurazione di intenti"
+  },
+  "aiLayoutAssistant": {
+    "presets": {
+      "minimal": {
+        "name": "Pulito ed essenziale",
+        "description": "Evidenzia gli indicatori chiave riducendo il disordine visivo"
+      },
+      "dataIntensive": {
+        "name": "Ricco di dati",
+        "description": "Mostra più dati e informazioni statistiche"
+      },
+      "actionFocused": {
+        "name": "Orientato alle azioni",
+        "description": "Posiziona le azioni rapide in primo piano"
+      }
+    },
+    "commands": {
+      "statsTop": {
+        "label": "Sposta statistiche in alto",
+        "prompt": "Sposta il modulo delle statistiche in cima alla pagina come primo modulo visibile"
+      },
+      "hideDev": {
+        "label": "Nascondi strumenti sviluppatore",
+        "prompt": "Nascondi il modulo strumenti sviluppatore dalla schermata iniziale"
+      },
+      "enlargeAi": {
+        "label": "Ingrandisci scheda AI",
+        "prompt": "Ingrandisci la scheda approfondimenti AI per darle più spazio e visibilità"
+      },
+      "compactMode": {
+        "label": "Modalità compatta",
+        "prompt": "Rendi tutti i moduli più compatti riducendo gli spazi vuoti per mostrare più informazioni"
+      }
+    },
+    "previewTitle": "Anteprima layout",
+    "cancel": "Annulla",
+    "applyLayout": "Applica layout",
+    "clarificationTitle": "Fornisci maggiori dettagli:",
+    "layoutGenerated": "Layout generato. Controlla l'anteprima.",
+    "generateError": "Si è verificato un problema durante la generazione del layout. Riprova più tardi.",
+    "networkError": "Connessione di rete non riuscita. Controlla la rete e riprova.",
+    "presetPrompt": "Riprogetta il layout iniziale con lo stile \"{{name}}\". {{description}}",
+    "thinking": "L'AI sta pensando...",
+    "suggestionsTitle": "Potresti anche voler:",
+    "headerTitle": "Assistente layout AI",
+    "headerSubtitle": "Descrivi il layout desiderato in linguaggio naturale",
+    "sectionPresets": "Scegli uno stile predefinito",
+    "sectionCommands": "Comandi rapidi",
+    "inputPlaceholder": "Descrivi il layout che desideri..."
   }
 }

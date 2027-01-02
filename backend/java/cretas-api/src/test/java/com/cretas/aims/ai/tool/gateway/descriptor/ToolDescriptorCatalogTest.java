@@ -109,16 +109,16 @@ class ToolDescriptorCatalogTest {
         // 2026-12-28 B844: 2 finance previews → WRITE/HIGH and 10 other write previews → WRITE/MEDIUM
         // Mirrors AbstractBusinessTool preview fallback and explicit finance overrides.
         assertThat(statistics.actionTypes()).containsExactlyInAnyOrderEntriesOf(Map.of(
-                ToolExecutor.ActionType.READ, 364L,
-                ToolExecutor.ActionType.WRITE, 76L,
+                ToolExecutor.ActionType.READ, 363L,
+                ToolExecutor.ActionType.WRITE, 77L,
                 ToolExecutor.ActionType.UPDATE, 35L,
                 ToolExecutor.ActionType.DELETE, 11L,
                 ToolExecutor.ActionType.ANALYZE, 11L,
                 ToolExecutor.ActionType.GENERATE, 15L,
                 ToolExecutor.ActionType.NOTIFY, 5L));
         assertThat(statistics.riskLevels()).containsExactlyInAnyOrderEntriesOf(Map.of(
-                ToolExecutor.RiskLevel.LOW, 423L,
-                ToolExecutor.RiskLevel.MEDIUM, 83L,
+                ToolExecutor.RiskLevel.LOW, 422L,
+                ToolExecutor.RiskLevel.MEDIUM, 84L,
                 ToolExecutor.RiskLevel.HIGH, 11L,
                 ToolExecutor.RiskLevel.CRITICAL, 0L));
         // previewSupported 36 → 37 (+1): RestaurantDishDeleteTool 新增 doPreview() 实现 —— 安全改进
@@ -132,7 +132,8 @@ class ToolDescriptorCatalogTest {
         // user_disable v3 adds a zero-write preview; its FACTORY chat intent stays retired.
         // 2026-11-27 RECON-TOL-1127: 59 → 60 (+1): factory_config_agent 改对账容差走「预览 → 确认」, 同 ToolDescriptorInventoryDriftTest。
         // B798: seven material write previews.
-        assertThat(statistics.previewSupported()).isEqualTo(71);
+        // B818: sales_record_payment adds preview (71 -> 72).
+        assertThat(statistics.previewSupported()).isEqualTo(72);
         // 2026-10-06: 44 → 45 (+1): report_sku_gross_margin 现在声明 procurement:price:view
         // (它返回售价/收入/成本/毛利, 门与 App 里同一份数据的入口同口径; 见下方登记)。
         // Supplier comparison v2 declares the existing procurement/finance read permission policy.

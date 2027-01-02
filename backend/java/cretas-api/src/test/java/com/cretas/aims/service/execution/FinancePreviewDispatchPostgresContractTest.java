@@ -369,8 +369,8 @@ class FinancePreviewDispatchPostgresContractTest {
         var params = Map.<String, Object>of("salesOrderId", orderId, "counterpartyId", "C1", "amount", 20);
         assertThat(page.preHandle(request, new MockHttpServletResponse(), handler)).isTrue();
         assertThat(call(tool, true, "finance_manager", params).getStatus())
-                .isEqualTo(register ? "PREVIEW" : "PREVIEW_UNSUPPORTED");
-        var bound = register ? boundParameters() : params;
+                .isEqualTo("PREVIEW");
+        var bound = boundParameters();
 
         when(config.isModuleEnabled(FACTORY, "finance_ar")).thenReturn(false);
         var response = new MockHttpServletResponse();
@@ -379,7 +379,7 @@ class FinancePreviewDispatchPostgresContractTest {
         var body = mapper.readTree(response.getContentAsString());
         for (boolean preview : List.of(true, false)) {
             var denied = call(tool, preview, "finance_manager", preview ? params : bound);
-            assertThat(denied.getStatus()).isEqualTo("NO_PERMISSION");
+            assertThat(denied.getStatus()).as("preview=%s", preview).isEqualTo("NO_PERMISSION");
             assertThat(denied.getMessage()).isEqualTo(body.get("message").asText());
             var data = mapper.valueToTree(denied.getResultData());
             assertThat(data.get("code")).isEqualTo(body.get("code"));
@@ -390,8 +390,7 @@ class FinancePreviewDispatchPostgresContractTest {
         var noAccess = call(tool, true, "finance_manager", params);
         assertThat(noAccess.getStatus()).isEqualTo("NO_PERMISSION");
         assertThat(mapper.valueToTree(noAccess.getResultData()).path("code").asInt()).isEqualTo(403);
-        if (register) verify(previewTokenService).createBoundToken(any());
-        else verifyNoInteractions(previewTokenService);
+        verify(previewTokenService).createBoundToken(any());
         assertThat(paymentCount()).isZero();
         assertThat(jdbc.queryForObject("select count(*) from ar_ap_transactions where factory_id=? and sales_order_id=?",
                 Integer.class, FACTORY, orderId)).isZero();
@@ -431,11 +430,9 @@ class FinancePreviewDispatchPostgresContractTest {
         em.flush();
         assertThat(jdbc.queryForObject(count, Integer.class, orderId)).isZero();
         if (allowed) {
-            // Quick receipt has no comparable before-state yet. Exercise write admission separately.
             assertThat(preview.getStatus()).as(preview.getMessage())
-                    .isEqualTo(tool == quick ? "PREVIEW_UNSUPPORTED" : "PREVIEW");
-            if (tool == quick) verifyNoInteractions(previewTokenService);
-            var response = call(tool, false, role, tool == quick ? params : boundParameters());
+                    .isEqualTo("PREVIEW");
+            var response = call(tool, false, role, boundParameters());
             em.flush();
             assertThat(jdbc.queryForObject(count, Integer.class, orderId)).as(response.getMessage()).isOne();
         } else {

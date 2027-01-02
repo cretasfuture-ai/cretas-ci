@@ -166,6 +166,11 @@ public interface ArApService {
                                      BigDecimal amount, PaymentMethod method,
                                      String paymentReference, Long operatedBy, String remark);
 
+    /** 只读检查本厂收款凭证号是否已存在（供 AI 写工具预览使用，避免直连 Repository）。 */
+    default boolean existsPaymentReference(String factoryId, String paymentReference) {
+        return false;
+    }
+
     // ==================== 手工调整（R23 audit C2: PENDING_APPROVAL workflow） ====================
 
     /**

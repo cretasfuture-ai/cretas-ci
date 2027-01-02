@@ -214,7 +214,8 @@ class ToolDescriptorInventoryDriftTest {
         // 2026-10-20: canonical purchase_order_create adds preview/permission/version (+1 each).
         // 2026-11-27: factory_config_agent adds the import-reconciliation tolerance preview.
         // B798: seven material write previews.
-        assertThat(countOverride(tools, flags -> flags.supportsPreview())).isEqualTo(87);
+        // B818: sales_record_payment adds preview (87 -> 88).
+        assertThat(countOverride(tools, flags -> flags.supportsPreview())).isEqualTo(88);
         // 2026-10-06: 52 → 53 / 12 → 13 (+1): report_sku_gross_margin 声明 procurement:price:view (售价/收入/成本门)
         // 2026-10-20: supplier_price_comparison declares the existing supplier READ matrix and v2 (+1 each).
         // 2026-10-29 S6 gated-data rule: 107 tools declare the codes / role gate of the direct API serving their data; S5-12 adds purchase_statistics requiresPermission.
@@ -247,16 +248,17 @@ class ToolDescriptorInventoryDriftTest {
                 // 2026-12-25 P2.3: +1 READ (accounts_payable_query)
                 // 2026-12-26 P2.4: +1 READ (outsource_task_query)
                 // 2026-12-28 B844: 2 finance previews → WRITE/HIGH and 10 other write previews → WRITE/MEDIUM
-                ToolExecutor.ActionType.READ, 364L,
-                ToolExecutor.ActionType.WRITE, 76L,
+                // B818: sales_record_payment READ/LOW -> WRITE/MEDIUM (+preview).
+                ToolExecutor.ActionType.READ, 363L,
+                ToolExecutor.ActionType.WRITE, 77L,
                 ToolExecutor.ActionType.UPDATE, 35L,
                 ToolExecutor.ActionType.DELETE, 11L,
                 ToolExecutor.ActionType.ANALYZE, 11L,
                 ToolExecutor.ActionType.GENERATE, 15L,
                 ToolExecutor.ActionType.NOTIFY, 5L));
         assertThat(countRisks(tools)).containsExactlyInAnyOrderEntriesOf(Map.of(
-                ToolExecutor.RiskLevel.LOW, 423L,
-                ToolExecutor.RiskLevel.MEDIUM, 83L,
+                ToolExecutor.RiskLevel.LOW, 422L,
+                ToolExecutor.RiskLevel.MEDIUM, 84L,
                 ToolExecutor.RiskLevel.HIGH, 11L,
                 ToolExecutor.RiskLevel.CRITICAL, 0L));
     }

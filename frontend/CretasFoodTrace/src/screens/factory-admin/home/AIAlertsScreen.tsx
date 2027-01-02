@@ -112,20 +112,20 @@ export function AIAlertsScreen() {
 
   const getTypeLabel = (type: string): string => {
     const labels: Record<string, string> = {
-      equipment: t('alerts.type.equipment', { defaultValue: '设备' }),
-      maintenance: t('alerts.type.maintenance', { defaultValue: '维保' }),
-      quality: t('alerts.type.quality', { defaultValue: '质量' }),
-      quality_fail: t('alerts.type.qualityFail', { defaultValue: '质检不合格' }),
-      inventory: t('alerts.type.inventory', { defaultValue: '库存' }),
-      production: t('alerts.type.production', { defaultValue: '生产' }),
-      low_stock: t('alerts.type.lowStock', { defaultValue: '低库存' }),
-      expiring: t('alerts.type.expiring', { defaultValue: '即将过期' }),
+      equipment: t('alerts.type.equipment'),
+      maintenance: t('alerts.type.maintenance'),
+      quality: t('alerts.type.quality'),
+      quality_fail: t('alerts.type.qualityFail'),
+      inventory: t('alerts.type.inventory'),
+      production: t('alerts.type.production'),
+      low_stock: t('alerts.type.lowStock'),
+      expiring: t('alerts.type.expiring'),
     };
     return labels[type?.toLowerCase()] || type;
   };
 
   const formatTime = (timestamp: string): string => {
-    if (!timestamp) return t('alerts.time.unknown', { defaultValue: '未知时间' });
+    if (!timestamp) return t('alerts.time.unknown');
     // Handle Java LocalDateTime format "2026-03-12 10:30:00" (space instead of T)
     const normalized = timestamp.includes(' ') && !timestamp.includes('T')
       ? timestamp.replace(' ', 'T')

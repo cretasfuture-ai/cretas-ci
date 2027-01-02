@@ -13,16 +13,24 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
 }));
 jest.mock('../../services/api/aiApiClient', () => ({ aiApiClient: { getReportDetail: jest.fn(), getReports: jest.fn() } }));
-jest.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string) => ({
+jest.mock('react-i18next', () => {
+  const t = (key: string, options?: { time?: string }) => {
+    const map: Record<string, string> = {
       'aiReport.loadNetworkError': '报告未能加载。请检查网络后重新加载。',
       'aiReport.reload': '重新加载',
       'aiReport.dailyReport': '日报',
-    } as Record<string, string>)[key] ?? key,
-    i18n: { language: 'zh-CN' },
-  }),
-}));
+      'aiReport.detailTitle': '经营分析报告',
+      'aiReport.generationFailed': '生成失败',
+      'aiReport.generationFailedHint': '报告生成失败，请重新生成。',
+      'aiReport.exportPdf': '导出 PDF',
+      'aiReport.exportPpt': '导出 PPT',
+    };
+    if (key === 'aiReport.generatedAt') return `生成时间：${options?.time ?? ''}`;
+    return map[key] ?? key;
+  };
+  const value = { t, i18n: { language: 'zh-CN' } };
+  return { useTranslation: () => value };
+});
 jest.mock('react-native-paper', () => {
   const React = require('react');
   const { Pressable, Text } = require('react-native');

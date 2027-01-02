@@ -4,12 +4,14 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FAAIStackParamList } from '../../../types/navigation';
 import { Button } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../store/authStore';
 import { operatingReportReaderKey } from '../../../utils/operatingReportAccess';
 import { aiApiClient, AICostAnalysisResponse } from '../../../services/api/aiApiClient';
 import MarkdownRenderer from '../../../components/common/MarkdownRenderer';
 
 export default function AIReportDetailScreen() {
+  const { t } = useTranslation('home');
   const route = useRoute<RouteProp<FAAIStackParamList, 'AIReportDetail'>>();
   const user = useAuthStore((state) => state.user);
   const readerKey = operatingReportReaderKey(user);
@@ -28,10 +30,10 @@ export default function AIReportDetailScreen() {
       }
     } catch {
       if (sequence === requestSequence.current) {
-        setLoadedReaderKey(readerKey); setError('报告未能加载。请检查网络后重新加载。');
+        setLoadedReaderKey(readerKey); setError(t('aiReport.loadNetworkError'));
       }
     } finally { if (sequence === requestSequence.current) setLoading(false); }
-  }, [route.params.reportId, readerKey]);
+  }, [route.params.reportId, readerKey, t]);
   useEffect(() => { void load(); return () => { requestSequence.current += 1; }; }, [load]);
   const [exporting, setExporting] = useState<'pdf' | 'pptx' | null>(null);
   const exportReport = useCallback(async (format: 'pdf' | 'pptx') => {
@@ -41,31 +43,31 @@ export default function AIReportDetailScreen() {
       // 按需加载: 分享模块只在用户点导出时才需要 (原生模块, 不拖慢页面加载)
       const Sharing = await import('expo-sharing');
       const uri = await aiApiClient.downloadReportFile(route.params.reportId, format);
-      if (!(await Sharing.isAvailableAsync())) { Alert.alert('无法分享', '当前设备不支持分享文件。'); return; }
+      if (!(await Sharing.isAvailableAsync())) { Alert.alert(t('aiReport.cannotShare'), t('aiReport.shareUnsupported')); return; }
       await Sharing.shareAsync(uri, {
         mimeType: format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-        dialogTitle: format === 'pdf' ? '导出经营报告 PDF' : '导出经营报告 PPT',
+        dialogTitle: format === 'pdf' ? t('aiReport.exportPdfTitle') : t('aiReport.exportPptTitle'),
       });
     } catch (failure) {
-      Alert.alert('导出失败', failure instanceof Error ? failure.message : '请稍后重试。');
+      Alert.alert(t('aiReport.exportFailed'), failure instanceof Error ? failure.message : t('aiReport.retryLater'));
     } finally { setExporting(null); }
-  }, [exporting, route.params.reportId]);
+  }, [exporting, route.params.reportId, t]);
   const visibleReport = loadedReaderKey === readerKey ? report : null;
   if (loading) return <View style={styles.center}><ActivityIndicator size="large" /></View>;
   return <SafeAreaView style={styles.page} edges={['bottom']}>
     <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{route.params.title?.replace(/^(日报|周报|月报)( · \d{4}-\d{2}-\d{2}) 00:00:00$/, '$1$2') || '经营分析报告'}</Text>
-      {visibleReport?.generatedAt ? <Text style={styles.date}>生成时间：{visibleReport.generatedAt}</Text> : null}
+      <Text style={styles.title}>{route.params.title?.replace(/^(日报|周报|月报)( · \d{4}-\d{2}-\d{2}) 00:00:00$/, '$1$2') || t('aiReport.detailTitle')}</Text>
+      {visibleReport?.generatedAt ? <Text style={styles.date}>{t('aiReport.generatedAt', { time: visibleReport.generatedAt })}</Text> : null}
       {error ? <View style={styles.failure}><Text style={styles.failureTitle}>{error}</Text>
-        <Button onPress={() => void load()} contentStyle={styles.actionTarget}>重新加载</Button>
+        <Button onPress={() => void load()} contentStyle={styles.actionTarget}>{t('aiReport.reload')}</Button>
       </View> : null}
       {visibleReport?.generationStatus === 'FAILED' || visibleReport?.success === false ? <View style={styles.failure}>
-        <Text style={styles.failureTitle}>生成失败</Text>
-        <Text style={styles.body}>{visibleReport.errorMessage || '报告生成失败，请重新生成。'}</Text>
+        <Text style={styles.failureTitle}>{t('aiReport.generationFailed')}</Text>
+        <Text style={styles.body}>{visibleReport.errorMessage || t('aiReport.generationFailedHint')}</Text>
       </View> : null}
       {visibleReport && visibleReport.success !== false && visibleReport.generationStatus !== 'FAILED' ? <View style={styles.exportRow}>
-        <Button mode="contained" icon="file-pdf-box" loading={exporting === 'pdf'} disabled={!!exporting} onPress={() => void exportReport('pdf')} contentStyle={styles.actionTarget}>导出 PDF</Button>
-        <Button mode="outlined" icon="file-powerpoint-box" loading={exporting === 'pptx'} disabled={!!exporting} onPress={() => void exportReport('pptx')} contentStyle={styles.actionTarget}>导出 PPT</Button>
+        <Button mode="contained" icon="file-pdf-box" loading={exporting === 'pdf'} disabled={!!exporting} onPress={() => void exportReport('pdf')} contentStyle={styles.actionTarget}>{t('aiReport.exportPdf')}</Button>
+        <Button mode="outlined" icon="file-powerpoint-box" loading={exporting === 'pptx'} disabled={!!exporting} onPress={() => void exportReport('pptx')} contentStyle={styles.actionTarget}>{t('aiReport.exportPpt')}</Button>
       </View> : null}
       {visibleReport?.analysis ? (
         <MarkdownRenderer content={visibleReport.analysis} style={styles.body} />

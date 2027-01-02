@@ -28,19 +28,32 @@ type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
  * ⚠️ 三个 testID（boss-entry-*）被 `__tests__/gates/factoryBossReachesFieldEntries.test.ts`
  *    钉着 —— 改名会让工厂超管「到得了现场能力屏」这道闸红。
  */
-const FIELD_ENTRIES: ReadonlyArray<{ route: BossRoute; icon: IconName; labelKey: string; defaultLabel: string; testID: string }> = [
-  { route: 'Traceability', icon: 'qrcode-scan', labelKey: 'bossOverview.traceability', defaultLabel: '溯源查询', testID: 'boss-entry-traceability' },
-  { route: 'VisionVerify', icon: 'camera-outline', labelKey: 'bossOverview.visionVerify', defaultLabel: '拍照核验', testID: 'boss-entry-vision-verify' },
+const FIELD_ENTRIES: ReadonlyArray<{
+  route: BossRoute;
+  icon: IconName;
+  labelKey: 'bossOverview.traceability' | 'bossOverview.visionVerify' | 'bossOverview.sourceIndividual';
+  testID: string;
+}> = [
+  { route: 'Traceability', icon: 'qrcode-scan', labelKey: 'bossOverview.traceability', testID: 'boss-entry-traceability' },
+  { route: 'VisionVerify', icon: 'camera-outline', labelKey: 'bossOverview.visionVerify', testID: 'boss-entry-vision-verify' },
   // 2026-09-16: 落到只读列表 (档案与系谱), ⛔ 不再直达登记表 —— 老板点名词是想看「我有哪些牛」。
-  { route: 'SourceIndividualList', icon: 'cow', labelKey: 'bossOverview.sourceIndividual', defaultLabel: '源头个体', testID: 'boss-entry-source-individual' },
+  { route: 'SourceIndividualList', icon: 'cow', labelKey: 'bossOverview.sourceIndividual', testID: 'boss-entry-source-individual' },
 ];
 
 /** 「经营」：次要动作，列表项（≥48dp），视觉权重比瓷砖轻。 */
-const BUSINESS_ENTRIES: ReadonlyArray<{ route: BossRoute; icon: IconName; labelKey: string; defaultLabel: string }> = [
-  { route: 'BossProductionPlans', icon: 'factory', labelKey: 'bossOverview.productionProgress', defaultLabel: '生产进度' },
-  { route: 'BossSalesOrders', icon: 'cart-outline', labelKey: 'bossOverview.salesOrders', defaultLabel: '销售订单' },
-  { route: 'BossPurchaseOrders', icon: 'package-down', labelKey: 'bossOverview.purchaseOrders', defaultLabel: '采购订单' },
-  { route: 'BossFinishedGoods', icon: 'package-variant-closed', labelKey: 'bossOverview.finishedGoods', defaultLabel: '成品库存' },
+const BUSINESS_ENTRIES: ReadonlyArray<{
+  route: BossRoute;
+  icon: IconName;
+  labelKey:
+    | 'bossOverview.productionProgress'
+    | 'bossOverview.salesOrders'
+    | 'bossOverview.purchaseOrders'
+    | 'bossOverview.finishedGoods';
+}> = [
+  { route: 'BossProductionPlans', icon: 'factory', labelKey: 'bossOverview.productionProgress' },
+  { route: 'BossSalesOrders', icon: 'cart-outline', labelKey: 'bossOverview.salesOrders' },
+  { route: 'BossPurchaseOrders', icon: 'package-down', labelKey: 'bossOverview.purchaseOrders' },
+  { route: 'BossFinishedGoods', icon: 'package-variant-closed', labelKey: 'bossOverview.finishedGoods' },
 ];
 
 /** 两块一行。 */
@@ -75,7 +88,7 @@ export default function BossOverviewScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header>
-        <Appbar.Content title={t('bossOverview.title', { defaultValue: '经营总览' })} />
+        <Appbar.Content title={t('bossOverview.title')} />
       </Appbar.Header>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
         <Text
@@ -87,13 +100,13 @@ export default function BossOverviewScreen() {
             marginBottom: spacing.s,
           }}
         >
-          {t('bossOverview.fieldOps', { defaultValue: '现场作业' })}
+          {t('bossOverview.fieldOps')}
         </Text>
         <View style={{ paddingHorizontal: spacing.l, gap: spacing.m }}>
           {chunkPairs(FIELD_ENTRIES).map((pair, rowIndex) => (
             <View key={`tile-row-${rowIndex}`} style={[styles.tileRow, { gap: spacing.m }]}>
               {pair.map((entry) => {
-                const label = t(entry.labelKey, { defaultValue: entry.defaultLabel });
+                const label = t(entry.labelKey);
                 return (
                   <Surface
                     key={entry.route}
@@ -134,12 +147,12 @@ export default function BossOverviewScreen() {
               marginBottom: spacing.s,
             }}
           >
-            {t('bossOverview.business', { defaultValue: '经营' })}
+            {t('bossOverview.business')}
           </Text>
           {BUSINESS_ENTRIES.map((entry) => (
             <List.Item
               key={entry.route}
-              title={t(entry.labelKey, { defaultValue: entry.defaultLabel })}
+              title={t(entry.labelKey)}
               titleStyle={{ color: theme.colors.onSurface }}
               onPress={() => open(entry.route)}
               left={(props) => <List.Icon {...props} icon={entry.icon} color={theme.colors.onSurfaceVariant} />}
@@ -160,13 +173,13 @@ export default function BossOverviewScreen() {
                 marginBottom: spacing.s,
               }}
             >
-              {t('bossOverview.analytics', { defaultValue: '经营分析' })}
+              {t('bossOverview.analytics')}
             </Text>
             {analyticsEntries.map((entry) => (
               <List.Item
                 key={entry.route}
                 testID={entry.testID}
-                title={t(entry.labelKey, { defaultValue: entry.label })}
+                title={t(entry.labelKey)}
                 titleStyle={{ color: theme.colors.onSurface }}
                 onPress={() => open(entry.route)}
                 left={(props) => <List.Icon {...props} icon={entry.icon} color={theme.colors.onSurfaceVariant} />}

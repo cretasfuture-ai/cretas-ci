@@ -124,7 +124,9 @@
     "title": "Help Center",
     "faq": "FAQ",
     "userGuide": "User Guide",
-    "contactSupport": "Contact Support"
+    "contactSupport": "Contact Support",
+    "faqNotAuthoredTitle": "FAQ Not Yet Prepared",
+    "faqNotAuthoredBody": "Content for this section has not been written yet. If you need help, please use \"Contact Support\" above or check the \"User Guide\"."
   },
   "feedback": {
     "title": "Feedback",

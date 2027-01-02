@@ -126,7 +126,7 @@ export function FAProfileScreen() {
           <View style={styles.menuGroup}>
             <MenuItem
               icon="translate"
-              title={t('menu.language') || '语言'}
+              title={t('menu.language')}
               onPress={cycleLanguage}
               rightText={LANGUAGE_NAMES[language]}
               showArrow={false}

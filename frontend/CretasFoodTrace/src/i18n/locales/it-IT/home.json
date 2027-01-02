@@ -661,6 +661,10 @@
     "arAp": "Crediti e debiti",
     "priceList": "Listino prezzi",
     "returns": "Gestione resi",
+    "recordPayment": "Registra incasso",
+    "rdRequest": "Richiesta R&S",
+    "cashierPayment": "Pagamento cassa",
+    "purchaseExceptions": "Anomalie acquisti",
     "workProcesses": "Gestione delle fasi di produzione",
     "productWorkProcesses": "Configurazione delle fasi di produzione per prodotto",
     "inventoryManagement": "Acquisti, vendite e scorte",
@@ -1081,7 +1085,8 @@
     "saveSuccess": "Salvataggio riuscito",
     "createSuccess": "Creazione riuscita",
     "updateSuccess": "Aggiornamento riuscito",
-    "deleteSuccess": "Eliminazione riuscita"
+    "deleteSuccess": "Eliminazione riuscita",
+    "viewDetails": "Vedi dettagli"
   },
   "materialBatch": {
     "title": "Lotti di materie prime",
@@ -1206,7 +1211,17 @@
     "dailyReport": "Report giornaliero",
     "generationFailed": "Generazione non riuscita",
     "generationFailedHint": "La generazione del report non è riuscita. Rigenerare.",
-    "reload": "Ricaricare"
+    "reload": "Ricaricare",
+    "cannotShare": "Impossibile condividere",
+    "shareUnsupported": "Questo dispositivo non supporta la condivisione di file.",
+    "exportPdfTitle": "Esporta report operativo PDF",
+    "exportPptTitle": "Esporta report operativo PPT",
+    "exportFailed": "Esportazione non riuscita",
+    "retryLater": "Riprovare più tardi.",
+    "detailTitle": "Report di analisi operativa",
+    "generatedAt": "Generato il: {{time}}",
+    "exportPdf": "Esporta PDF",
+    "exportPpt": "Esporta PPT"
   },
   "intentSuggestions": {
     "createIntent": "Creare intento",
@@ -1429,5 +1444,11 @@
     "noBlueprint": "Dati ufficiali mancanti: nessuno schema formale dello stabilimento disponibile",
     "noDomains": "Impossibile determinare: il report non contiene dati sulla preparazione operativa",
     "missingCheck": "{{label}}: {{state}} ({{detail}}) → Completare in \"{{remedy}}\""
+  },
+  "bentoGrid": {
+    "hidden": "Nascosto",
+    "showModule": "Mostra modulo",
+    "moduleSize": "Dimensione modulo",
+    "moduleConfig": "Configurazione modulo"
   }
 }

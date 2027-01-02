@@ -104,9 +104,9 @@ export function HelpCenterScreen() {
           <Text style={styles.sectionTitle}>{t('helpCenter.faq')}</Text>
           <View style={styles.faqList}>
             <View style={styles.faqItem} testID="help-faq-not-authored">
-              <Text style={styles.faqQuestion}>常见问题还没有整理</Text>
+              <Text style={styles.faqQuestion}>{t('helpCenter.faqNotAuthoredTitle')}</Text>
               <Text style={styles.faqAnswer}>
-                这一栏的内容尚未编写。遇到问题请用上面的「联系客服」，或查看「使用指南」。
+                {t('helpCenter.faqNotAuthoredBody')}
               </Text>
             </View>
           </View>

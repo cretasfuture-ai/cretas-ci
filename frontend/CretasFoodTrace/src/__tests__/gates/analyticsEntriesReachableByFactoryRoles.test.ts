@@ -53,6 +53,26 @@ const mockNavigation = { navigate: jest.fn(), dispatch: jest.fn(), goBack: jest.
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNavigation,
 }));
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => ({
+      'bossOverview.title': '经营总览',
+      'bossOverview.fieldOps': '现场作业',
+      'bossOverview.business': '经营',
+      'bossOverview.analytics': '经营分析',
+      'bossOverview.traceability': '溯源查询',
+      'bossOverview.visionVerify': '拍照核验',
+      'bossOverview.sourceIndividual': '源头个体',
+      'bossOverview.productionProgress': '生产进度',
+      'bossOverview.salesOrders': '销售订单',
+      'bossOverview.purchaseOrders': '采购订单',
+      'bossOverview.finishedGoods': '成品库存',
+      'bossOverview.aiReports': 'AI 分析报告',
+      'bossOverview.timeRangeCost': '时间范围成本分析',
+    } as Record<string, string>)[key] ?? key,
+    i18n: { language: 'zh-CN' },
+  }),
+}));
 
 const DISPATCH = parseRoleDispatch();
 

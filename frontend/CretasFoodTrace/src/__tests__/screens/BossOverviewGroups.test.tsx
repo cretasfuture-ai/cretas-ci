@@ -14,6 +14,24 @@ import BossOverviewScreen from '../../screens/factory-admin/home/BossOverviewScr
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), dispatch: jest.fn(), goBack: jest.fn() }),
 }));
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => ({
+      'bossOverview.title': '经营总览',
+      'bossOverview.fieldOps': '现场作业',
+      'bossOverview.business': '经营',
+      'bossOverview.analytics': '经营分析',
+      'bossOverview.traceability': '溯源查询',
+      'bossOverview.visionVerify': '拍照核验',
+      'bossOverview.sourceIndividual': '源头个体',
+      'bossOverview.productionProgress': '生产进度',
+      'bossOverview.salesOrders': '销售订单',
+      'bossOverview.purchaseOrders': '采购订单',
+      'bossOverview.finishedGoods': '成品库存',
+    } as Record<string, string>)[key] ?? key,
+    i18n: { language: 'zh-CN' },
+  }),
+}));
 
 /** 按渲染顺序收集所有字符串叶子 —— 顺序断言的仪器。 */
 function textLeavesInOrder(node: unknown, out: string[] = []): string[] {

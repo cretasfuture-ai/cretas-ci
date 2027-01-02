@@ -370,7 +370,7 @@ const QualityCheckItemConfigScreen: React.FC = () => {
                 setMenuVisible(null);
                 navigation.navigate('QualityCheckItemDetail', { itemId: item.id });
               }}
-              title={t('qualityCheckItemConfig.viewDetails', '查看详情')}
+              title={t('qualityCheckItemConfig.viewDetails')}
               leadingIcon="eye"
             />
             <Menu.Item

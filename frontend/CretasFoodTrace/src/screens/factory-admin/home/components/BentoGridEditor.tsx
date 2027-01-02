@@ -3,6 +3,7 @@
  * 支持模块拖拽排序、大小调整、显示/隐藏、配置
  */
 import React, { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -183,6 +184,7 @@ function BentoGridItem({
   onDragStart,
   onDragEnd,
 }: BentoGridItemProps) {
+  const { t } = useTranslation('home');
   const { x, y, width, height } = calculateModulePosition(module);
 
   // 动画值
@@ -316,7 +318,7 @@ function BentoGridItem({
             {!module.visible && (
               <View style={styles.hiddenOverlay}>
                 <Icon source="eye-off" size={28} color="#9CA3AF" />
-                <Text style={styles.hiddenText}>已隐藏</Text>
+                <Text style={styles.hiddenText}>{t('bentoGrid.hidden')}</Text>
               </View>
             )}
 
@@ -343,6 +345,7 @@ function ModuleControlPanel({
   onResize,
   onConfig,
 }: ModuleControlPanelProps) {
+  const { t } = useTranslation('home');
   if (!module) return null;
 
   const moduleColor = MODULE_COLORS[module.type];
@@ -376,7 +379,7 @@ function ModuleControlPanel({
           <View style={styles.controlRow}>
             <View style={styles.controlLabel}>
               <Icon source="eye" size={20} color="#6B7280" />
-              <Text style={styles.controlText}>显示模块</Text>
+              <Text style={styles.controlText}>{t('bentoGrid.showModule')}</Text>
             </View>
             <Switch
               value={module.visible}
@@ -393,7 +396,7 @@ function ModuleControlPanel({
           <View style={styles.sizeSection}>
             <View style={styles.controlLabel}>
               <Icon source="resize" size={20} color="#6B7280" />
-              <Text style={styles.controlText}>模块大小</Text>
+              <Text style={styles.controlText}>{t('bentoGrid.moduleSize')}</Text>
             </View>
             <View style={styles.sizeOptions}>
               {SIZE_OPTIONS.map((option) => {
@@ -446,7 +449,7 @@ function ModuleControlPanel({
             >
               <Icon source="cog" size={20} color={moduleColor} />
               <Text style={[styles.configButtonText, { color: moduleColor }]}>
-                模块配置
+                {t('bentoGrid.moduleConfig')}
               </Text>
               <Icon source="chevron-right" size={20} color={moduleColor} />
             </TouchableOpacity>

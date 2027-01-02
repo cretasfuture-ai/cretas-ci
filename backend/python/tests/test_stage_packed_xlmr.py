@@ -48,6 +48,22 @@ def test_packed_matches_dense_and_preserves_order(tiny, lengths):
     torch.testing.assert_close(actual[1:], changed[1:], atol=0, rtol=0)
 
 
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_each_projection_can_veto_compaction(tiny, index):
+    layer = tiny.roberta.encoder.layer[0]
+    projections = [layer.attention.self.query, layer.intermediate.dense, layer.output.dense]
+    with torch.inference_mode():
+        assert packed.matching_projections(tiny, 4000, 2048)
+        # Simulate a GPU selecting a different reduction order on the shorter input.
+        hook = projections[index].register_forward_hook(
+            lambda module, inputs, out: out + 0.0001 if len(out) == 2048 else out
+        )
+        try:
+            assert not packed.matching_projections(tiny, 4000, 2048)
+        finally:
+            hook.remove()
+
+
 def test_incompatible_encoder_uses_stock(tiny):
     assert not packed.supported(SimpleNamespace(model=tiny), "7.0.0")
     encoder = SimpleNamespace(model=tiny, activation_fn=torch.nn.Sigmoid())
@@ -71,6 +87,12 @@ def test_density_cutoff_and_activation(monkeypatch, version):
     assert packed.try_packed(encoder, pairs, version) is None
     predict.assert_not_called()
     encoder.tokenizer.return_value = inputs([6] * 63 + [128])
+    check = Mock(return_value=False)
+    monkeypatch.setattr(packed, "matching_projections", check)
+    assert packed.try_packed(encoder, pairs, version) is None
+    check.assert_called_once_with(encoder.model, 8192, packed.MIN_ROWS)
+    predict.assert_not_called()
+    check.return_value = True
     result = packed.try_packed(encoder, pairs, version)
     predict.assert_called_once()
     logits = predict.return_value

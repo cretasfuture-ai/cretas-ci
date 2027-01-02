@@ -237,7 +237,10 @@ jobs:
           #    只让那道闸能开火 —— 它 `--select=F821`, 全仓 0 条。
           # 🔴 不装的后果实测过: 闸的「新增违规」那条会 skip(长得像绿),
           #    只有阳性对照会红。**闸不跑 = 没有闸。**
-          python -m pip install pytest pytest-asyncio pytest-timeout flake8
+          # The legacy resolver can install tokenizers 0.23.3 alongside Transformers
+          # 4.57.6 (requires <=0.23.0). Resolve the declared pair together before collection.
+          python -m pip install pytest pytest-asyncio pytest-timeout flake8 \
+            "$(grep '^transformers[<>=]' "$REQ")" "$(grep '^tokenizers[<>=]' "$REQ")"
       - name: Offline finetune contracts
         if: runner.environment == 'github-hosted'
         working-directory: .

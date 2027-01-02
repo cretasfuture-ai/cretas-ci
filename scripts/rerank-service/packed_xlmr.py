@@ -82,6 +82,26 @@ def packed_logits(model, tokens):
     return model.classifier(hidden.index_select(0, cls).unsqueeze(1))
 
 
+def matching_projections(model, dense_rows, compact_rows):
+    """Probe the three FP16 GEMM shapes before switching row counts.
+
+    The GPU may select a different reduction order for a different row count.
+    Use model weights as reproducible inputs, never request data. Compare a
+    sample of output rows exactly and discard each large buffer immediately.
+    """
+    layer = model.roberta.encoder.layer[0]
+    for linear in (layer.attention.self.query, layer.intermediate.dense, layer.output.dense):
+        sample = linear.weight[:16]
+
+        def project(n):
+            rows = sample.repeat((n + 15) // 16, 1)[:n]
+            return linear(rows)[:16].clone()
+
+        if not torch.equal(project(dense_rows), project(compact_rows)):
+            return False
+    return True
+
+
 @torch.inference_mode()
 def try_packed(encoder, pairs, version: str):
     # Keep CrossEncoder's own batching for >64 and avoid overhead on small requests.
@@ -90,7 +110,10 @@ def try_packed(encoder, pairs, version: str):
     tokens = encoder.tokenizer(pairs, padding=True, truncation=True, max_length=128, return_tensors="pt")
     mask = tokens["attention_mask"]
     # Compaction is not worthwhile if fewer than 20% of token slots are padding.
-    if max(MIN_ROWS, int(mask.sum())) * 5 > mask.numel() * 4:
+    compact_rows = max(MIN_ROWS, int(mask.sum()))
+    if compact_rows * 5 > mask.numel() * 4:
+        return None
+    if not matching_projections(encoder.model, mask.numel(), compact_rows):
         return None
     logits = packed_logits(encoder.model, tokens)
     # Sentence Transformers 6 upcasts before activation. 5 activates in model dtype.

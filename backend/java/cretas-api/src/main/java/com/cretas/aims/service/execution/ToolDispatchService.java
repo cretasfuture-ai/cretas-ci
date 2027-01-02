@@ -580,7 +580,7 @@ public class ToolDispatchService {
         params.put(com.cretas.aims.ai.tool.TimeRangeFilter.DEFAULT_WINDOW, Boolean.TRUE);
         addReadNotice(request, com.cretas.aims.ai.tool.ReadReplyNotices.notice(
                 com.cretas.aims.ai.tool.ReadReplyNotices.DEFAULT_TIME_RANGE,
-                "没说时间，按最近 " + days + " 天（" + from + " 至 " + to + "）查询。",
+                com.cretas.aims.i18n.ChatReadMessages.text("period.defaultRecent", days, from, to),
                 Map.of("days", days, "from", from.toString(), "to", to.toString())));
     }
 
@@ -858,11 +858,15 @@ public class ToolDispatchService {
             // The purchase page already carries the dates actually used by the preceding page.
             boolean purchaseList = "purchase_order_list".equals(tool.getToolName());
             boolean purchaseListReplay = !writeOperation && purchaseList && request.isServerPaginationReplay();
+            boolean materialQuery = !writeOperation && "material_batch_query".equals(tool.getToolName());
+            boolean explicitReceiptDates = materialQuery && (!blank(params.get("startDate")) || !blank(params.get("endDate")));
+            boolean stockReplay = materialQuery && request.isServerPaginationReplay()
+                    && "CURRENT_STOCK".equals(params.get("dateBasis")) && !explicitReceiptDates;
 
             // 2.5. 从预处理结果中提取解析的引用
             // 识别分支带着管线的预处理结果; 短语直达 / 显式意图分支没有, 补跑规则预处理 (ERP-S6-10 同因):
             // 以前那条分支上「这个批次」「上个月」直接丢了, 同一句话走哪条分支结果不同。
-            PreprocessedQuery preprocessed = structuredDates || boundConfirmation || purchaseListReplay ? null
+            PreprocessedQuery preprocessed = structuredDates || boundConfirmation || purchaseListReplay || stockReplay ? null
                     : matchResult != null && matchResult.getPreprocessedQuery() != null
                     ? matchResult.getPreprocessedQuery()
                     : shortcutPreprocess(request, factoryId, userId);
@@ -895,8 +899,7 @@ public class ToolDispatchService {
                     && tool instanceof ReportBatchYieldRankTool candidate ? candidate : null;
             var explicitLossWindow = lossAnomalyTool == null
                     ? null : PhraseShortcutEligibility.explicitLossAnomalyWindow(originalInput);
-            Optional<String> receiptDate = !writeOperation && !boundConfirmation
-                    && "material_batch_query".equals(tool.getToolName())
+            Optional<String> receiptDate = materialQuery && !boundConfirmation
                     ? BusinessQueryPhrases.materialReceiptDate(originalInput) : Optional.empty();
             boolean datedBatch = receiptDate.isPresent();
             if (datedBatch) {
@@ -1007,7 +1010,7 @@ public class ToolDispatchService {
                 // 2.6. 从预处理结果中提取时间范围
                 // 用户原话里根本没说时间 (预处理按上下文补出的日期不算「你说的」): 不带时间参数, 也不出「不能按时间筛选」提示
                 if (normalizedPeriod == null && traceDay == null && !expiryWindowBound && explicitLossWindow == null && orderWindow == null
-                        && !datedBatch && pq.hasTimeRange()
+                        && !datedBatch && !explicitReceiptDates && pq.hasTimeRange()
                         && com.cretas.aims.ai.tool.TimeRangeFilter.mentionsTime(request.getUserInput())) {
                     TimeNormalizationRules.TimeRange timeRange;
                     try {
@@ -1131,12 +1134,12 @@ public class ToolDispatchService {
             // 整句入库日和明确损耗区间已经绑定参数。
             Map<String, Object> llmExtractedParams;
             try {
-                boolean materialQuery = "material_batch_query".equals(tool.getToolName());
                 boolean previouslyBound = boundConfirmation || purchaseListReplay
                         || explicitLossWindow != null || datedBatch;
-                llmExtractedParams = modelSuppliedArguments || stockOverview || (!materialQuery && previouslyBound)
+                llmExtractedParams = modelSuppliedArguments || stockOverview || stockReplay || (!materialQuery && previouslyBound)
                         ? new HashMap<>()
-                        : new HashMap<>(extractParametersWithLLM(factoryId, userInputToUse, tool, params));
+                        : new HashMap<>(extractParametersWithLLM(factoryId,
+                                materialQuery && normalizedPeriod != null ? originalInput : userInputToUse, tool, params));
             } catch (StrictParameterExtractionException failure) {
                 // 原料批次 / 客户按名查询的条件抽取失败: 同一个出口 (执行时才知道, 不是权限门)。
                 return IntentExecuteResponse.builder().intentRecognized(true)
@@ -1210,6 +1213,21 @@ public class ToolDispatchService {
             // 2.95. INTENT-DISTILL D1: 本轮来源都已就位, 再按同一目标补本轮没说的已确认条件; 默认值只记来源,
             // 由工具在缺参时补 (合并之后补缺, 不会盖掉本轮或沿用的值)
             if (readTurn) {
+                // The preprocessor identifies a calendar range, not the business date field.
+                // Only a model-confirmed named balance can consume today's inferred range as an as-of date.
+                if (materialQuery && !explicitReceiptDates && !datedBatch && !request.isServerPaginationReplay()
+                        && "CURRENT_STOCK".equals((modelSuppliedArguments ? params : llmExtractedParams).get("dateBasis"))
+                        && (!blank(params.get("materialName")) || !blank(params.get("materialTypeId")))
+                        && (factoryToday + "~" + factoryToday).equals(normalizedPeriod)
+                        && normalizedPeriod.equals(boundSentenceRange(parametersSchema, params))) {
+                    normalizedPeriod = null;
+                    params.remove(TimeRangeFilter.SAID);
+                    for (String key : List.of("startDate", "endDate")) {
+                        params.remove(key);
+                        readSources.remove(key);
+                        readDoNotInherit.add(key);
+                    }
+                }
                 Map<String, Object> declaredPeriod = TimeRangeFilter.declaredPeriodParameters(parametersSchema, normalizedPeriod);
                 if (!declaredPeriod.isEmpty()) {
                     params.putAll(declaredPeriod);
@@ -1658,6 +1676,7 @@ public class ToolDispatchService {
                     Map<String, Object> learnableParams = new HashMap<>(llmExtractedParams);
                     if ("material_batch_query".equals(tool.getToolName())) {
                         learnableParams.remove("queryScope");
+                        learnableParams.remove("dateBasis");
                         learnableParams.remove("topByValue");
                     }
                     if (!learnableParams.isEmpty()) {
@@ -3453,6 +3472,11 @@ public class ToolDispatchService {
             log.info("工具 {} 启动 LLM 参数提取: {}", tool.getToolName(), weekOnly ? List.of("week") : missingParams);
 
             boolean structuredDates = Boolean.TRUE.equals(parametersSchema.get(STRUCTURED_DATES));
+            if (strictMaterial && boundRange != null && properties.containsKey("dateBasis")) {
+                // Ask in the existing extraction call, without making a date mandatory for undated reads.
+                parametersSchema = new java.util.LinkedHashMap<>(parametersSchema);
+                parametersSchema.put("required", List.of("dateBasis"));
+            }
             Tool extractionTool = Tool.of(
                     "extract_parameters",
                     "从用户输入中提取 " + tool.getToolName() + " 操作所需的参数",

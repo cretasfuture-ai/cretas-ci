@@ -9,6 +9,7 @@ import { translateNavigation as t } from '@/i18n/navigation';
 import type { MenuItem } from './menuConfig';
 import { matchesAnyTextOrPinyin, ensurePinyin, pinyinLoadError } from '@/utils/pinyinSearch';
 import { useT } from '@/i18n-pilot/useT';
+import { CompatDialog, CompatInput } from '@/components/compat';
 
 const { t: tc } = useT();
 
@@ -106,7 +107,7 @@ defineExpose({ open });
     <UKbd v-if="!collapsed" value="Ctrl K" size="sm" />
   </button>
 
-  <el-dialog
+  <CompatDialog
     v-model="visible"
     :title="t('nav.search.label')"
     width="520px"
@@ -115,11 +116,12 @@ defineExpose({ open });
     :show-close="true"
     @opened="inputRef?.focus()"
   >
-    <el-input
+    <CompatInput
       ref="inputRef"
       v-model="query"
       :placeholder="t('nav.search.placeholder')"
       clearable
+      class="menu-search-input"
       @input="activeIndex = 0"
       @keydown="onInputKeydown"
     />
@@ -141,7 +143,7 @@ defineExpose({ open });
       {{ tc('common.listemptystate.text_d39b4373a235', { detail: pinyinLoadError instanceof Error ? pinyinLoadError.message : String(pinyinLoadError) }) }}
     </p>
     <p v-else class="menu-search-empty">{{ t('nav.search.empty', { query }) }}</p>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style scoped>
@@ -196,5 +198,6 @@ defineExpose({ open });
 .menu-search-results li.is-active { background: var(--cs-primary-soft, #edf4fb); color: var(--cs-primary, #1b65a8); }
 .menu-search-title { font-weight: 500; }
 .menu-search-trail { color: var(--cs-muted, #526278); font-size: 12px; white-space: nowrap; }
+.menu-search-input { width: 100%; }
 .menu-search-empty { margin-top: 12px; color: var(--cs-muted, #526278); }
 </style>

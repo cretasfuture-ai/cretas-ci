@@ -8,6 +8,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
 import { i18n, preloadAllLocales } from '@/i18n';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const apiGet = vi.fn();
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006', isPlatform: false }) }));
@@ -23,7 +24,15 @@ const row = (id: string, label: string | null, nodeId: string | null = null) => 
 });
 async function mountWidget(rows: ReturnType<typeof row>[]) {
   apiGet.mockResolvedValue({ success: true, data: { content: rows, totalElements: rows.length, totalPages: 1, page: 1, size: 20 } });
-  const wrapper = mount(PendingApprovalsWidget, { global: { plugins: [ElementPlus] } });
+  const wrapper = mount(PendingApprovalsWidget, {
+    global: {
+      plugins: [ElementPlus],
+      stubs: {
+        ...nuxtPilotStubs,
+        UChip: { template: '<span class="compat-badge"><slot /></span>' },
+      },
+    },
+  });
   await flushPromises();
   return wrapper;
 }
@@ -52,7 +61,7 @@ describe('我待审 · 审批节点标签', () => {
         i18n.global.locale.value = locale;
         await flushPromises();
         expect(wrapper.get('.title').text()).toContain(title);
-        expect(wrapper.get('.el-alert').text()).toContain(error);
+        expect(wrapper.get('[role="alert"]').text()).toContain(error);
         expect(wrapper.get('thead').text()).toContain(node);
         expect(wrapper.get('tbody').text()).toContain(system);
         expect(wrapper.findAll('button').map(button => button.text())).toEqual([refresh, view]);
@@ -67,7 +76,7 @@ describe('我待审 · 审批节点标签', () => {
 
   it('样式把标签限制在列宽内并省略；列宽比原 140 放宽', () => {
     expect(source).toMatch(/\.node-tag\s*\{[^}]*max-width:\s*100%/);
-    expect(source).toMatch(/el-tag__content[^}]*overflow:\s*hidden[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*nowrap/s);
+    expect(source).toMatch(/\.node-tag\s*\{[^}]*overflow:\s*hidden[^}]*text-overflow:\s*ellipsis[^}]*white-space:\s*nowrap/s);
     const width = Number(/prop="currentNodeLabel"[^>]* width="(\d+)"/.exec(source)?.[1]);
     expect(width).toBeGreaterThan(140);
   });

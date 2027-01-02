@@ -27,19 +27,19 @@
 
     <!-- Table fallback for chart-less templates (anomaly) -->
     <div v-else-if="tableData.length > 0" class="mat-card__table-wrap">
-      <el-table :data="tableData" size="small" :max-height="260" border>
-        <el-table-column
+      <CompatTable :data="tableData" size="small" :max-height="260" border>
+        <CompatTableColumn
           v-for="col in tableColumns"
           :key="col"
           :prop="col"
           :label="col"
         />
-      </el-table>
+      </CompatTable>
     </div>
 
     <!-- Insight -->
     <div v-if="result.amountsHidden || result.insightText" class="mat-card__insight">
-      <el-icon><InfoFilled /></el-icon>
+      <CompatIcon><InfoFilled /></CompatIcon>
       <span>{{ result.amountsHidden ? t('common.dashboard.procurement.amountsHidden') : result.insightText }}</span>
     </div>
   </div>
@@ -51,6 +51,7 @@ import echarts from '@/utils/echarts';
 import { InfoFilled } from '@element-plus/icons-vue';
 import type { MaterializedResult } from '@/api/smartbi/materialized';
 import { useT } from '@/i18n-pilot/useT';
+import { CompatIcon, CompatTable, CompatTableColumn } from '@/components/compat';
 
 const props = defineProps<{
   result: MaterializedResult;

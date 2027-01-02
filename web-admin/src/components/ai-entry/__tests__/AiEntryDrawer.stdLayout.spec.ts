@@ -47,21 +47,21 @@ const sfc = readFileSync(SFC_PATH, 'utf8');
 const styleSrc = sfc.slice(sfc.indexOf('<style'));
 
 const globalStubs = {
-  'el-drawer': {
+  CompatDrawer: {
     props: ['modelValue'],
-    template: '<div class="el-drawer-stub"><slot name="header" title-id="t1" title-class="tc" /><slot /></div>',
+    template: '<div class="el-drawer-stub"><slot name="header" /><slot /></div>',
   },
-  'el-button': {
+  CompatButton: {
     props: ['disabled', 'type', 'size', 'text', 'round', 'plain'],
     emits: ['click'],
     template: '<button class="el-button" :data-size="size" :disabled="disabled" @click="$emit(\'click\', $event)"><slot /></button>',
   },
-  'el-input': {
+  CompatInput: {
     props: ['modelValue'],
     emits: ['update:modelValue', 'keydown'],
     template: '<textarea class="chat-textarea" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" @keydown="$emit(\'keydown\', $event)" />',
   },
-  'el-alert': { props: ['title'], template: '<div class="el-alert">{{ title }}</div>' },
+  CompatAlert: { props: ['title'], template: '<div class="el-alert">{{ title }}</div>' },
 };
 
 function ok(fieldValues: Record<string, unknown>, extra: Record<string, unknown> = {}) {

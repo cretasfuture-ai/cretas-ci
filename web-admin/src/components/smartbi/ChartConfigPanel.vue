@@ -6,6 +6,10 @@
  */
 import { ref, computed, watch } from 'vue';
 import { Setting } from '@element-plus/icons-vue';
+import {
+  CompatButton, CompatOption, CompatPopover,
+  CompatRadioButton, CompatRadioGroup, CompatSelect,
+} from '@/components/compat';
 
 interface Props {
   /** Available columns with types */
@@ -43,6 +47,13 @@ watch(() => props.currentConfig, (cfg) => {
   selectedSeries.value = cfg.seriesField || '';
 }, { deep: true });
 
+// Enforce legacy :multiple-limit="4" on Y axis selection.
+watch(selectedY, (val) => {
+  if (val.length > 4) {
+    selectedY.value = val.slice(0, 4);
+  }
+});
+
 const categoricalColumns = computed(() =>
   props.columns.filter(c => c.type === 'categorical' || c.type === 'date')
 );
@@ -78,14 +89,14 @@ function resetToDefault() {
 </script>
 
 <template>
-  <el-popover
+  <CompatPopover
     v-model:visible="popoverVisible"
     placement="bottom-end"
     :width="320"
     trigger="click"
   >
     <template #reference>
-      <el-button size="small" :icon="Setting" circle class="config-btn" :loading="loading" />
+      <CompatButton size="small" :icon="Setting" circle class="config-btn" :loading="loading" />
     </template>
 
     <div class="config-panel">
@@ -94,61 +105,61 @@ function resetToDefault() {
       <!-- X Axis -->
       <div class="config-row">
         <label>X 轴 (分类/时间)</label>
-        <el-select v-model="selectedX" size="small" placeholder="选择字段" clearable>
-          <el-option
+        <CompatSelect v-model="selectedX" class="config-select" size="small" placeholder="选择字段" clearable>
+          <CompatOption
             v-for="col in categoricalColumns"
             :key="col.name"
             :label="col.name"
             :value="col.name"
           />
-        </el-select>
+        </CompatSelect>
       </div>
 
       <!-- Y Axis (multi-select) -->
       <div class="config-row">
         <label>Y 轴 (数值)</label>
-        <el-select v-model="selectedY" size="small" placeholder="选择字段" multiple :multiple-limit="4" collapse-tags>
-          <el-option
+        <CompatSelect v-model="selectedY" class="config-select" size="small" placeholder="选择字段" multiple collapse-tags>
+          <CompatOption
             v-for="col in numericColumns"
             :key="col.name"
             :label="col.name"
             :value="col.name"
           />
-        </el-select>
+        </CompatSelect>
       </div>
 
       <!-- Series / Group -->
       <div class="config-row">
         <label>分组 (可选)</label>
-        <el-select v-model="selectedSeries" size="small" placeholder="无分组" clearable>
-          <el-option
+        <CompatSelect v-model="selectedSeries" class="config-select" size="small" placeholder="无分组" clearable>
+          <CompatOption
             v-for="col in categoricalColumns"
             :key="col.name"
             :label="col.name"
             :value="col.name"
           />
-        </el-select>
+        </CompatSelect>
       </div>
 
       <!-- Aggregation -->
       <div class="config-row">
         <label>聚合方式</label>
-        <el-radio-group v-model="aggregation" size="small">
-          <el-radio-button v-for="opt in aggregationOptions" :key="opt.value" :value="opt.value">
+        <CompatRadioGroup v-model="aggregation" size="small">
+          <CompatRadioButton v-for="opt in aggregationOptions" :key="opt.value" :value="opt.value">
             {{ opt.label }}
-          </el-radio-button>
-        </el-radio-group>
+          </CompatRadioButton>
+        </CompatRadioGroup>
       </div>
 
       <!-- Actions -->
       <div class="config-actions">
-        <el-button size="small" @click="resetToDefault">重置</el-button>
-        <el-button size="small" type="primary" @click="applyConfig" :disabled="!selectedX || selectedY.length === 0">
+        <CompatButton size="small" @click="resetToDefault">重置</CompatButton>
+        <CompatButton size="small" type="primary" @click="applyConfig" :disabled="!selectedX || selectedY.length === 0">
           应用
-        </el-button>
+        </CompatButton>
       </div>
     </div>
-  </el-popover>
+  </CompatPopover>
 </template>
 
 <style scoped>
@@ -174,8 +185,12 @@ function resetToDefault() {
   margin-bottom: 4px;
 }
 
-.config-row .el-select {
+.config-row .config-select {
   width: 100%;
+}
+
+.config-row .config-select :deep(button) {
+  flex: 1;
 }
 
 .config-actions {

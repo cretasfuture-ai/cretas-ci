@@ -4,6 +4,7 @@ import { ref, nextTick, watch, computed, onBeforeUnmount } from 'vue';
 import { renderAiMarkdown } from '@/utils/aiMarkdown';
 import { useAiChat } from '@/composables/useAiChat';
 import { ITEM_KEY_LABELS, type AiEntryConfig, type FieldDef } from './types';
+import { CompatAlert, CompatButton, CompatDrawer, CompatInput } from '@/components/compat';
 
 const { t } = useT();
 const localize = t;
@@ -238,7 +239,7 @@ watch(() => props.modelValue, (visible) => {
 </script>
 
 <template>
-  <el-drawer
+  <CompatDrawer
     :model-value="modelValue"
     @update:model-value="emit('update:modelValue', $event)"
     :title="config.title"
@@ -246,13 +247,13 @@ watch(() => props.modelValue, (visible) => {
     direction="rtl"
     class="ai-entry-drawer"
   >
-    <template #header="{ titleId, titleClass }">
+    <template #header>
       <div class="drawer-header">
         <div class="drawer-header-left">
-          <span :id="titleId" :class="titleClass">{{ config.title }}</span>
+          <span class="drawer-title">{{ config.title }}</span>
           <span class="scope-badge">{{ config.scopeLabel }}</span>
         </div>
-        <el-button
+        <CompatButton
           v-if="!showTutorial"
           text
           class="tutorial-btn"
@@ -262,8 +263,8 @@ watch(() => props.modelValue, (visible) => {
             <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
           </svg>
           {{ t('common.aientrydrawer.text_fec45092945f') }}
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
           v-else
           text
           class="tutorial-btn"
@@ -273,7 +274,7 @@ watch(() => props.modelValue, (visible) => {
             <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
           </svg>
           {{ t('common.aientrydrawer.text_39755d00a27c') }}
-        </el-button>
+        </CompatButton>
       </div>
     </template>
 
@@ -338,12 +339,12 @@ watch(() => props.modelValue, (visible) => {
 
           <!-- Navigation buttons -->
           <div class="walkthrough-nav">
-            <el-button v-if="tutorialStep > 0" @click="prevStep" round>{{ t('common.aientrydrawer.text_da336fdc0dbd') }}</el-button>
+            <CompatButton v-if="tutorialStep > 0" @click="prevStep" round>{{ t('common.aientrydrawer.text_da336fdc0dbd') }}</CompatButton>
             <span v-else />
-            <el-button text @click="skipTutorial" class="skip-btn">{{ t('common.aientrydrawer.text_fc50a99caae0') }}</el-button>
-            <el-button type="primary" @click="nextStep" round>
+            <CompatButton text @click="skipTutorial" class="skip-btn">{{ t('common.aientrydrawer.text_fc50a99caae0') }}</CompatButton>
+            <CompatButton type="primary" @click="nextStep" round>
               {{ tutorialStep < config.tutorialSteps.length - 1 ? t('common.aientrydrawer.text_acfc4e74a650') : t('common.aientrydrawer.text_715ee9dc842f') }}
-            </el-button>
+            </CompatButton>
           </div>
         </div>
 
@@ -408,9 +409,9 @@ watch(() => props.modelValue, (visible) => {
           </div>
 
           <div class="tutorial-bottom anim-section" style="animation-delay: 0.7s">
-            <el-button type="primary" size="large" round @click="backToChat" style="width: 100%">
+            <CompatButton type="primary" size="large" round @click="backToChat" style="width: 100%">
               {{ t('common.aientrydrawer.text_715ee9dc842f') }}
-            </el-button>
+            </CompatButton>
           </div>
         </div>
 
@@ -457,12 +458,12 @@ watch(() => props.modelValue, (visible) => {
                     <!-- W2 / H5: 解析失败或超时都明说「没有保存任何数据」, 并给重试 -->
                     <div v-if="msg.failed" class="failed-note" data-testid="aie-failed-note">
                       <span class="failed-note-text">{{ t('common.aientrydrawer.text_65d11782fce7') }}</span>
-                      <el-button
+                      <CompatButton
                         class="retry-btn"
                         data-testid="aie-retry"
                         :disabled="loading"
                         @click="handleRetry"
-                      >{{ t('common.aientrydrawer.text_b8784c8dd563') }}</el-button>
+                      >{{ t('common.aientrydrawer.text_b8784c8dd563') }}</CompatButton>
                     </div>
                   </div>
                 </div>
@@ -527,17 +528,17 @@ watch(() => props.modelValue, (visible) => {
                     </div>
                   </div>
                   <div class="preview-actions">
-                    <el-alert v-if="guardMessage" :title="guardMessage" type="warning" :closable="false" show-icon class="preview-guard" />
-                    <el-button v-if="guardMessage && guardActionLabel" type="warning" plain @click="$emit('guard-action')">
+                    <CompatAlert v-if="guardMessage" :title="guardMessage" type="warning" :closable="false" show-icon class="preview-guard" />
+                    <CompatButton v-if="guardMessage && guardActionLabel" type="warning" plain @click="$emit('guard-action')">
                       {{ guardActionLabel }}
-                    </el-button>
-                    <el-button @click="handleContinueEdit" round>{{ t('common.aientrydrawer.text_da61e553aea4') }}</el-button>
-                    <el-button type="primary" :disabled="Boolean(guardMessage)" @click="handleFillForm" round>
+                    </CompatButton>
+                    <CompatButton @click="handleContinueEdit" round>{{ t('common.aientrydrawer.text_da61e553aea4') }}</CompatButton>
+                    <CompatButton type="primary" :disabled="Boolean(guardMessage)" @click="handleFillForm" round>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 4px; vertical-align: -2px">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
                       </svg>
                       {{ t('common.aientrydrawer.text_80d72ea94a50') }}
-                    </el-button>
+                    </CompatButton>
                   </div>
                 </div>
               </Transition>
@@ -546,14 +547,15 @@ watch(() => props.modelValue, (visible) => {
             <!-- Input area — modern inline style -->
             <div class="chat-input-area">
               <div class="input-wrapper">
-                <el-input
+                <CompatInput
                   v-model="chatInput"
+                  class="chat-input-control"
                   type="textarea"
                   :rows="1"
-                  :autosize="{ minRows: 1, maxRows: 4 }"
+                  autoresize
+                  :maxrows="4"
                   :placeholder="config.placeholder"
                   @keydown="handleInputKeydown"
-                  resize="none"
                 />
                 <button
                   class="send-btn"
@@ -572,7 +574,7 @@ watch(() => props.modelValue, (visible) => {
         </template>
       </Transition>
     </div>
-  </el-drawer>
+  </CompatDrawer>
 </template>
 
 <style lang="scss" scoped>
@@ -1243,7 +1245,11 @@ $ai-font-stack: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang
     background: #fff;
   }
 
-  :deep(.el-textarea__inner) {
+  .chat-input-control {
+    flex: 1;
+  }
+
+  :deep(textarea) {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;

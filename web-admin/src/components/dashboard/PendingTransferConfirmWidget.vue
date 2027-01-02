@@ -15,6 +15,10 @@ import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 import { useT } from '@/i18n-pilot/useT';
+import {
+  CompatAlert, CompatBadge, CompatButton,
+  CompatTable, CompatTableColumn,
+} from '@/components/compat';
 
 interface TransferRow {
   id: string;
@@ -116,40 +120,40 @@ onMounted(() => { load(); });
 </script>
 
 <template>
-  <el-card v-if="visible" class="pending-transfer-widget" shadow="hover" v-loading="loading">
+  <UCard v-if="visible" class="pending-transfer-widget" v-loading="loading">
     <template #header>
       <div class="widget-header">
         <span class="title">
           {{ t('warehouse.pendingTransfer.title') }}
-          <el-badge :value="rows.length" class="count-badge" type="warning" />
+          <CompatBadge :value="rows.length" class="count-badge" type="warning" />
         </span>
-        <el-button type="primary" link :loading="loading" @click="load">{{ t('warehouse.pendingTransfer.refresh') }}</el-button>
+        <CompatButton type="primary" link :loading="loading" @click="load">{{ t('warehouse.pendingTransfer.refresh') }}</CompatButton>
       </div>
     </template>
 
-    <el-alert
+    <CompatAlert
       type="warning" show-icon :closable="false" style="margin-bottom: 12px"
       :title="t('warehouse.pendingTransfer.warning')"
       :description="t('warehouse.pendingTransfer.instructions')" />
 
-    <el-alert v-if="loadError !== null" :title="loadError || t('warehouse.pendingTransfer.loadFailed')" type="warning" show-icon :closable="false"
+    <CompatAlert v-if="loadError !== null" :title="loadError || t('warehouse.pendingTransfer.loadFailed')" type="warning" show-icon :closable="false"
       style="margin-bottom: 12px" />
 
-    <el-table :data="rows" stripe size="small">
-      <el-table-column prop="transferNumber" :label="t('warehouse.pendingTransfer.number')" min-width="170" />
-      <el-table-column :label="t('warehouse.pendingTransfer.direction')" min-width="200">
+    <CompatTable :data="rows" stripe size="small">
+      <CompatTableColumn prop="transferNumber" :label="t('warehouse.pendingTransfer.number')" min-width="170" />
+      <CompatTableColumn :label="t('warehouse.pendingTransfer.direction')" min-width="200">
         <template #default="{ row }">
           {{ warehouseLabel(row.sourceWarehouseId) }} → {{ warehouseLabel(row.targetWarehouseId) }}
         </template>
-      </el-table-column>
-      <el-table-column prop="transferDate" :label="t('warehouse.pendingTransfer.date')" width="120" />
-      <el-table-column :label="t('warehouse.pendingTransfer.actions')" width="120" align="center">
+      </CompatTableColumn>
+      <CompatTableColumn prop="transferDate" :label="t('warehouse.pendingTransfer.date')" width="120" />
+      <CompatTableColumn :label="t('warehouse.pendingTransfer.actions')" width="120" align="center">
         <template #default="{ row }">
-          <el-button type="success" link size="small" @click="goConfirm(row)">{{ t('warehouse.pendingTransfer.confirm') }}</el-button>
+          <CompatButton type="success" link size="small" @click="goConfirm(row)">{{ t('warehouse.pendingTransfer.confirm') }}</CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
-  </el-card>
+      </CompatTableColumn>
+    </CompatTable>
+  </UCard>
 </template>
 
 <style lang="scss" scoped>

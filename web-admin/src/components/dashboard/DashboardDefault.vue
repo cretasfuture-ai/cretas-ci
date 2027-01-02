@@ -19,6 +19,9 @@ import {
   House, TrendCharts, Box, Checked, ShoppingCart,
   Goods, User, Monitor, Money, Setting
 } from '@element-plus/icons-vue';
+import {
+  CompatCol, CompatEmpty, CompatIcon, CompatRow, CompatTag,
+} from '@/components/compat';
 
 const { t } = i18n.global;
 const router = useRouter();
@@ -99,16 +102,16 @@ function getPermissionLabel(module: string): string {
       <div class="welcome-info">
         <h1>{{ t('common.homeDash.welcome', { name: authStore.user?.fullName || authStore.user?.username }) }}</h1>
         <p>
-          <el-tag :type="authStore.userLevel <= 10 ? 'danger' : 'info'" size="small">
+          <CompatTag :type="authStore.userLevel <= 10 ? 'danger' : 'info'" size="small">
             {{ roleName }}
-          </el-tag>
+          </CompatTag>
           <span class="factory-info">{{ t('common.homeDash.factoryLabel', { id: factoryId }) }}</span>
         </p>
       </div>
     </div>
 
     <!-- 可访问模块 -->
-    <el-card class="modules-card">
+    <UCard class="modules-card">
       <template #header>
         <span>{{ t('common.homeDash.modulesTitle') }}</span>
       </template>
@@ -121,22 +124,22 @@ function getPermissionLabel(module: string): string {
         >
           <ClayIllustration v-if="authStore.factoryType === 'FACTORY' && illustratedModules.has(module.key)"
             :name="`module-${module.key}`" :width="96" :height="72" />
-          <el-icon v-else :size="36" :style="{ color: module.color }">
+          <CompatIcon v-else :size="36" :style="{ color: module.color }">
             <component :is="module.icon" />
-          </el-icon>
+          </CompatIcon>
           <span class="module-title">{{ module.title() }}</span>
-          <el-tag size="small" :type="isReadOnly(module.key) ? 'info' : 'success'">
+          <CompatTag size="small" :type="isReadOnly(module.key) ? 'info' : 'success'">
             {{ getPermissionLabel(module.key) }}
-          </el-tag>
+          </CompatTag>
         </div>
       </div>
-      <el-empty v-if="accessibleModules.length === 0" :description="t('common.homeDash.noModules')" />
-    </el-card>
+      <CompatEmpty v-if="accessibleModules.length === 0" :description="t('common.homeDash.noModules')" />
+    </UCard>
 
     <!-- 概览数据 (如果有权限) -->
-    <el-row :gutter="20" v-if="overview">
-      <el-col :xs="24" :md="12">
-        <el-card>
+    <CompatRow :gutter="20" v-if="overview">
+      <CompatCol :xs="24" :md="12">
+        <UCard class="overview-card">
           <template #header>
             <span>{{ t('common.homeDash.todayOverview') }}</span>
           </template>
@@ -154,10 +157,10 @@ function getPermissionLabel(module: string): string {
               <span class="value">{{ overview.completionRate ?? '-' }}%</span>
             </div>
           </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :md="12">
-        <el-card>
+        </UCard>
+      </CompatCol>
+      <CompatCol :xs="24" :md="12">
+        <UCard class="overview-card">
           <template #header>
             <span>{{ t('common.homeDash.permTitle') }}</span>
           </template>
@@ -166,9 +169,9 @@ function getPermissionLabel(module: string): string {
             <p>{{ t('common.homeDash.permLevel', { level: authStore.userLevel }) }}</p>
             <p>{{ t('common.homeDash.moduleCount', { count: accessibleModules.length }) }}</p>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
   </div>
 </template>
 
@@ -283,7 +286,7 @@ html[data-theme='dark'] .modules-card {
   }
 }
 
-.el-card {
+.overview-card {
   margin-bottom: 20px;
 }
 </style>

@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import ElementPlus, { ElMessage } from 'element-plus';
 import { i18n } from '@/i18n';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { useTaskBadgeStore } from '@/store/modules/taskBadges';
@@ -102,7 +103,19 @@ async function landing(
   const wrapper = mount({ components: { AppSidebar }, template: '<div><AppSidebar/><router-view/></div>' }, {
     global: {
       plugins: [pinia, router, ElementPlus, i18n],
-      stubs: { UAvatar: true, UIcon: true, UButton: true, UCard: true, UKbd: true },
+      stubs: {
+        UAvatar: true,
+        UIcon: true,
+        UKbd: true,
+        UButton: nuxtPilotStubs.UButton,
+        UCard: nuxtPilotStubs.UCard,
+        UBadge: nuxtPilotStubs.UBadge,
+        UAlert: nuxtPilotStubs.UAlert,
+        UEmpty: nuxtPilotStubs.UEmpty,
+        UModal: nuxtPilotStubs.UModal,
+        UTable: nuxtPilotStubs.UTable,
+        UChip: { template: '<span class="compat-badge"><slot /></span>' },
+      },
     },
   });
   await refresh();

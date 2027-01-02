@@ -7,6 +7,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import echarts from '@/utils/echarts';
 import { processEChartsOptions } from '@/utils/echarts-fmt';
 import type { ChartResult } from '@/api/smartbi/financial-dashboard';
+import CompatButton from '@/components/compat/CompatButton.vue';
 
 export interface Slide {
   type: 'cover' | 'chart' | 'conclusion';
@@ -215,15 +216,15 @@ const bgClass = computed(() => isDark.value ? 'theme-dark' : 'theme-light');
       <div class="pres-toolbar">
         <span class="slide-counter">{{ currentIndex + 1 }} / {{ totalSlides }}</span>
         <div class="toolbar-actions">
-          <el-button size="small" text @click="isDark = !isDark">
+          <CompatButton size="small" text @click="isDark = !isDark">
             {{ isDark ? '浅色' : '深色' }}
-          </el-button>
-          <el-button size="small" text @click="toggleFullscreen">
+          </CompatButton>
+          <CompatButton size="small" text @click="toggleFullscreen">
             {{ isFullscreen ? '退出全屏' : '全屏 (F)' }}
-          </el-button>
-          <el-button size="small" text @click="close">
+          </CompatButton>
+          <CompatButton size="small" text @click="close">
             关闭 (Esc)
-          </el-button>
+          </CompatButton>
         </div>
       </div>
 

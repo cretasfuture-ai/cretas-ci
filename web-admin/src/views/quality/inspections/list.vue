@@ -58,27 +58,29 @@ function returnToTrace() {
   }
 }
 
-const RESULT_ITEMS = [
+const resultItems = computed(() => [
   { label: t('quality.inspections_list.label_c84ad61b176d'), value: 'PASS' },
   { label: t('quality.inspections_list.label_08f69e042710'), value: 'FAIL' },
   { label: t('quality.inspections_list.label_aca30fe44524'), value: 'CONDITIONAL' },
-];
-const PAGE_SIZE_ITEMS = [10, 20, 50, 100].map((n) => ({ label: `${n} 条/页`, value: n }));
+]);
+const pageSizeItems = computed(() => [10, 20, 50, 100].map(size => ({
+  label: t('common.compatpagination.text_bcdb71e9e876', { size }), value: size,
+})));
 const C = { class: { th: 'text-center', td: 'text-center' } };
 const columns = computed<TableColumn<TableRow>[]>(() => [
-  { id: 'id', header: '质检编号' },
+  { id: 'id', header: t('quality.inspections_list.text_07ca68caa9c3') },
   { id: 'stage', header: t('quality.inspectionStage.stage') },
   { accessorKey: 'batchNumber', header: t('quality.inspectionStage.object'), meta: { class: { td: 'min-w-56 whitespace-nowrap' } } },
   { id: 'standardVersion', header: t('quality.inspectionStage.version'), meta: { class: { td: 'max-w-44 truncate' } } },
-  { accessorKey: 'productName', header: '品名', meta: { class: { td: 'max-w-32 truncate' } } },
-  { accessorKey: 'notes', header: '备注', meta: { class: { td: 'max-w-36 truncate' } } },
-  { id: 'sampleSize', header: '抽样量', meta: C },
-  { id: 'inspector', header: '质检员', meta: C },
-  { id: 'result', header: '检测结果', meta: C },
-  { accessorKey: 'qualityGrade', header: '等级', meta: C },
-  { id: 'passRate', header: '抽检合格率', meta: C },
-  { accessorKey: 'inspectionDate', header: '检测日期' },
-  { id: 'actions', header: '操作', meta: { class: { td: 'whitespace-nowrap' } } },
+  { accessorKey: 'productName', header: t('quality.inspections_list.text_7d432cf3863b'), meta: { class: { td: 'max-w-32 truncate' } } },
+  { accessorKey: 'notes', header: t('quality.inspections_list.text_daede9881787'), meta: { class: { td: 'max-w-36 truncate' } } },
+  { id: 'sampleSize', header: t('quality.inspectionStage.sampleAmount'), meta: C },
+  { id: 'inspector', header: t('quality.inspections_list.text_648ae1b65ca6'), meta: C },
+  { id: 'result', header: t('quality.inspections_list.text_a63cd6a7f26f'), meta: C },
+  { accessorKey: 'qualityGrade', header: t('quality.inspections_list.text_337717173807'), meta: C },
+  { id: 'passRate', header: t('quality.inspections_list.text_0e152f6ab5d4'), meta: C },
+  { accessorKey: 'inspectionDate', header: t('quality.inspections_list.text_ce2e2c5dd676') },
+  { id: 'actions', header: t('quality.inspections_list.actions'), meta: { class: { td: 'whitespace-nowrap' } } },
 ]);
 
 const loading = ref(false);
@@ -115,12 +117,12 @@ const dateRange = ref<{ from: string; to: string } | null>(null);
 const batchNoSearchRef = ref<InstanceType<typeof CsBatchNoSearch> | null>(null);
 
 async function searchBatchNos(nos: string[]) {
-  if (!factoryId.value) throw new Error('未选择工厂');
+  if (!factoryId.value) throw new Error(t('quality.batchSearch.noFactory'));
   const res = await get<{ found: string[]; missing: string[] }>(
     `/${factoryId.value}/processing/quality/inspections/batch-no-check`,
     { params: { batchNos: nos.join(',') } },
   );
-  if (!res.success || !res.data) throw new Error(res.message || '批量查询失败');
+  if (!res.success || !res.data) throw new Error(res.message || t('quality.batchSearch.failed'));
   batchNos.value = nos;
   pagination.value.page = 1;
   await loadData();
@@ -142,11 +144,10 @@ function onDateChange(range: RelativeRange | null) {
 // U-FOOTER-1
 const summaryRequest = ref<ListSummaryRequest>({ filterConditions: {} });
 const { summary: footerSummary, loading: footerLoading } = useListSummary('qualityInspection', summaryRequest);
-const FOOTER_LABELS: Record<string, string> = { '共': '全部记录' };
 const footerStats = computed(() => (unref(footerSummary)?.stats ?? []).map((st) => ({
   ...st,
-  label: FOOTER_LABELS[st.label] ?? st.label,
-  unit: st.unit === '项' ? '条' : st.unit,
+  label: st.label === '共' ? t('quality.inspections_list.allRecords') : st.label,
+  unit: st.unit === '项' ? t('quality.inspections_list.records') : st.unit,
 })));
 
 // 新建对话框
@@ -418,11 +419,11 @@ function resultColor(result: unknown) {
 
 function getResultLabel(row: TableRow): string {
   const result = row.result;
-  if (isPassResult(result)) return '合格';
+  if (isPassResult(result)) return t('quality.inspections_list.label_c84ad61b176d');
   if (result === 'CONDITIONAL') return row.inspectionStage != null && row.productionBatchId == null
-    ? t('quality.inspectionStage.conditionalResult') : '有条件放行';
-  if (result === 'PENDING') return '待检';
-  if (result === 'FAIL' || result === 'FAILED') return '不合格';
+    ? t('quality.inspectionStage.conditionalResult') : t('quality.inspections_list.label_aca30fe44524');
+  if (result === 'PENDING') return t('quality.inspections_list.pending');
+  if (result === 'FAIL' || result === 'FAILED') return t('quality.inspections_list.label_08f69e042710');
   return String(result ?? '-');
 }
 
@@ -743,12 +744,12 @@ function registerDefect(row: TableRow) {
           v-model="searchKeyword"
           icon="i-lucide-search"
           :placeholder="t('quality.inspections_list.placeholder_1625993637e0')"
-          class="w-70"
+          class="w-96 max-w-full"
           @keyup.enter="handleSearch"
         />
         <CsBatchNoSearch ref="batchNoSearchRef" :label="t('quality.inspections_list.label_cb5386f1a98a')" :on-search="searchBatchNos" @clear="clearBatchNos" />
         <CsRelativeDate v-model="dateKey" @change="onDateChange" />
-        <USelect v-model="filterResult" :items="RESULT_ITEMS" :placeholder="t('quality.inspections_list.placeholder_a63cd6a7f26f')" class="w-40" />
+        <USelect v-model="filterResult" :items="resultItems" :placeholder="t('quality.inspections_list.placeholder_a63cd6a7f26f')" class="w-60" />
         <UButton icon="i-lucide-search" @click="handleSearch">{{ t('quality.inspections_list.action_44ce7ae909bb') }}</UButton>
         <UButton color="neutral" variant="outline" icon="i-lucide-rotate-ccw" @click="handleRefresh">{{ t('quality.inspections_list.action_cb5d682bac3d') }}</UButton>
       </div>
@@ -756,7 +757,7 @@ function registerDefect(row: TableRow) {
       <UTable :data="tableData" :columns="columns" :loading="loading" class="cs-table">
         <template #empty><div class="cs-empty-art"><img :src="imgVision" alt="" width="280" class="art-main"><span>{{ t(props.analysisOnly ? 'common.smartBiNav.noQualityResults' : 'quality.inspections_list.text_497c85690c4c') }}</span></div></template>
         <!-- 质检编号 = 后端业务编号 QI-YYYYMMDD-NNNN; 没有时显示「未编号」, ⛔ 不截内部 UUID 冒充编号 -->
-        <template #id-cell="{ row }"><span :class="hasInspectionNumber(row.original) ? 'mono' : 'unnumbered'">{{ inspectionNumberLabel(row.original) }}</span></template>
+        <template #id-cell="{ row }"><span :class="hasInspectionNumber(row.original) ? 'mono' : 'unnumbered'">{{ hasInspectionNumber(row.original) ? inspectionNumberLabel(row.original) : t('quality.inspections_list.unnumbered') }}</span></template>
         <template #stage-cell="{ row }">{{ t(`quality.inspectionStage.${row.original.inspectionStage ?? 'UNASSIGNED'}`) }}</template>
         <template #batchNumber-cell="{ row }">{{ row.original.inspectionObjectNumber || row.original.batchNumber || '—' }}</template>
         <template #standardVersion-cell="{ row }">
@@ -798,11 +799,11 @@ function registerDefect(row: TableRow) {
         :stats="footerStats"
         :loading="footerLoading"
         :show-export="false"
-        @ai-analyze="() => notify.info({ message: `AI 分析 (待接 SmartBI): 分析当前质检${formatSummaryForAI(footerSummary)}`, duration: 8000, showClose: true })"
+        @ai-analyze="() => notify.info({ message: t('quality.inspections_list.analysis', { summary: formatSummaryForAI(footerSummary) }), duration: 8000, showClose: true })"
       />
 
       <div class="pager">
-        <USelect :model-value="pagination.size" :items="PAGE_SIZE_ITEMS" class="w-32" @update:model-value="(v: number) => handleSizeChange(Number(v))" />
+        <USelect :model-value="pagination.size" :items="pageSizeItems" class="w-40" @update:model-value="(v: number) => handleSizeChange(Number(v))" />
         <UPagination :page="pagination.page" :items-per-page="pagination.size" :total="pagination.total" show-edges :sibling-count="1" @update:page="handlePageChange" />
       </div>
     </section>
@@ -962,7 +963,7 @@ function registerDefect(row: TableRow) {
     >
       <template #body>
         <dl v-if="detailData" class="detail">
-          <div><dt>{{ t('quality.inspections_list.text_07ca68caa9c3') }}</dt><dd :class="hasInspectionNumber(detailData) ? 'mono' : 'unnumbered'">{{ inspectionNumberLabel(detailData) }}</dd></div>
+          <div><dt>{{ t('quality.inspections_list.text_07ca68caa9c3') }}</dt><dd :class="hasInspectionNumber(detailData) ? 'mono' : 'unnumbered'">{{ hasInspectionNumber(detailData) ? inspectionNumberLabel(detailData) : t('quality.inspections_list.unnumbered') }}</dd></div>
           <div><dt>{{ t('quality.inspectionStage.stage') }}</dt><dd>{{ t(`quality.inspectionStage.${detailData.inspectionStage ?? 'UNASSIGNED'}`) }}</dd></div>
           <div><dt>{{ t('quality.inspectionStage.object') }}</dt><dd>{{ detailData.inspectionObjectNumber || detailData.batchNumber || '—' }}</dd></div>
           <div><dt>{{ t('quality.inspectionStage.version') }}</dt><dd>{{ readStandardVersions(detailData.standardSnapshot).join(' · ') || '—' }}</dd></div>

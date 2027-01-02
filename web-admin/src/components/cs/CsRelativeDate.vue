@@ -3,7 +3,9 @@
 // Nuxt UI UButton (soft = 选中 / outline neutral = 未选) + --cs-*。
 // 只存 key, 具体 from/to 每次由 relativeRange 现算 (按北京时间日历日, 本周从周一算)。
 import { RELATIVE_DATE_OPTIONS, relativeRange, type RelativeDateKey, type RelativeRange } from '@/utils/listFilters';
+import { useT } from '@/i18n-pilot/useT';
 
+const { t } = useT();
 const props = defineProps<{ modelValue: RelativeDateKey | '' }>();
 const emit = defineEmits<{
   'update:modelValue': [key: RelativeDateKey | ''];
@@ -19,7 +21,7 @@ function pick(key: RelativeDateKey | ''): void {
 </script>
 
 <template>
-  <span class="cs-rel-date" role="group" aria-label="检验日期" data-testid="relative-date">
+  <span class="cs-rel-date" role="group" :aria-label="t('quality.relativeDate.label')" data-testid="relative-date">
     <UButton
       size="xs"
       class="rounded-full"
@@ -28,7 +30,7 @@ function pick(key: RelativeDateKey | ''): void {
       :aria-pressed="props.modelValue === ''"
       data-testid="rel-date-all"
       @click="pick('')"
-    >全部</UButton>
+    >{{ t('quality.relativeDate.all') }}</UButton>
     <UButton
       v-for="o in RELATIVE_DATE_OPTIONS"
       :key="o.key"
@@ -39,7 +41,7 @@ function pick(key: RelativeDateKey | ''): void {
       :aria-pressed="props.modelValue === o.key"
       :data-testid="`rel-date-${o.key}`"
       @click="pick(o.key)"
-    >{{ o.label }}</UButton>
+    >{{ t(`quality.relativeDate.${o.key}`) }}</UButton>
   </span>
 </template>
 

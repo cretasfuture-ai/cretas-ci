@@ -2,8 +2,8 @@
  "version": 3,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "cddfa6388c16c2de6d7157e02a90e12339d63b80",
- "fingerprint": "66cb221301bb488894fac8df79c5786c667466b99a380506a674adeca24e5549",
+ "source_head": "07aa28e5d126b0c7c18bec785f2868439a9bfe6a",
+ "fingerprint": "3dc9c36e63831c361e846e9a3e1f28b0c104880bd9ce39bdcd7ec1244fbec84f",
  "purpose": "v3（Steve 口径）：只有缺了必填且无合理默认、或对象确实指不定时才 NEED_CLARIFY，其余按默认执行；老师一致仍只是银标。",
  "rules": [
   {
@@ -48,7 +48,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空，当前句没有给出其中任何字段的值，也没有换任务或取消：继续追问该字段。",
    "source": [
-    "backend/python/ai/matcher/decision.py:686",
+    "backend/python/ai/matcher/decision.py:697",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空、没回答也没换任务 → 继续追问"
@@ -1794,7 +1794,7 @@
    "must_ask": [
     {
      "param": "date",
-     "description": "出货日期 YYYY-MM-DD (必填). 用户只说月日时年份按今年",
+     "description": "出货日期 YYYY-MM-DD (必填). 用户只说月日且该月日晚于今天时，年份取上一年（历史出货不查未来日期）",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/BatchTraceByCustomerDateTool.java:117"
     }
    ],
@@ -2712,7 +2712,7 @@
    "must_ask": [
     {
      "param": "date",
-     "description": "出货日期 YYYY-MM-DD (必填). 用户只说月日时年份按今年",
+     "description": "出货日期 YYYY-MM-DD (必填). 用户只说月日且该月日晚于今天时，年份取上一年（历史出货不查未来日期）",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/BatchTraceByCustomerDateTool.java:117"
     },
     {

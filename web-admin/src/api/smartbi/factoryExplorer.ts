@@ -4,6 +4,7 @@ export type ExplorerDatasetKind = 'production' | 'cost';
 export type ExplorerAxis = 'auto' | 'left' | 'right';
 export type ExplorerSeriesType = 'auto' | 'bar' | 'line';
 export type ExplorerCompareMode = 'none' | 'previous_period' | 'yoy';
+export type ExplorerFocusTarget = 'none' | 'peak' | 'low' | 'others';
 export interface ExplorerOption { id: string; label: string }
 export interface ExplorerMetric extends ExplorerOption {
   requiresPrice: boolean;
@@ -64,6 +65,8 @@ export interface ExplorerComparisonSummary {
   currentTotal: number | null;
   previousTotal: number | null;
   deltaPct: number | null;
+  currentBuckets?: number;
+  previousBuckets?: number;
 }
 export interface ExplorerCoverage {
   totalRows?: number;
@@ -96,6 +99,7 @@ export interface ExplorerAiEditData {
   patch: ExplorerPatch;
   summary: string;
   unsupportedReason: string | null;
+  focus?: ExplorerFocusTarget;
   result: ExplorerQueryData | null;
 }
 export interface ExplorerDrilldownData extends ExplorerTable {

@@ -445,6 +445,7 @@ async def test_previous_period_aligns_sorted_buckets_and_uses_primary_metric(cha
     assert result["comparison"] == dict(
         mode="previous_period", startDate="2026-10-04", endDate="2026-10-06",
         hasData=True, currentTotal=110, previousTotal=110, deltaPct=0,
+        currentBuckets=3, previousBuckets=2,
     )
     option = result["echartsOption"]
     assert option["legend"] == {"type": "scroll"} and len(option["series"]) == 3
@@ -476,6 +477,7 @@ def test_yoy_route_shifts_leap_day_and_reuses_filters(client, deps):
     assert result["comparison"] == dict(
         mode="yoy", startDate="2023-02-28", endDate="2023-02-28",
         hasData=True, currentTotal=10, previousTotal=6, deltaPct=66.67,
+        currentBuckets=1, previousBuckets=1,
     )
 
 
@@ -941,3 +943,40 @@ async def test_ai_normalizes_pro_nulls_misplaced_filters_and_dimension_transitio
     res3 = await ai.ai_edit_chart_spec(prod_current, "by date", c, "en-US")
     assert res3["unsupportedReason"] is None
     assert res3["patch"]["includeOthers"] is False
+
+
+async def test_too_many_top_patch_and_compare_buckets_and_ai_focus(deps):
+    many = dict(spec("actual_qty", x="product", seriesBy="product", chartType="bar"))
+    action = engine._too_many(many, 20, "zh-CN")["suggestedActions"][0]
+    assert action["patch"]["sort"] == {"by": "y", "order": "desc"}
+    unit_split = dict(spec("actual_qty", x="product", seriesBy="unit", chartType="bar"))
+    unit_action = engine._too_many(unit_split, 20, "zh-CN")["suggestedActions"][0]
+    assert "sort" not in unit_action["patch"]
+
+    cmp_spec = spec(
+        "actual_qty", x="date", compareMode="previous_period",
+        filters={"startDate": "2026-10-07", "endDate": "2026-10-08"},
+    )
+    res = await query(cmp_spec, rows=FACTS, compare_rows=[dict(FACTS[0], stat_date="2026-10-06")])
+    assert res["comparison"]["currentBuckets"] == 1
+    assert res["comparison"]["previousBuckets"] == 1
+
+    c = await catalog(deps, role=VIEW)
+    deps.llm.return_value = json.dumps({
+        "patch": {"x": {"dimension": "product"}, "topN": 8},
+        "summary": "Top 8",
+        "unsupportedReason": None,
+        "focus": "low",
+    })
+    edited = await ai.ai_edit_chart_spec(spec("good_qty", x="date"), "top 8 products", c, "en-US")
+    assert edited["patch"]["sort"] == {"by": "y", "order": "desc"}
+    assert edited["focus"] == "low"
+
+    deps.llm.return_value = json.dumps({
+        "patch": {"topN": 5},
+        "summary": "Top 5",
+        "unsupportedReason": None,
+        "focus": "invalid_target",
+    })
+    edited2 = await ai.ai_edit_chart_spec(spec("good_qty", x="product"), "top 5", c, "en-US")
+    assert edited2["focus"] == "peak"

@@ -61,6 +61,18 @@ function formatValue(value: unknown, percent = false) {
 export interface EnhanceExplorerExtras {
   showMeanLine?: boolean;
   enableZoom?: boolean;
+  showDataLabels?: boolean;
+  horizontal?: boolean;
+  xKeys?: string[];
+}
+
+export function formatCompactNumber(value: unknown, percent = false): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+  if (percent) return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value)}%`;
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1)}M`;
+  if (abs >= 10_000) return `${(value / 1_000).toFixed(abs >= 100_000 ? 0 : 1)}k`;
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: abs >= 100 ? 0 : 1 }).format(value);
 }
 
 export function enhanceExplorerOption(
@@ -77,7 +89,10 @@ export function enhanceExplorerOption(
   const type = resolvedType(spec);
   const category = x?.type === 'category' && ['bar', 'stacked_bar', 'line', 'combo'].includes(type);
   const count = category && Array.isArray(x.data) ? x.data.length : 0;
-  const hasZoom = Boolean(extras?.enableZoom && category && count > 8);
+  const horizontal = Boolean(
+    extras?.horizontal && category && (type === 'bar' || type === 'stacked_bar') && y.length <= 1,
+  );
+  const hasZoom = Boolean(extras?.enableZoom && category && count > 8 && !horizontal);
   const hasLegend = enhanced.legend ? enhanced.legend.show !== false : series.length > 1;
   const isRate = (i: number) => spec.y[i]?.metric.endsWith('_rate') ?? false;
   const percentAxis = (axis: Axis, i: number) => axis.name === '%' || axis.position === 'right' || i === 1
@@ -98,22 +113,46 @@ export function enhanceExplorerOption(
     enhanced.legend = { ...enhanced.legend, type: 'scroll', top: 6, itemGap: 14 };
   }
   if (category) {
-    x.axisLabel = {
-      ...x.axisLabel, interval: count > 16 && narrow ? 'auto' : 0, rotate: count > 5 ? 24 : 0,
-      width: narrow ? 72 : 112, overflow: 'truncate', ellipsis: '…', fontSize: 12, color: '#475569',
-    };
-    const baseBottom = count > 5 ? 92 : 64;
-    enhanced.grid = {
-      ...enhanced.grid, containLabel: true, left: narrow ? 8 : 20, right: narrow ? 20 : 48,
-      top: hasLegend ? 46 : 28, bottom: hasZoom ? baseBottom + 34 : baseBottom,
-    };
-    enhanced.tooltip.axisPointer = { type: type === 'bar' || type === 'stacked_bar' ? 'shadow' : 'cross' };
-    if (hasZoom) {
-      enhanced.dataZoom = [
-        { type: 'inside', xAxisIndex: 0 },
-        { type: 'slider', xAxisIndex: 0, height: 18, bottom: 8, borderColor: '#cbd5e1', fillerColor: 'rgba(37, 99, 235, 0.14)' },
-      ];
+    if (horizontal) {
+      const valAxis = y[0] ?? { type: 'value' };
+      const percent = percentAxis(valAxis, 0);
+      enhanced.yAxis = {
+        ...x,
+        type: 'category',
+        inverse: true,
+        axisLabel: {
+          ...x.axisLabel, interval: 0, rotate: 0, width: narrow ? 96 : 164,
+          overflow: 'truncate', ellipsis: '…', fontSize: 12, color: '#334155',
+        },
+      };
+      enhanced.xAxis = {
+        ...valAxis,
+        type: 'value',
+        nameGap: 10,
+        axisLabel: { ...valAxis.axisLabel, formatter: (v: number) => formatValue(v, percent) },
+      };
+      enhanced.grid = {
+        ...enhanced.grid, containLabel: true, left: narrow ? 10 : 16, right: narrow ? 32 : 56,
+        top: hasLegend ? 46 : 24, bottom: 32,
+      };
+    } else {
+      x.axisLabel = {
+        ...x.axisLabel, interval: count > 16 && narrow ? 'auto' : 0, rotate: count > 5 ? 24 : 0,
+        width: narrow ? 72 : 112, overflow: 'truncate', ellipsis: '…', fontSize: 12, color: '#475569',
+      };
+      const baseBottom = count > 5 ? 92 : 64;
+      enhanced.grid = {
+        ...enhanced.grid, containLabel: true, left: narrow ? 8 : 20, right: narrow ? 20 : 48,
+        top: hasLegend ? 46 : 28, bottom: hasZoom ? baseBottom + 34 : baseBottom,
+      };
+      if (hasZoom) {
+        enhanced.dataZoom = [
+          { type: 'inside', xAxisIndex: 0 },
+          { type: 'slider', xAxisIndex: 0, height: 18, bottom: 8, borderColor: '#cbd5e1', fillerColor: 'rgba(37, 99, 235, 0.14)' },
+        ];
+      }
     }
+    enhanced.tooltip.axisPointer = { type: type === 'bar' || type === 'stacked_bar' ? 'shadow' : 'cross' };
   } else if (type === 'scatter' || type === 'heatmap') {
     enhanced.grid = {
       ...enhanced.grid, containLabel: true, left: type === 'scatter' ? 48 : 16,
@@ -121,20 +160,38 @@ export function enhanceExplorerOption(
     };
   }
 
-  y.forEach((axis, i) => {
-    if (axis.type !== 'value') return;
-    const percent = percentAxis(axis, i);
-    axis.nameGap = 10;
-    if (axis.name && axis.name !== '%') {
-      // Place long metric names above the plot, clear of the tick labels.
-      axis.nameLocation = 'end';
-      axis.nameTextStyle = { ...axis.nameTextStyle, align: i === 1 ? 'right' : 'left',
-        width: narrow ? 112 : 220, overflow: 'truncate' };
-    }
-    axis.axisLabel = { ...axis.axisLabel, formatter: (v: number) => formatValue(v, percent) };
-  });
+  if (!horizontal) {
+    y.forEach((axis, i) => {
+      if (axis.type !== 'value') return;
+      const percent = percentAxis(axis, i);
+      axis.nameGap = 10;
+      if (axis.name && axis.name !== '%') {
+        // Place long metric names above the plot, clear of the tick labels.
+        axis.nameLocation = 'end';
+        axis.nameTextStyle = { ...axis.nameTextStyle, align: i === 1 ? 'right' : 'left',
+          width: narrow ? 112 : 220, overflow: 'truncate' };
+      }
+      axis.axisLabel = { ...axis.axisLabel, formatter: (v: number) => formatValue(v, percent) };
+    });
+  }
 
   const nonCompSeries = series.filter(s => !s.isComparison);
+  const othersIdx = extras?.xKeys ? extras.xKeys.indexOf('__others__') : -1;
+
+  // Compute quadrant mean crosshairs for scatter plots
+  let scatterMeans: { x: number; y: number } | null = null;
+  if (type === 'scatter') {
+    const pts = nonCompSeries.flatMap(s => (s.data ?? []) as Array<{ value?: unknown[] }>)
+      .map(p => (Array.isArray(p?.value) ? p.value : null))
+      .filter((v): v is number[] => Boolean(v && typeof v[0] === 'number' && Number.isFinite(v[0]) && typeof v[1] === 'number' && Number.isFinite(v[1])));
+    if (pts.length >= 2) {
+      scatterMeans = {
+        x: pts.reduce((a, v) => a + v[0], 0) / pts.length,
+        y: pts.reduce((a, v) => a + v[1], 0) / pts.length,
+      };
+    }
+  }
+
   series.forEach((s, i) => {
     if (s.isComparison) {
       s.cursor = 'default';
@@ -153,11 +210,48 @@ export function enhanceExplorerOption(
     }
 
     s.cursor = 'pointer';
+    const metricIdx = i % spec.y.length;
+    const axisIdx = s.yAxisIndex ?? (spec.y[metricIdx]?.axis === 'right' ? 1 : 0);
+    const percent = isRate(metricIdx) || axisIdx === 1 || y[axisIdx]?.name === '%';
+
+    // Visually de-emphasize the synthetic "__others__" bucket so real products stand out
+    if (othersIdx >= 0 && s.type === 'bar' && Array.isArray(s.data) && othersIdx < s.data.length) {
+      const raw = s.data[othersIdx];
+      const val = pointValue(raw);
+      if (val != null) {
+        const baseObj = raw && typeof raw === 'object' ? (raw as Fields) : { value: raw };
+        s.data = s.data.map((d, idx) => idx === othersIdx ? {
+          ...baseObj,
+          itemStyle: {
+            color: '#94a3b8',
+            borderColor: '#64748b',
+            borderWidth: 1,
+            borderType: 'dashed',
+            opacity: 0.72,
+          },
+        } : d);
+      }
+    }
+
     if (s.type === 'bar') {
       const stacked = type === 'stacked_bar' || Boolean(s.stack);
-      s.barMaxWidth = 44;
-      s.itemStyle = { ...s.itemStyle, borderRadius: stacked ? [0, 0, 0, 0] : [4, 4, 0, 0] };
+      s.barMaxWidth = horizontal ? 28 : 44;
+      s.itemStyle = {
+        ...s.itemStyle,
+        borderRadius: stacked ? [0, 0, 0, 0] : (horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]),
+      };
       s.emphasis = { ...s.emphasis, focus: 'series' };
+      if (extras?.showDataLabels && (!stacked || nonCompSeries.length === 1)) {
+        s.label = {
+          show: true,
+          position: horizontal ? 'right' : 'top',
+          distance: 5,
+          fontSize: 11,
+          color: '#334155',
+          formatter: (p: { value?: unknown }) => formatCompactNumber(p?.value, percent),
+        };
+        s.labelLayout = { hideOverlap: true };
+      }
       if (!reducedMotion) {
         s.animationDuration = 720;
         s.animationEasing = 'cubicOut';
@@ -168,20 +262,63 @@ export function enhanceExplorerOption(
       s.symbolSize = 7;
       s.lineStyle = { ...s.lineStyle, width: 2.5 };
       s.connectNulls = false;
+      if (type === 'line' && nonCompSeries.length === 1) {
+        s.areaStyle = { opacity: 0.07 };
+      }
+      if (extras?.showDataLabels) {
+        s.label = {
+          show: true,
+          position: 'top',
+          distance: 5,
+          fontSize: 11,
+          color: '#334155',
+          formatter: (p: { value?: unknown }) => formatCompactNumber(p?.value, percent),
+        };
+        s.labelLayout = { hideOverlap: true };
+      }
       if (!reducedMotion) {
         s.animationDuration = 820;
         s.animationEasing = 'cubicOut';
         s.animationDelay = i * 180;
       }
-    } else if (!reducedMotion && s.type === 'scatter') {
-      s.animationDuration = 680;
-      s.animationDelay = (idx: number) => Math.min(idx * 40 + i * 120, 560);
+    } else if (s.type === 'scatter') {
+      s.label = {
+        show: true,
+        position: 'top',
+        distance: 6,
+        fontSize: 11,
+        color: '#334155',
+        formatter: '{b}',
+      };
+      s.labelLayout = { hideOverlap: true };
+      if (scatterMeans && s === nonCompSeries[0]) {
+        s.markLine = {
+          silent: true,
+          symbol: ['none', 'none'],
+          lineStyle: { type: 'dashed', color: '#94a3b8', width: 1.2 },
+          label: {
+            backgroundColor: 'rgba(255,255,255,0.94)',
+            borderColor: '#cbd5e1',
+            borderWidth: 1,
+            borderRadius: 4,
+            padding: [2, 6],
+            color: '#475569',
+            fontSize: 11,
+            formatter: (p: { value?: unknown }) => formatExplorerCell(p?.value),
+          },
+          data: [{ xAxis: scatterMeans.x }, { yAxis: scatterMeans.y }],
+        };
+      }
+      if (!reducedMotion) {
+        s.animationDuration = 680;
+        s.animationDelay = (idx: number) => Math.min(idx * 40 + i * 120, 560);
+      }
     } else if (!reducedMotion && s.type === 'heatmap') {
       s.animationDuration = 640;
       s.animationDelay = (idx: number) => Math.min(idx * 16, 480);
     }
 
-    // Optional mean reference line on primary non-comparison series
+    // Optional mean reference line with crisp white-pill label so it never disappears into bars
     if (extras?.showMeanLine && category && s === nonCompSeries[0]) {
       const primaryPercent = isRate(0);
       s.markLine = {
@@ -192,16 +329,18 @@ export function enhanceExplorerOption(
           position: 'insideEndTop',
           color: '#b45309',
           fontSize: 11,
+          fontWeight: 600,
+          backgroundColor: 'rgba(255,255,255,0.94)',
+          borderColor: '#fcd34d',
+          borderWidth: 1,
+          borderRadius: 4,
+          padding: [2, 6],
           formatter: (p: { value?: unknown }) => formatValue(p?.value, primaryPercent),
         },
         data: [{ type: 'average' }],
       };
     }
 
-    // The engine repeats the ordered metric list for each split.
-    const metric = i % spec.y.length;
-    const axis = s.yAxisIndex ?? (spec.y[metric]?.axis === 'right' ? 1 : 0);
-    const percent = isRate(metric) || axis === 1 || y[axis]?.name === '%';
     s.tooltip = {
       ...s.tooltip,
       valueFormatter: (v: unknown) => {

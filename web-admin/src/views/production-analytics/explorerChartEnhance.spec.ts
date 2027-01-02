@@ -134,6 +134,40 @@ describe('chart presentation', () => {
     expect(outSeries[1].lineStyle).toMatchObject({ type: 'dashed' });
     expect(outSeries[1].cursor).toBe('default');
   });
+
+  it('mutes __others__ bar, supports horizontal bar + compact data labels + 4-quadrant scatter', () => {
+    const horiz = enhanceExplorerOption({
+      xAxis: category(3),
+      yAxis: [{ type: 'value', name: 'Qty' }],
+      series: [{ type: 'bar', name: 'Qty', data: [12000, 3000, 50000] }],
+    }, { ...spec, chartType: 'bar' }, false, false, {
+      horizontal: true,
+      showDataLabels: true,
+      xKeys: ['P1', 'P2', '__others__'],
+    });
+    expect((horiz.yAxis as { type: string; inverse: boolean }).type).toBe('category');
+    expect((horiz.yAxis as { inverse: boolean }).inverse).toBe(true);
+    expect((horiz.xAxis as { type: string }).type).toBe('value');
+    const hSeries = (horiz.series as Array<{ data: unknown[]; label: { show: boolean; position: string } }>)[0];
+    expect(hSeries.label.show).toBe(true);
+    expect(hSeries.label.position).toBe('right');
+    expect((hSeries.data[2] as { itemStyle: { borderType: string } }).itemStyle.borderType).toBe('dashed');
+
+    const scat = enhanceExplorerOption({
+      xAxis: { type: 'value', name: 'Qty' },
+      yAxis: { type: 'value', name: 'Yield' },
+      series: [{
+        type: 'scatter',
+        data: [
+          { name: 'A', value: [10, 90] },
+          { name: 'B', value: [30, 80] },
+        ],
+      }],
+    }, { ...spec, chartType: 'scatter', y: [{ metric: 'good_qty', axis: 'auto', seriesType: 'auto' }, { metric: 'defect_rate', axis: 'auto', seriesType: 'auto' }] }, false);
+    const sSeries = (scat.series as Array<{ label: { show: boolean }; markLine: { data: Array<Record<string, number>> } }>)[0];
+    expect(sSeries.label.show).toBe(true);
+    expect(sSeries.markLine.data).toEqual([{ xAxis: 20 }, { yAxis: 85 }]);
+  });
 });
 
 describe('table and drill keys', () => {

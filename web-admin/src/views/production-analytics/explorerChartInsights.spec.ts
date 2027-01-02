@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExplorerCatalogData, ExplorerQueryData, FactoryChartSpec } from '@/api/smartbi/factoryExplorer';
-import { buildExplorerAnalysis, describeSpecDiff } from './explorerChartInsights';
+import { buildExplorerAnalysis, describeSpecDiff, formatExecutiveBrief } from './explorerChartInsights';
 
 const catalog: ExplorerCatalogData = {
   dataset: 'external_production',
@@ -161,6 +161,8 @@ describe('explorerChartInsights', () => {
         currentTotal: 250,
         previousTotal: 200,
         deltaPct: 25,
+        currentBuckets: 11,
+        previousBuckets: 24,
       },
       echartsOption: {
         xAxis: { type: 'category', data: ['12-01', '12-02'] },
@@ -172,9 +174,13 @@ describe('explorerChartInsights', () => {
     };
     const res = buildExplorerAnalysis(queryData, timeSpec, catalog, 'zh-CN');
     expect(res.kpis[0].rawValue).toBe(250);
-    expect(res.kpis.some(k => k.id === 'comparison' && k.formattedValue === '+25%')).toBe(true);
+    expect(res.kpis.some(k => k.id === 'comparison' && k.formattedValue === '+25%' && k.subLabel.includes('11 期 vs 24 期'))).toBe(true);
     expect(res.findings[0].kind).toBe('comparison');
     expect(res.findings[0].text).toContain('25%');
+    expect(res.findings[0].text).toContain('11 期 vs 24 期');
+    const brief = formatExecutiveBrief(res, '黑湖报工');
+    expect(brief).toContain('黑湖报工');
+    expect(brief).toContain('25%');
   });
 
   it('describes spec diffs as compact change pills', () => {

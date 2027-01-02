@@ -45,6 +45,7 @@ const COPY: Record<Lang, {
   compUp: (label: string, pct: string, prev: string) => string;
   compDown: (label: string, pct: string, prev: string) => string;
   compFlat: (label: string, prev: string) => string;
+  bucketNote: (cur: number, prev: number) => string;
   diffOthers: string; diffCompare: string; diffExclude: string;
   compareLabels: Record<string, string>;
   headlineEmpty: string;
@@ -74,6 +75,7 @@ const COPY: Record<Lang, {
     compUp: (lbl, pct, prev) => `${lbl}上升 ${pct}（基准 ${prev}）。`,
     compDown: (lbl, pct, prev) => `${lbl}回落 ${pct}（基准 ${prev}）。`,
     compFlat: (lbl, prev) => `${lbl}基本持平（基准 ${prev}）。`,
+    bucketNote: (cur, prev) => `（${cur} 期 vs ${prev} 期）`,
     diffOthers: '归并其他', diffCompare: '对比', diffExclude: '排除',
     compareLabels: { none: '无', previous_period: '环比上周期', yoy: '去年同期' },
     headlineEmpty: '当前视图暂无足够的可计算数据点。',
@@ -111,6 +113,7 @@ const COPY: Record<Lang, {
     compUp: (lbl, pct, prev) => `Up ${pct} ${lbl} (baseline ${prev}).`,
     compDown: (lbl, pct, prev) => `Down ${pct} ${lbl} (baseline ${prev}).`,
     compFlat: (lbl, prev) => `Essentially flat ${lbl} (baseline ${prev}).`,
+    bucketNote: (cur, prev) => ` (${cur} vs ${prev} periods)`,
     diffOthers: 'Others', diffCompare: 'Compare', diffExclude: 'Exclude',
     compareLabels: { none: 'Off', previous_period: 'Prior period', yoy: 'Prior year' },
     headlineEmpty: 'Not enough numeric data points for an automated summary.',
@@ -148,6 +151,7 @@ const COPY: Record<Lang, {
     compUp: (lbl, pct, prev) => `In crescita del ${pct} ${lbl} (base ${prev}).`,
     compDown: (lbl, pct, prev) => `In calo del ${pct} ${lbl} (base ${prev}).`,
     compFlat: (lbl, prev) => `Sostanzialmente stabile ${lbl} (base ${prev}).`,
+    bucketNote: (cur, prev) => ` (${cur} vs ${prev} periodi)`,
     diffOthers: 'Altri', diffCompare: 'Confronto', diffExclude: 'Escludi',
     compareLabels: { none: 'No', previous_period: 'Periodo prec.', yoy: 'Anno prec.' },
     headlineEmpty: 'Dati numerici insufficienti per generare una sintesi.',
@@ -435,13 +439,18 @@ export function buildExplorerAnalysis(
     const isYoy = comp.mode === 'yoy';
     const badge = isYoy ? c.badgeYoy : c.badgePrev;
     const lbl = isYoy ? c.yoyLabel : c.prevLabel;
+    const bucketSuffix = (
+      comp.currentBuckets != null
+      && comp.previousBuckets != null
+      && comp.currentBuckets !== comp.previousBuckets
+    ) ? c.bucketNote(comp.currentBuckets, comp.previousBuckets) : '';
     if (!comp.hasData || comp.previousTotal == null) {
       findings.unshift({ id: 'comparison', kind: 'comparison', badge, text: c.compNoData(lbl, comp.startDate, comp.endDate) });
     } else if (comp.deltaPct != null) {
       const prevText = formatWithUnit(comp.previousTotal, primaryUnit);
-      const compText = comp.deltaPct > 0.5 ? c.compUp(lbl, fmtPct(Math.abs(comp.deltaPct)), prevText)
+      const compText = (comp.deltaPct > 0.5 ? c.compUp(lbl, fmtPct(Math.abs(comp.deltaPct)), prevText)
         : comp.deltaPct < -0.5 ? c.compDown(lbl, fmtPct(Math.abs(comp.deltaPct)), prevText)
-          : c.compFlat(lbl, prevText);
+          : c.compFlat(lbl, prevText)) + bucketSuffix;
       findings.unshift({ id: 'comparison', kind: 'comparison', badge, text: compText });
       const compKpi: ExplorerKpiCard = {
         id: 'comparison',
@@ -449,7 +458,7 @@ export function buildExplorerAnalysis(
         rawValue: comp.deltaPct,
         formattedValue: `${comp.deltaPct > 0 ? '+' : ''}${fmtPct(comp.deltaPct)}`,
         unit: '%',
-        subLabel: `${comp.startDate} → ${comp.endDate}`,
+        subLabel: `${comp.startDate} → ${comp.endDate}${bucketSuffix}`,
         tone: comp.deltaPct > 0.5 ? 'positive' : comp.deltaPct < -0.5 ? 'warning' : 'neutral',
       };
       const trendIdx = kpis.findIndex(k => k.id === 'trend');
@@ -525,4 +534,17 @@ export function describeSpecDiff(
     pills.push({ key: 'compareMode', label: `${c.diffCompare} → ${c.compareLabels[mode] || mode}` });
   }
   return pills;
+}
+
+export function formatExecutiveBrief(analysis: ExplorerAnalysis, title?: string): string {
+  const lines: string[] = [];
+  if (title) lines.push(title);
+  if (analysis.headline) lines.push(analysis.headline);
+  if (analysis.kpis.length) {
+    lines.push(analysis.kpis.map(k => `${k.label}: ${k.formattedValue}${k.subLabel ? ` (${k.subLabel})` : ''}`).join(' | '));
+  }
+  for (const f of analysis.findings) {
+    lines.push(`- [${f.badge}] ${f.text}`);
+  }
+  return lines.join('\n');
 }

@@ -193,7 +193,8 @@ jobs:
 
   web-check:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.run != 'false' }}
+    # Keep the explicit label guard and avoid installing dependencies if detection failed.
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.result == 'success' && needs.changes.outputs.run != 'false' }}
     strategy:
       fail-fast: false
       matrix:

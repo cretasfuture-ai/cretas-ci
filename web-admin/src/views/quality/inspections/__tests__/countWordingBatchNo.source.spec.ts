@@ -10,8 +10,10 @@ describe('质检记录页计数口径与批次号列 (PROTO-DEMO-LAST)', () => {
     expect(src).toContain("{{ t('quality.inspections_list.text_16a6dcbdfef7') }} {{ pagination.total }} {{ t('quality.inspections_list.text_6016bf63b0ff') }}");
     expect(qualityZh['quality.inspections_list.text_16a6dcbdfef7']).toBe('当前列表共');
     expect(qualityZh['quality.inspections_list.text_6016bf63b0ff']).toBe('条记录');
-    expect(src).toContain("'共': '全部记录'");
-    expect(src).toContain("st.unit === '项' ? '条' : st.unit");
+    expect(src).toContain("st.label === '共' ? t('quality.inspections_list.allRecords') : st.label");
+    expect(src).toContain("st.unit === '项' ? t('quality.inspections_list.records') : st.unit");
+    expect(qualityZh['quality.inspections_list.allRecords']).toBe('全部记录');
+    expect(qualityZh['quality.inspections_list.records']).toBe('条');
     expect(src).toContain(':stats="footerStats"');
     expect(src).not.toContain(':stats="footerSummary?.stats ?? []"');
   });

@@ -1,5 +1,6 @@
 {
   "common": {
+    "failed": "Operazione non riuscita",
     "loading": "Caricamento…",
     "error": "Errore",
     "success": "Operazione riuscita",
@@ -566,6 +567,15 @@
   },
   "factoryReadinessEntry": "Preparazione dello stabilimento: verifica se si possono avviare acquisti, produzione e spedizioni",
   "rdRequest": {
+    "customerName": "Nome del cliente *",
+    "customerContact": "Recapiti",
+    "lowUrgency": "Bassa",
+    "requirements": "Descrizione della richiesta *",
+    "submit": "Invia richiesta R&S",
+    "created": "Richiesta R&S creata",
+    "createdWithNumber": "Richiesta R&S creata\nNumero richiesta: {{requestNumber}}",
+    "createFailed": "Impossibile creare la richiesta R&S.",
+    "networkRequestFailed": "Richiesta di rete non riuscita.",
     "requiredFields": "Inserisci il nome del cliente e descrivi la richiesta.",
     "customerInfo": "Dati del cliente",
     "requirementsPlaceholder": "Descrivi le esigenze del cliente per il campione, le specifiche e le preferenze di gusto."

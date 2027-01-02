@@ -1,5 +1,6 @@
 {
   "common": {
+    "failed": "Failed",
     "loading": "Loading...",
     "error": "Error",
     "success": "Success",
@@ -562,6 +563,15 @@
   },
   "factoryReadinessEntry": "Factory readiness: Check whether purchasing, production and shipping can begin",
   "rdRequest": {
+    "customerName": "Customer name *",
+    "customerContact": "Contact details",
+    "lowUrgency": "Low",
+    "requirements": "Request description *",
+    "submit": "Submit R&D request",
+    "created": "R&D request created",
+    "createdWithNumber": "R&D request created\nRequest number: {{requestNumber}}",
+    "createFailed": "Failed to create the R&D request.",
+    "networkRequestFailed": "Network request failed.",
     "requiredFields": "Enter the customer name and describe the requirements.",
     "customerInfo": "Customer information",
     "requirementsPlaceholder": "Describe the customer’s sample requirements, specifications and flavor preferences."

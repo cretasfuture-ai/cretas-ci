@@ -442,6 +442,10 @@ def test_a_slot_that_stays_busy_does_open_the_breaker_and_a_success_resets_the_r
 
     monkeypatch.setattr(router, '_client_for', lambda account: mock.Mock(post=post))
     monkeypatch.setenv('LLM_LOCAL_BUSY_WAIT_S', '0')
+    now = [0.0]
+    clock = mock.Mock(wraps=router.time)
+    clock.monotonic.side_effect = lambda: now[0]
+    monkeypatch.setattr(router, 'time', clock)
     key = f'local_canada/{P8[1]}'
 
     def ask():
@@ -453,7 +457,7 @@ def test_a_slot_that_stays_busy_does_open_the_breaker_and_a_success_resets_the_r
     monkeypatch.setenv('LLM_LOCAL_BUSY_STUCK_AFTER_S', '0.4')
     script[:] = ['busy', 'busy', 'busy', 'ok', 'busy', 'busy', 'busy', 'busy', 'busy']
     ask()
-    time.sleep(0.45)
+    now[0] += 0.45
     ask()                                                          # 时间到了, 但只有 2 个: 个数不够, 不记
     assert len(sent) == 2 and router._CB_FAILURES.get(key, 0) == 0
     ask()                                                          # 第 3 个, 时间也到了: 记 1 次
@@ -463,7 +467,7 @@ def test_a_slot_that_stays_busy_does_open_the_breaker_and_a_success_resets_the_r
     for _ in range(3):
         ask()
     assert router._CB_FAILURES.get(key, 0) == 0                    # 成功之后重新算, 时间又没到
-    time.sleep(0.45)
+    now[0] += 0.45
     ask()
     assert router._CB_FAILURES.get(key, 0) == 1
     ask()                                                          # 记到 2, 熔断打开

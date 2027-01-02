@@ -107,6 +107,7 @@ def test_local_labels_capture_tool_direction_and_suggested_replenishment():
         ("MATERIAL_LOW_STOCK_ALERT", "STOCK_ALERT", "LINEAGE_QUERY", "BATCH_TRACE_BY_CUSTOMER")
     ])
     assert "安全库存" in stock and "建议补货数量" not in stock
+    assert "实际余量" in stock and "不提供补货建议或概念解释" in stock
     assert "建议补货数量" in buy
     assert "原料批次" in forward and "下游生产批次" in forward
     assert "反查生产批次" in reverse
@@ -130,7 +131,50 @@ def test_attendance_detail_and_monthly_totals_have_distinct_scopes():
         {"intent_code": "ATTENDANCE_HISTORY"}, {"intent_code": "ATTENDANCE_MONTHLY"}
     ])
     assert "逐日" in history and "打卡时间" in history
+    assert "历史日期或多日区间" in history
     assert "整月" in monthly and "缺勤天数" in monthly and "迟到早退次数" in monthly
+    anomaly, = d._local_labels([{"intent_code": "ATTENDANCE_ANOMALY"}])
+    assert "逐条" in anomaly and "漏打卡" in anomaly
+
+
+def test_local_attendance_scope_distinguishes_groups_and_individuals():
+    one, groups, overall, current, today = d._local_labels([
+        {"intent_code": "ATTENDANCE_" + suffix}
+        for suffix in ("DEPARTMENT", "STATS_BY_DEPT", "STATS", "STATUS", "TODAY")
+    ])
+    assert "一个部门" in one and "多个部门" in groups
+    assert "总体指标" in overall and "此刻" in current
+    assert "仅限今天" in today and "默认查本人" in today and "历史日期不适用" in today
+    assert "到岗和离岗时间" in today
+
+
+def test_local_inventory_labels_preserve_batch_filter_capability():
+    finished, materials = d._local_labels(ROWS[1:3])
+    assert "全厂" in finished and "不支持指定品名或批号" in finished
+    assert "按批次号或品名" in materials and "原料入库批次列表" in materials
+    assert "库存金额排名仅限全厂" in materials
+
+
+def test_local_scopes_describe_actual_operations_with_empty_catalog_text():
+    codes = [
+        "FACTORY_MR_GENERATE", "FACTORY_MR_CLOSE", "PROCESS_TASK_ANALYSIS",
+        "PROCESS_TASK_SUMMARY", "REUSABLE_CONTAINER_RETURN_IN", "REUSABLE_CONTAINER_SHIP_OUT",
+        "SSOP_EXECUTION_TODAY", "SSOP_EXECUTE_COMPLETE", "WORKFLOW_RULE_TEST",
+    ]
+    labels = d._local_labels([{"intent_code": code, "description": ""} for code in codes])
+    for label, term in zip(labels, ("生成", "关闭", "延期", "报工", "归还", "出库", "列出", "签名", "模拟"), strict=True):
+        assert term in label
+
+
+def test_local_approval_and_invoice_scopes_do_not_offer_retired_writes():
+    order, tax, review, finance, transfer = d._local_labels([
+        {"intent_code": code} for code in (
+            "FINANCE_INVOICE_REQUEST", "TAX_GROUP_INVOICE", "FINANCE_INVOICE_APPROVE",
+            "PURCHASE_FINANCE_APPROVE", "TRANSFER_APPROVE",
+        )
+    ])
+    assert "手工申请已停用" in order and "只读" in tax
+    assert "审核通过" in review and "仅指引" in finance and "OA" in transfer
 
 
 def test_short_preview_preserves_unique_codes_and_safe_exits():

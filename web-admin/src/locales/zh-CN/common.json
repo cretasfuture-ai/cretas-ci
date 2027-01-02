@@ -3484,5 +3484,16 @@
   "common.bizHub.cost.yieldHint": "（需有 ≥ 2 天的报工记录且记录了实际产出量）",
   "common.bizHub.cost.emptyRange": "该时间范围暂无成本数据，请在报工时填写材料/人工成本后再来查看",
   "common.bizHub.cost.emptyBreakdown": "暂无成本拆分数据（可能报工时未填写各项成本）",
-  "common.chartExplorer.unknownUnit": "未填写单位"
+  "common.chartExplorer.unknownUnit": "未填写单位",
+  "common.chartExplorer.filters": "筛选",
+  "common.chartExplorer.smartAnalysis": "智能解读",
+  "common.chartExplorer.aiCopilot": "AI 调图对话",
+  "common.chartExplorer.aiEmptyHint": "直接描述想看的维度、指标或对比方式，多轮追问会基于当前视图增量调整。",
+  "common.chartExplorer.restoreView": "恢复此视图",
+  "common.chartExplorer.changed": "已更新",
+  "common.chartExplorer.stageParse": "理解指令",
+  "common.chartExplorer.stageValidate": "校验口径",
+  "common.chartExplorer.stageRender": "搭建图表",
+  "common.chartExplorer.highlightHint": "悬停高亮图表，点击查看明细",
+  "common.chartExplorer.send": "发送"
 }

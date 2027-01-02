@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import {
   CompatAlert, CompatButton, CompatDrawer, CompatEmpty, CompatInput, CompatOption,
   CompatSelect, CompatTable, CompatTableColumn, CompatTag,
@@ -15,6 +15,18 @@ import {
   applySpecPatch, diffChangedControls, pushSpecHistory, sanitizeSpecForCatalog, type ExplorerControl,
 } from './factoryChartExplorerState';
 import { deriveExplorerTable, enhanceExplorerOption, formatExplorerCell, matchesPresetSpec } from './explorerChartEnhance';
+import { buildExplorerAnalysis, describeSpecDiff, type ExplorerDiffPill, type ExplorerFinding, type ExplorerKpiCard } from './explorerChartInsights';
+
+interface ChatTurn {
+  id: number;
+  role: 'user' | 'assistant';
+  text: string;
+  displayedText: string;
+  typing?: boolean;
+  unsupported?: boolean;
+  diffs?: ExplorerDiffPill[];
+  snapshotSpec?: FactoryChartSpec;
+}
 
 const props = defineProps<{
   factoryId: string;
@@ -22,7 +34,20 @@ const props = defineProps<{
   defaultDatasetKind?: ExplorerDatasetKind;
   canViewPrice?: boolean;
 }>();
+
 const t = (key: string, params: Record<string, number> = {}) => i18n.global.t('common.chartExplorer.' + key, params);
+const locale = computed(() => String(i18n.global.locale.value || ''));
+
+const CHART_GLYPHS: Record<string, string> = {
+  auto: '✦',
+  bar: '▮',
+  stacked_bar: '▤',
+  line: '∿',
+  combo: '◫',
+  scatter: '⠿',
+  heatmap: '▦',
+};
+
 const catalog = shallowRef<ExplorerCatalogData>();
 const spec = shallowRef<FactoryChartSpec>();
 const history = shallowRef<FactoryChartSpec[]>([]);
@@ -31,11 +56,53 @@ const loading = ref(false);
 const retryDataset = ref<string>();
 const failure = ref('');
 const showTable = ref(false);
+const showFilters = ref(false);
 const tableEl = ref<HTMLElement>();
-watch(showTable, visible => {
-  if (visible) tableEl.value?.scrollIntoView({ block: 'nearest' });
-}, { flush: 'post' });
 const isFullscreen = ref(false);
+
+const instruction = ref('');
+const editing = ref(false);
+const draftStage = ref(0);
+let draftStageTimer: ReturnType<typeof setInterval> | undefined;
+
+const highlightedControls = ref<ExplorerControl[]>([]);
+let pulseTimer: ReturnType<typeof setTimeout> | undefined;
+const lastDiffs = ref<ExplorerDiffPill[]>([]);
+let diffTimer: ReturnType<typeof setTimeout> | undefined;
+
+const chatTurns = ref<ChatTurn[]>([]);
+const chatScrollEl = ref<HTMLElement>();
+let turnSeq = 0;
+const activeTypers = new Set<ReturnType<typeof setInterval>>();
+
+const chartEl = ref<HTMLElement>();
+let activeChart: echarts.ECharts | null = null;
+let lastHighlightedIdx: number | null = null;
+
+const drawer = ref(false);
+const bucket = ref('');
+const detail = shallowRef<ExplorerDrilldownData>();
+const detailError = ref('');
+
+let revision = 0;
+let detailRevision = 0;
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+const kind = computed<ExplorerDatasetKind>(() =>
+  (catalog.value?.dataset === 'external_cost' ? 'cost' : props.defaultDatasetKind ?? 'production'));
+const metricIds = computed(() => spec.value?.y.map(y => y.metric) ?? []);
+const examples = computed(() => [1, 2, 3].map(n => t(kind.value + 'Example' + n)));
+
+const activeFilterCount = computed(() => {
+  const f = spec.value?.filters;
+  if (!f) return 0;
+  return (f.productTypeIds?.length ? 1 : 0)
+    + (f.processNames?.length ? 1 : 0)
+    + (f.onlyCosted ? 1 : 0);
+});
+
 const derivedTable = computed(() => {
   const data = queryData.value;
   const c = catalog.value;
@@ -43,59 +110,7 @@ const derivedTable = computed(() => {
   const labels = Object.fromEntries([...c.dimensions, ...c.seriesBy, ...c.metrics].map(o => [o.id, o.label]));
   return deriveExplorerTable(data, labels);
 });
-const instruction = ref('');
-const editing = ref(false);
-const banner = ref('');
-const displayedBanner = ref('');
-const typingBanner = ref(false);
-let typingTimer: ReturnType<typeof setInterval> | undefined;
-const unsupported = ref(false);
-const highlightedControls = ref<ExplorerControl[]>([]);
-let pulseTimer: ReturnType<typeof setTimeout> | undefined;
-const chartEl = ref<HTMLElement>();
-const drawer = ref(false);
-const bucket = ref('');
-const detail = shallowRef<ExplorerDrilldownData>();
-const detailError = ref('');
-let revision = 0;
-let detailRevision = 0;
 
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-
-function stopTyping() {
-  if (typingTimer !== undefined) {
-    clearInterval(typingTimer);
-    typingTimer = undefined;
-  }
-  typingBanner.value = false;
-}
-
-watch(banner, text => {
-  stopTyping();
-  if (!text) {
-    displayedBanner.value = '';
-    return;
-  }
-  if (prefersReducedMotion()) {
-    displayedBanner.value = text;
-    return;
-  }
-  const step = Math.max(1, Math.ceil(text.length / 36));
-  let index = 0;
-  displayedBanner.value = '';
-  typingBanner.value = true;
-  typingTimer = setInterval(() => {
-    index = Math.min(text.length, index + step);
-    displayedBanner.value = text.slice(0, index);
-    if (index >= text.length) stopTyping();
-  }, 20);
-});
-
-const kind = computed<ExplorerDatasetKind>(() =>
-  (catalog.value?.dataset === 'external_cost' ? 'cost' : props.defaultDatasetKind ?? 'production'));
-const metricIds = computed(() => spec.value?.y.map(y => y.metric) ?? []);
-const examples = computed(() => [1, 2, 3].map(n => t(kind.value + 'Example' + n)));
 const coverage = computed(() => {
   const c = queryData.value?.coverage;
   if (!c) return '';
@@ -105,6 +120,126 @@ const coverage = computed(() => {
     c.excludedUncosted != null && t('excluded', { n: c.excludedUncosted }), c.note,
   ].filter(Boolean).join(' · ');
 });
+
+const analysis = computed(() => buildExplorerAnalysis(queryData.value, spec.value, catalog.value, locale.value));
+
+// Smooth typewriter headline reveal
+const displayedHeadline = ref('');
+const typingHeadline = ref(false);
+let headlineTimer: ReturnType<typeof setInterval> | undefined;
+
+function stopHeadlineTyping() {
+  if (headlineTimer !== undefined) {
+    clearInterval(headlineTimer);
+    headlineTimer = undefined;
+  }
+  typingHeadline.value = false;
+}
+
+watch(() => analysis.value.headline, text => {
+  stopHeadlineTyping();
+  if (!text) {
+    displayedHeadline.value = '';
+    return;
+  }
+  if (prefersReducedMotion()) {
+    displayedHeadline.value = text;
+    return;
+  }
+  const step = Math.max(1, Math.ceil(text.length / 32));
+  let idx = 0;
+  displayedHeadline.value = '';
+  typingHeadline.value = true;
+  headlineTimer = setInterval(() => {
+    idx = Math.min(text.length, idx + step);
+    displayedHeadline.value = text.slice(0, idx);
+    if (idx >= text.length) stopHeadlineTyping();
+  }, 18);
+}, { immediate: true });
+
+// Animated count-up values for KPI cards
+const kpiDisplayValues = ref<Record<string, string>>({});
+let kpiRaf = 0;
+
+function formatAnimatedKpi(val: number, card: ExplorerKpiCard) {
+  const num = new Intl.NumberFormat(undefined, { maximumFractionDigits: card.unit === '%' ? 1 : 2 }).format(val);
+  if (card.unit === '¥') return `¥${num}`;
+  if (card.unit === '%') return `${num}%`;
+  return card.unit ? `${num} ${card.unit}` : num;
+}
+
+watch(() => analysis.value.kpis, cards => {
+  if (kpiRaf) cancelAnimationFrame(kpiRaf);
+  if (!cards.length) {
+    kpiDisplayValues.value = {};
+    return;
+  }
+  if (prefersReducedMotion()) {
+    kpiDisplayValues.value = Object.fromEntries(cards.map(c => [c.id, c.formattedValue]));
+    return;
+  }
+  const start = performance.now();
+  const duration = 480;
+  const tick = (now: number) => {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const next: Record<string, string> = {};
+    for (const c of cards) {
+      if (progress >= 1 || c.rawValue == null) {
+        next[c.id] = c.formattedValue;
+      } else {
+        const prefix = c.formattedValue.startsWith('+') ? '+' : '';
+        next[c.id] = prefix + formatAnimatedKpi(c.rawValue * eased, c);
+      }
+    }
+    kpiDisplayValues.value = next;
+    if (progress < 1) kpiRaf = requestAnimationFrame(tick);
+  };
+  kpiRaf = requestAnimationFrame(tick);
+}, { immediate: true });
+
+watch(showTable, visible => {
+  if (visible) tableEl.value?.scrollIntoView({ block: 'nearest' });
+}, { flush: 'post' });
+
+function scrollChatToBottom() {
+  void nextTick(() => {
+    if (chatScrollEl.value) chatScrollEl.value.scrollTop = chatScrollEl.value.scrollHeight;
+  });
+}
+
+function appendAssistantTurn(text: string, extra: Partial<ChatTurn> = {}) {
+  const turn: ChatTurn = {
+    id: ++turnSeq,
+    role: 'assistant',
+    text,
+    displayedText: prefersReducedMotion() ? text : '',
+    typing: !prefersReducedMotion() && Boolean(text),
+    ...extra,
+  };
+  chatTurns.value = [...chatTurns.value, turn].slice(-20);
+  scrollChatToBottom();
+  if (!turn.typing || !text) return;
+  const step = Math.max(1, Math.ceil(text.length / 36));
+  let idx = 0;
+  const timer = setInterval(() => {
+    idx = Math.min(text.length, idx + step);
+    const target = chatTurns.value.find(item => item.id === turn.id);
+    if (!target) {
+      clearInterval(timer);
+      activeTypers.delete(timer);
+      return;
+    }
+    target.displayedText = text.slice(0, idx);
+    if (idx >= text.length) {
+      target.typing = false;
+      clearInterval(timer);
+      activeTypers.delete(timer);
+    }
+    scrollChatToBottom();
+  }, 18);
+  activeTypers.add(timer);
+}
 
 function scopeText(scope?: ExplorerCostScope | null) {
   return scope?.note || scope?.reason || (scope && scope.status !== 'ok' ? scope.status : '');
@@ -118,16 +253,34 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : t('failed');
 }
 
-function clearEdit() {
+function stopDraftStages() {
+  if (draftStageTimer !== undefined) {
+    clearInterval(draftStageTimer);
+    draftStageTimer = undefined;
+  }
+  draftStage.value = 0;
+}
+
+function clearEditTimers() {
   clearTimeout(pulseTimer);
-  stopTyping();
+  stopDraftStages();
   highlightedControls.value = [];
-  banner.value = '';
-  displayedBanner.value = '';
   editing.value = false;
 }
+
+function recordDiff(prev: FactoryChartSpec, next: FactoryChartSpec) {
+  if (!catalog.value) return [];
+  const pills = describeSpecDiff(prev, next, catalog.value, locale.value);
+  if (pills.length) {
+    clearTimeout(diffTimer);
+    lastDiffs.value = pills;
+    diffTimer = setTimeout(() => { lastDiffs.value = []; }, 6500);
+  }
+  return pills;
+}
+
 function invalidate() {
-  clearEdit();
+  clearEditTimers();
   failure.value = '';
   drawer.value = false;
   detailRevision++;
@@ -160,6 +313,7 @@ async function loadCatalog(dataset?: string, restore?: FactoryChartSpec) {
   spec.value = undefined;
   showTable.value = false;
   instruction.value = '';
+  lastDiffs.value = [];
   const [startDate, endDate] = props.dateRange;
   try {
     if (!props.factoryId || !startDate || !endDate) throw new Error(t('missingRange'));
@@ -170,8 +324,11 @@ async function loadCatalog(dataset?: string, restore?: FactoryChartSpec) {
       : data.datasets.find(d => d.id !== 'external_cost');
     if (!dataset && preferred && preferred.id !== data.dataset) return loadCatalog(preferred.id);
     const metrics = data.metrics.filter(m => !m.requiresPrice || props.canViewPrice);
-    const available = { ...data, metrics, presets: data.presets.filter(p =>
-      p.spec.y.every(y => metrics.some(m => m.id === y.metric))) };
+    const available = {
+      ...data,
+      metrics,
+      presets: data.presets.filter(p => p.spec.y.every(y => metrics.some(m => m.id === y.metric))),
+    };
     catalog.value = available;
     await runQuery(sanitizeSpecForCatalog(restore ?? data.defaultSpec, available));
   } catch (error) {
@@ -183,6 +340,7 @@ async function loadCatalog(dataset?: string, restore?: FactoryChartSpec) {
 
 watch(() => [props.factoryId, ...props.dateRange, props.defaultDatasetKind, props.canViewPrice], () => {
   history.value = [];
+  chatTurns.value = [];
   void loadCatalog();
 }, { immediate: true });
 
@@ -191,26 +349,40 @@ function switchDataset(dataset: string) {
   history.value = pushSpecHistory(history.value, spec.value);
   void loadCatalog(dataset);
 }
+
 function change(patch: ExplorerPatch, result?: ExplorerQueryData | null) {
   const current = spec.value;
   if (!current || !catalog.value) return;
   return replaceSpec(result?.resolvedSpec ?? applySpecPatch(current, patch), result);
 }
+
 function replaceSpec(next: FactoryChartSpec, result?: ExplorerQueryData | null) {
   const current = spec.value;
   if (!current) return;
   const changed = diffChangedControls(current, next);
-  if (changed.length) history.value = pushSpecHistory(history.value, current);
+  if (changed.length) {
+    history.value = pushSpecHistory(history.value, current);
+    recordDiff(current, next);
+  }
   if (next.dataset !== current.dataset) return loadCatalog(next.dataset, next);
   return runQuery(next, result);
 }
+
 function undo() {
   const previous = history.value.at(-1);
   if (!previous) return;
+  const current = spec.value;
   history.value = history.value.slice(0, -1);
+  if (current) recordDiff(current, previous);
   if (previous.dataset !== catalog.value?.dataset) void loadCatalog(previous.dataset, previous);
   else void runQuery(previous);
 }
+
+function restoreSnapshot(target?: FactoryChartSpec) {
+  if (!target) return;
+  void replaceSpec(JSON.parse(JSON.stringify(target)));
+}
+
 function changeMetrics(ids: string[]) {
   const current = spec.value;
   const available = catalog.value;
@@ -221,47 +393,78 @@ function changeMetrics(ids: string[]) {
   void change({ y });
 }
 
-async function edit() {
+async function edit(presetPrompt?: string) {
   const current = spec.value;
-  const text = instruction.value.trim();
+  const text = (presetPrompt ?? instruction.value).trim();
   if (!current || editing.value || loading.value || !text) return;
-  clearEdit();
+  clearEditTimers();
+  instruction.value = '';
+  chatTurns.value = [...chatTurns.value, { id: ++turnSeq, role: 'user' as const, text, displayedText: text }].slice(-20);
+  scrollChatToBottom();
+
   editing.value = true;
+  draftStage.value = 1;
+  draftStageTimer = setInterval(() => {
+    draftStage.value = draftStage.value >= 3 ? 3 : draftStage.value + 1;
+  }, 900);
+
   const id = revision;
   try {
     const data = unwrap(await aiEditFactoryExplorer({
-      factoryId: props.factoryId, currentSpec: current, instruction: text, locale: i18n.global.locale.value,
+      factoryId: props.factoryId, currentSpec: current, instruction: text, locale: locale.value || undefined,
     }));
     if (id !== revision) return;
     if (data.unsupportedReason) {
-      unsupported.value = true;
-      banner.value = data.unsupportedReason;
+      appendAssistantTurn(data.unsupportedReason, { unsupported: true });
       return;
     }
+    const prevSnapshot: FactoryChartSpec = JSON.parse(JSON.stringify(current));
     const pending = change(data.patch, data.result);
     const editId = revision;
     await pending;
     if (editId !== revision || !spec.value) return;
-    const changed = diffChangedControls(current, spec.value);
-    unsupported.value = !changed.length;
-    banner.value = data.summary;
-    instruction.value = '';
+    const changed = diffChangedControls(prevSnapshot, spec.value);
+    const diffs = catalog.value ? describeSpecDiff(prevSnapshot, spec.value, catalog.value, locale.value) : [];
+    const appliedSnapshot: FactoryChartSpec = JSON.parse(JSON.stringify(spec.value));
+    appendAssistantTurn(data.summary || t('changed'), {
+      unsupported: !changed.length,
+      diffs,
+      snapshotSpec: changed.length ? appliedSnapshot : undefined,
+    });
     highlightedControls.value = changed;
-    pulseTimer = setTimeout(() => { highlightedControls.value = []; }, 2000);
+    pulseTimer = setTimeout(() => { highlightedControls.value = []; }, 2200);
   } catch (error) {
-    if (id === revision) {
-      unsupported.value = true;
-      banner.value = errorMessage(error);
-    }
+    if (id === revision) appendAssistantTurn(errorMessage(error), { unsupported: true });
   } finally {
-    if (id === revision) editing.value = false;
+    if (id === revision) {
+      stopDraftStages();
+      editing.value = false;
+    }
   }
+}
+
+function highlightChartIndex(xIndex?: number) {
+  if (!activeChart || activeChart.isDisposed?.()) return;
+  if (lastHighlightedIdx !== null) {
+    activeChart.dispatchAction({ type: 'downplay', seriesIndex: 0, dataIndex: lastHighlightedIdx });
+    lastHighlightedIdx = null;
+  }
+  if (xIndex == null || xIndex < 0) return;
+  lastHighlightedIdx = xIndex;
+  activeChart.dispatchAction({ type: 'highlight', seriesIndex: 0, dataIndex: xIndex });
+  activeChart.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: xIndex });
+}
+
+function onInsightClick(item: { xKey?: string; xLabel?: string }) {
+  if (!item.xKey) return;
+  void drill({ xValue: item.xKey, name: item.xLabel ?? item.xKey });
 }
 
 function onTableRowClick(row: Record<string, unknown>) {
   if (typeof row._xValue !== 'string') return;
   void drill({
-    xValue: row._xValue, seriesValue: typeof row._seriesValue === 'string' ? row._seriesValue : undefined,
+    xValue: row._xValue,
+    seriesValue: typeof row._seriesValue === 'string' ? row._seriesValue : undefined,
     name: String(row.label ?? row.x ?? row.name ?? row._xValue),
     seriesName: typeof row.series === 'string' ? row.series : undefined,
   });
@@ -318,16 +521,20 @@ async function drill(params: {
 }
 
 watch([chartEl, queryData], ([el, data], _, cleanup) => {
-  if (!el || data?.status !== 'ok' || !data.echartsOption) return;
+  if (!el || data?.status !== 'ok' || !data.echartsOption) {
+    activeChart = null;
+    return;
+  }
   const chart = echarts.init(el, 'cretas');
+  activeChart = chart;
   const current = data.resolvedSpec ?? spec.value!;
   const option = data.echartsOption;
-  let narrow = el.clientWidth <= 768;
+  let narrow = el.clientWidth <= 720;
   const reduced = prefersReducedMotion();
   chart.setOption(enhanceExplorerOption(option, current, narrow, reduced), true);
   chart.on('click', params => { void drill(params); });
   const observer = new ResizeObserver(() => {
-    const next = el.clientWidth <= 768;
+    const next = el.clientWidth <= 720;
     if (narrow !== next) {
       narrow = next;
       chart.setOption(enhanceExplorerOption(option, current, narrow, reduced), true);
@@ -337,6 +544,8 @@ watch([chartEl, queryData], ([el, data], _, cleanup) => {
   observer.observe(el);
   cleanup(() => {
     observer.disconnect();
+    if (activeChart === chart) activeChart = null;
+    lastHighlightedIdx = null;
     chart.dispose();
   });
 }, { flush: 'post' });
@@ -355,249 +564,458 @@ onBeforeUnmount(() => {
   revision++;
   detailRevision++;
   clearTimeout(pulseTimer);
-  stopTyping();
+  clearTimeout(diffTimer);
+  stopHeadlineTyping();
+  stopDraftStages();
+  if (kpiRaf) cancelAnimationFrame(kpiRaf);
+  activeTypers.forEach(clearInterval);
+  activeTypers.clear();
 });
+
+const draftStageLabel = computed(() =>
+  draftStage.value === 1 ? t('stageParse')
+    : draftStage.value === 2 ? t('stageValidate')
+      : t('stageRender'));
 </script>
 
 <template>
   <Teleport to="body" :disabled="!isFullscreen">
-  <section class="explorer" :class="{ 'explorer--fullscreen': isFullscreen }" :aria-busy="loading">
-    <div v-if="failure" class="row">
-      <CompatAlert type="error" :closable="false" :title="failure" />
-      <CompatButton @click="spec ? runQuery(spec) : loadCatalog(retryDataset)">{{ t('retry') }}</CompatButton>
-      <CompatButton v-if="!catalog && history.length" @click="undo">↶ {{ t('undo') }}</CompatButton>
-    </div>
-    <div v-if="!catalog && loading" class="chart-skeleton" role="status" :aria-label="t('loading')">
-      <span class="sr-only">{{ t('loading') }}</span>
-      <div class="skeleton-bars" aria-hidden="true">
-        <span v-for="n in 5" :key="n" class="skeleton-bar" :style="{ '--bar-idx': n }" />
+    <section class="studio" :class="{ 'studio--fullscreen': isFullscreen }" :aria-busy="loading">
+      <div v-if="failure" class="row">
+        <CompatAlert type="error" :closable="false" :title="failure" />
+        <CompatButton @click="spec ? runQuery(spec) : loadCatalog(retryDataset)">{{ t('retry') }}</CompatButton>
+        <CompatButton v-if="!catalog && history.length" @click="undo">↶ {{ t('undo') }}</CompatButton>
       </div>
-    </div>
-    <template v-if="catalog && spec">
-      <div class="row toolbar build-step" style="--build-delay: 0ms">
-        <div v-if="catalog.datasets.length > 1" class="row" :class="{ pulse: highlightedControls.includes('dataset') }">
-          <CompatButton v-for="d in catalog.datasets" :key="d.id" round
-            :type="spec.dataset === d.id ? 'primary' : 'default'" :aria-pressed="spec.dataset === d.id"
-            @click="switchDataset(d.id)">{{ d.label }}</CompatButton>
-        </div>
-        <div class="row actions">
-          <CompatButton v-if="derivedTable.rows.length" :aria-expanded="showTable" @click="showTable = !showTable">
-            {{ t(showTable ? 'hideTable' : 'showTable') }}
-          </CompatButton>
-          <CompatButton :aria-pressed="isFullscreen" @click="isFullscreen = !isFullscreen">
-            {{ t(isFullscreen ? 'exitFullscreen' : 'fullscreen') }}
-          </CompatButton>
-          <CompatButton :disabled="!history.length" @click="undo">↶ {{ t('undo') }}</CompatButton>
-          <CompatButton @click="replaceSpec(sanitizeSpecForCatalog(catalog.defaultSpec, catalog))">{{ t('reset') }}</CompatButton>
+
+      <div v-if="!catalog && loading" class="chart-skeleton" role="status" :aria-label="t('loading')">
+        <span class="sr-only">{{ t('loading') }}</span>
+        <div class="skeleton-bars" aria-hidden="true">
+          <span v-for="n in 5" :key="n" class="skeleton-bar" :style="{ '--bar-idx': n }" />
         </div>
       </div>
-      <div v-if="catalog.presets.length" class="row presets build-step" style="--build-delay: 55ms">
-        <CompatButton v-for="p in catalog.presets" :key="p.id" size="small" round
-          :type="matchesPresetSpec(spec, p.spec) ? 'primary' : 'default'" :plain="matchesPresetSpec(spec, p.spec)"
-          :aria-pressed="matchesPresetSpec(spec, p.spec)" @click="replaceSpec(p.spec)">{{ p.label }}</CompatButton>
-      </div>
-      <div class="control-panel build-step" style="--build-delay: 110ms">
-        <div role="group" :aria-label="t('axisGroup')" class="band">
-          <h3>{{ t('axisGroup') }}</h3>
-          <div class="controls">
-            <label :class="{ pulse: highlightedControls.includes('x') }">{{ t('x') }}
-              <CompatSelect :teleported="!isFullscreen" :model-value="spec.x.dimension" @update:model-value="change({ x: { dimension: $event } })">
-                <CompatOption v-for="o in catalog.dimensions" :key="o.id" :label="o.label" :value="o.id" />
-              </CompatSelect>
-            </label>
-            <label v-if="spec.x.dimension === 'date'" :class="{ pulse: highlightedControls.includes('timeGrain') }">{{ t('timeGrain') }}
-              <CompatSelect :teleported="!isFullscreen" :model-value="spec.x.timeGrain" @update:model-value="change({ x: { timeGrain: $event } })">
-                <CompatOption v-for="o in catalog.timeGrains" :key="o.id" :label="o.label" :value="o.id" />
-              </CompatSelect>
-            </label>
-            <label :class="{ pulse: highlightedControls.includes('y') }">{{ t('y') }}
-              <CompatSelect :teleported="!isFullscreen" :model-value="metricIds" multiple collapse-tags collapse-tags-tooltip @update:model-value="changeMetrics">
-                <CompatOption v-for="o in catalog.metrics" :key="o.id" :label="o.label" :value="o.id"
-                  :disabled="metricIds.includes(o.id) ? metricIds.length === 1 : metricIds.length >= 3" />
-              </CompatSelect>
-            </label>
-            <label :class="{ pulse: highlightedControls.includes('seriesBy') }">{{ t('seriesBy') }}
-              <CompatSelect :teleported="!isFullscreen" :model-value="spec.seriesBy" @update:model-value="change({ seriesBy: $event })">
-                <CompatOption v-for="o in catalog.seriesBy" :key="o.id" :label="o.label" :value="o.id" />
-              </CompatSelect>
-            </label>
-            <label :class="{ pulse: highlightedControls.includes('chartType') }">{{ t('chartType') }}
-              <CompatSelect :teleported="!isFullscreen" :model-value="spec.chartType" @update:model-value="change({ chartType: $event })">
-                <CompatOption v-for="o in catalog.chartTypes" :key="o.id" :label="o.label" :value="o.id" />
-              </CompatSelect>
-            </label>
-          </div>
-        </div>
-        <div role="group" :aria-label="t('filterGroup')" class="band">
-          <h3>{{ t('filterGroup') }}</h3>
-          <div class="controls">
-            <label :class="{ pulse: highlightedControls.includes('unit') }">{{ t('unit') }}
-              <CompatSelect :teleported="!isFullscreen" :model-value="spec.filters.unit" clearable :placeholder="t('all')"
-                @update:model-value="change({ filters: { unit: $event ?? null } })">
-                <CompatOption v-for="o in catalog.units" :key="o.unit" :label="(o.unit || t('unknownUnit')) + ' (' + o.rowCount + ')'" :value="o.unit" />
-              </CompatSelect>
-            </label>
-            <label v-if="catalog.products.length" :class="{ pulse: highlightedControls.includes('productTypeIds') }">{{ t('products') }}
-              <CompatSelect :teleported="!isFullscreen" :model-value="spec.filters.productTypeIds ?? []" multiple filterable collapse-tags clearable
-                :placeholder="t('all')" @update:model-value="change({ filters: { productTypeIds: $event } })">
-                <CompatOption v-for="o in catalog.products" :key="o.code" :label="o.name" :value="o.code" />
-              </CompatSelect>
-            </label>
-            <label v-if="catalog.processes.length" :class="{ pulse: highlightedControls.includes('processNames') }">{{ t('processes') }}
-              <CompatSelect :teleported="!isFullscreen" :model-value="spec.filters.processNames ?? []" multiple filterable collapse-tags clearable
-                :placeholder="t('all')" @update:model-value="change({ filters: { processNames: $event } })">
-                <CompatOption v-for="name in catalog.processes" :key="name" :label="name" :value="name" />
-              </CompatSelect>
-            </label>
-            <label :class="{ pulse: highlightedControls.includes('sort') }">{{ t('sort') }}
-              <CompatSelect :teleported="!isFullscreen" :model-value="(spec.sort.by === 'x' ? 'x' : 'metric') + '-' + spec.sort.order"
-                @update:model-value="change({ sort: { by: $event.startsWith('x-') ? 'x' : 'y', order: $event.endsWith('asc') ? 'asc' : 'desc' } })">
-                <CompatOption v-for="key in ['x-asc', 'x-desc', 'metric-desc', 'metric-asc']" :key="key" :value="key" :label="t(key)" />
-              </CompatSelect>
-            </label>
-            <label :class="{ pulse: highlightedControls.includes('topN') }">{{ t('topN') }}
-              <CompatSelect :teleported="!isFullscreen" :model-value="spec.topN ?? 0" @update:model-value="change({ topN: $event || null })">
-                <CompatOption v-for="n in [5, 10, 15, 20, 0]" :key="n" :value="n" :label="n ? String(n) : t('all')" />
-              </CompatSelect>
-            </label>
-            <label v-if="kind === 'cost'" class="costed" :class="{ pulse: highlightedControls.includes('onlyCosted') }">
-              <input type="checkbox" :checked="spec.filters.onlyCosted" @change="change({ filters: { onlyCosted: !spec.filters.onlyCosted } })">
-              {{ t('onlyCosted') }}
-            </label>
-          </div>
-        </div>
-      </div>
-      <div class="chart-stage build-step" style="--build-delay: 175ms">
-        <div v-if="editing" class="draft-progress" aria-hidden="true" />
-        <div v-if="loading" class="chart-skeleton" role="status" :aria-label="t('loading')">
-          <span class="sr-only">{{ t('loading') }}</span>
-          <div class="skeleton-bars" aria-hidden="true">
-            <span v-for="n in 5" :key="n" class="skeleton-bar" :style="{ '--bar-idx': n }" />
-          </div>
-        </div>
-        <template v-else-if="queryData">
-          <template v-if="queryData.status === 'ok' && queryData.echartsOption">
-            <div ref="chartEl" class="chart" />
-            <div class="row meta">
-              <span>{{ t('buckets', { n: queryData.xKeys?.length ?? 0 }) }}</span>
-              <span>{{ t('drillHint') }}</span>
-              <span v-if="derivedTable.rows.length">{{ t('clickRowHint') }}</span>
+
+      <template v-if="catalog && spec">
+        <!-- ── Unified Studio Header ─────────────────────────────────── -->
+        <header class="studio-header build-step" style="--build-delay: 0ms">
+          <div class="header-left">
+            <div v-if="catalog.datasets.length > 1" class="segmented" :class="{ pulse: highlightedControls.includes('dataset') }">
+              <button
+                v-for="d in catalog.datasets" :key="d.id" type="button"
+                class="seg-btn" :class="{ 'seg-btn--active': spec.dataset === d.id }"
+                :aria-pressed="spec.dataset === d.id" @click="switchDataset(d.id)"
+              >{{ d.label }}</button>
             </div>
-          </template>
-          <Transition name="explorer-reveal">
-            <div v-if="queryData.status === 'needs_action'" class="reveal-block">
-              <CompatAlert type="warning" :closable="false" :title="queryData.message" />
-              <div class="row action-chips">
-                <CompatButton v-for="a in queryData.suggestedActions ?? []" :key="a.id" @click="change(a.patch)">{{ a.label }}</CompatButton>
+            <div v-if="catalog.presets.length" class="preset-strip">
+              <button
+                v-for="p in catalog.presets" :key="p.id" type="button"
+                class="preset-pill" :class="{ 'preset-pill--active': matchesPresetSpec(spec, p.spec) }"
+                :aria-pressed="matchesPresetSpec(spec, p.spec)" @click="replaceSpec(p.spec)"
+              >{{ p.label }}</button>
+            </div>
+          </div>
+          <div class="header-actions">
+            <CompatButton size="small" :type="showFilters || activeFilterCount ? 'primary' : 'default'"
+              :plain="showFilters || activeFilterCount > 0" :aria-expanded="showFilters"
+              @click="showFilters = !showFilters">
+              {{ t('filters') }}<template v-if="activeFilterCount"> ({{ activeFilterCount }})</template>
+            </CompatButton>
+            <CompatButton v-if="derivedTable.rows.length" size="small" :aria-expanded="showTable"
+              @click="showTable = !showTable">
+              {{ t(showTable ? 'hideTable' : 'showTable') }}
+            </CompatButton>
+            <CompatButton size="small" :aria-pressed="isFullscreen" @click="isFullscreen = !isFullscreen">
+              {{ t(isFullscreen ? 'exitFullscreen' : 'fullscreen') }}
+            </CompatButton>
+            <CompatButton size="small" :disabled="!history.length" @click="undo">↶ {{ t('undo') }}</CompatButton>
+            <CompatButton size="small" @click="replaceSpec(sanitizeSpecForCatalog(catalog.defaultSpec, catalog))">{{ t('reset') }}</CompatButton>
+          </div>
+        </header>
+
+        <!-- ── Split-Pane Main Workspace ─────────────────────────────── -->
+        <div class="studio-grid">
+          <!-- Left: Chart Workspace -->
+          <div class="workspace-col">
+            <!-- Compact Axis Ribbon + Chart-Type Pills -->
+            <div class="ribbon build-step" style="--build-delay: 55ms">
+              <div class="ribbon-fields">
+                <label :class="{ pulse: highlightedControls.includes('x') }">{{ t('x') }}
+                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.x.dimension" @update:model-value="change({ x: { dimension: $event } })">
+                    <CompatOption v-for="o in catalog.dimensions" :key="o.id" :label="o.label" :value="o.id" />
+                  </CompatSelect>
+                </label>
+                <label v-if="spec.x.dimension === 'date'" :class="{ pulse: highlightedControls.includes('timeGrain') }">{{ t('timeGrain') }}
+                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.x.timeGrain" @update:model-value="change({ x: { timeGrain: $event } })">
+                    <CompatOption v-for="o in catalog.timeGrains" :key="o.id" :label="o.label" :value="o.id" />
+                  </CompatSelect>
+                </label>
+                <label :class="{ pulse: highlightedControls.includes('y') }">{{ t('y') }}
+                  <CompatSelect :teleported="!isFullscreen" :model-value="metricIds" multiple collapse-tags collapse-tags-tooltip @update:model-value="changeMetrics">
+                    <CompatOption v-for="o in catalog.metrics" :key="o.id" :label="o.label" :value="o.id"
+                      :disabled="metricIds.includes(o.id) ? metricIds.length === 1 : metricIds.length >= 3" />
+                  </CompatSelect>
+                </label>
+                <label :class="{ pulse: highlightedControls.includes('seriesBy') }">{{ t('seriesBy') }}
+                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.seriesBy" @update:model-value="change({ seriesBy: $event })">
+                    <CompatOption v-for="o in catalog.seriesBy" :key="o.id" :label="o.label" :value="o.id" />
+                  </CompatSelect>
+                </label>
+                <label :class="{ pulse: highlightedControls.includes('unit') }">{{ t('unit') }}
+                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.filters.unit" clearable :placeholder="t('all')"
+                    @update:model-value="change({ filters: { unit: $event ?? null } })">
+                    <CompatOption v-for="o in catalog.units" :key="o.unit" :label="(o.unit || t('unknownUnit')) + ' (' + o.rowCount + ')'" :value="o.unit" />
+                  </CompatSelect>
+                </label>
+                <label :class="{ pulse: highlightedControls.includes('sort') }">{{ t('sort') }}
+                  <CompatSelect :teleported="!isFullscreen" :model-value="(spec.sort.by === 'x' ? 'x' : 'metric') + '-' + spec.sort.order"
+                    @update:model-value="change({ sort: { by: $event.startsWith('x-') ? 'x' : 'y', order: $event.endsWith('asc') ? 'asc' : 'desc' } })">
+                    <CompatOption v-for="key in ['x-asc', 'x-desc', 'metric-desc', 'metric-asc']" :key="key" :value="key" :label="t(key)" />
+                  </CompatSelect>
+                </label>
+                <label :class="{ pulse: highlightedControls.includes('topN') }">{{ t('topN') }}
+                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.topN ?? 0" @update:model-value="change({ topN: $event || null })">
+                    <CompatOption v-for="n in [5, 10, 15, 20, 0]" :key="n" :value="n" :label="n ? String(n) : t('all')" />
+                  </CompatSelect>
+                </label>
+              </div>
+              <div class="chart-type-strip" :class="{ pulse: highlightedControls.includes('chartType') }" :aria-label="t('chartType')">
+                <button
+                  v-for="o in catalog.chartTypes" :key="o.id" type="button"
+                  class="type-pill" :class="{ 'type-pill--active': spec.chartType === o.id }"
+                  :aria-pressed="spec.chartType === o.id" @click="change({ chartType: o.id })"
+                >
+                  <span class="type-glyph" aria-hidden="true">{{ CHART_GLYPHS[o.id] || '●' }}</span>{{ o.label }}
+                </button>
               </div>
             </div>
-          </Transition>
-          <CompatAlert v-if="queryData.status === 'forbidden'" type="error" :closable="false" :title="queryData.message" />
-          <CompatEmpty v-else-if="queryData.status === 'empty'" :description="queryData.message || t('noChart')" />
-          <div class="row footer">
-            <span v-if="coverage">{{ coverage }}</span>
-            <span v-if="scopeText(queryData.costScope)">{{ scopeText(queryData.costScope) }}</span>
-          </div>
-          <Transition name="explorer-reveal">
-            <div v-if="showTable && derivedTable.rows.length" ref="tableEl" class="table-wrap data-table">
-              <CompatTable :data="derivedTable.rows" stripe size="small" @row-click="onTableRowClick">
-                <CompatTableColumn v-for="col in derivedTable.columns" :key="col.key" :prop="col.key" :label="col.label" min-width="120">
-                  <template #default="{ row }">{{ formatExplorerCell(row[col.key]) }}</template>
-                </CompatTableColumn>
-              </CompatTable>
+
+            <!-- Collapsible Secondary Filter Strip -->
+            <Transition name="explorer-reveal">
+              <div v-if="showFilters" class="filter-drawer">
+                <label v-if="catalog.products.length" :class="{ pulse: highlightedControls.includes('productTypeIds') }">{{ t('products') }}
+                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.filters.productTypeIds ?? []" multiple filterable collapse-tags clearable
+                    :placeholder="t('all')" @update:model-value="change({ filters: { productTypeIds: $event } })">
+                    <CompatOption v-for="o in catalog.products" :key="o.code" :label="o.name" :value="o.code" />
+                  </CompatSelect>
+                </label>
+                <label v-if="catalog.processes.length" :class="{ pulse: highlightedControls.includes('processNames') }">{{ t('processes') }}
+                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.filters.processNames ?? []" multiple filterable collapse-tags clearable
+                    :placeholder="t('all')" @update:model-value="change({ filters: { processNames: $event } })">
+                    <CompatOption v-for="name in catalog.processes" :key="name" :label="name" :value="name" />
+                  </CompatSelect>
+                </label>
+                <label v-if="kind === 'cost'" class="costed" :class="{ pulse: highlightedControls.includes('onlyCosted') }">
+                  <input type="checkbox" :checked="spec.filters.onlyCosted" @change="change({ filters: { onlyCosted: !spec.filters.onlyCosted } })">
+                  {{ t('onlyCosted') }}
+                </label>
+              </div>
+            </Transition>
+
+            <!-- Live Spec Change-Diff Pills -->
+            <Transition name="explorer-reveal">
+              <div v-if="lastDiffs.length" class="diff-strip" role="status">
+                <span class="diff-label">{{ t('changed') }}</span>
+                <span v-for="pill in lastDiffs" :key="pill.key" class="diff-chip">{{ pill.label }}</span>
+                <button type="button" class="diff-undo" @click="undo">↶ {{ t('undo') }}</button>
+              </div>
+            </Transition>
+
+            <!-- Chart Stage -->
+            <div class="chart-card build-step" style="--build-delay: 115ms">
+              <div v-if="editing" class="draft-overlay" role="status">
+                <div class="draft-progress" aria-hidden="true" />
+                <div class="draft-pill">
+                  <span class="draft-dot" aria-hidden="true" />
+                  <span>{{ draftStageLabel }}</span>
+                </div>
+              </div>
+              <div v-if="loading" class="chart-skeleton" role="status" :aria-label="t('loading')">
+                <span class="sr-only">{{ t('loading') }}</span>
+                <div class="skeleton-bars" aria-hidden="true">
+                  <span v-for="n in 5" :key="n" class="skeleton-bar" :style="{ '--bar-idx': n }" />
+                </div>
+              </div>
+              <template v-else-if="queryData">
+                <template v-if="queryData.status === 'ok' && queryData.echartsOption">
+                  <div ref="chartEl" class="chart" />
+                  <div class="meta-bar">
+                    <span>{{ t('buckets', { n: queryData.xKeys?.length ?? 0 }) }}</span>
+                    <span>{{ t('drillHint') }}</span>
+                    <span v-if="derivedTable.rows.length">{{ t('clickRowHint') }}</span>
+                  </div>
+                </template>
+                <Transition name="explorer-reveal">
+                  <div v-if="queryData.status === 'needs_action'" class="needs-action-card">
+                    <CompatAlert type="warning" :closable="false" :title="queryData.message" />
+                    <div class="row action-chips">
+                      <CompatButton v-for="a in queryData.suggestedActions ?? []" :key="a.id" type="primary" plain size="small"
+                        @click="change(a.patch)">{{ a.label }}</CompatButton>
+                    </div>
+                  </div>
+                </Transition>
+                <CompatAlert v-if="queryData.status === 'forbidden'" type="error" :closable="false" :title="queryData.message" />
+                <CompatEmpty v-else-if="queryData.status === 'empty'" :description="queryData.message || t('noChart')" />
+                <div v-if="coverage || scopeText(queryData.costScope)" class="footer-note">
+                  <span v-if="coverage">{{ coverage }}</span>
+                  <span v-if="scopeText(queryData.costScope)">{{ scopeText(queryData.costScope) }}</span>
+                </div>
+              </template>
             </div>
-          </Transition>
-        </template>
-      </div>
-      <div class="ai build-step" style="--build-delay: 235ms">
-        <div class="row ai-prompt-row">
-          <CompatTag>{{ t('ai') }}</CompatTag>
-          <CompatInput v-model="instruction" class="prompt" :disabled="editing" :placeholder="t('placeholder')"
-            :aria-label="t('ai')" @keyup.enter="edit" />
-          <CompatButton type="primary" :loading="editing" :disabled="loading || !instruction.trim()" @click="edit">{{ t('apply') }}</CompatButton>
-        </div>
-        <div class="row">
-          <CompatButton v-for="example in examples" :key="example" :disabled="editing" size="small" round
-            @click="instruction = example">{{ example }}</CompatButton>
-        </div>
-        <Transition name="explorer-reveal">
-          <div v-if="banner" class="row banner-row" :class="{ 'typing-banner': typingBanner }" role="status">
-            <CompatAlert :type="unsupported ? 'warning' : 'success'" :title="displayedBanner || banner" :closable="false" />
-            <CompatButton v-if="!unsupported" @click="undo">↶ {{ t('undo') }}</CompatButton>
+
+            <!-- Derived Data Table -->
+            <Transition name="explorer-reveal">
+              <div v-if="showTable && derivedTable.rows.length" ref="tableEl" class="table-wrap data-table">
+                <CompatTable :data="derivedTable.rows" stripe size="small" @row-click="onTableRowClick">
+                  <CompatTableColumn v-for="col in derivedTable.columns" :key="col.key" :prop="col.key" :label="col.label" min-width="120">
+                    <template #default="{ row }">{{ formatExplorerCell(row[col.key]) }}</template>
+                  </CompatTableColumn>
+                </CompatTable>
+              </div>
+            </Transition>
           </div>
-        </Transition>
-      </div>
-    </template>
-    <CompatDrawer v-model="drawer" :append-to-body="!isFullscreen" :title="bucket" size="min(760px, 100vw)">
-      <CompatAlert v-if="detailError" type="error" :title="detailError" :closable="false" />
-      <template v-else-if="detail">
-        <p>{{ t('total', { n: detail.totalCount }) }}
-          <CompatTag v-if="detail.truncated" type="warning">{{ t('truncated', { n: detail.rows.length }) }}</CompatTag>
-        </p>
-        <CompatAlert v-if="scopeText(detail.costScope)" type="warning" :title="scopeText(detail.costScope)" :closable="false" />
-        <div class="table-wrap">
-          <CompatTable :data="detail.rows" stripe size="small">
-            <CompatTableColumn v-for="col in detail.columns" :key="col.key" :prop="col.key" :label="col.label" min-width="128">
-              <template #default="{ row }">{{ formatExplorerCell(row[col.key]) }}</template>
-            </CompatTableColumn>
-          </CompatTable>
+
+          <!-- Right: Smart Analysis & Multi-Turn AI Copilot Rail -->
+          <aside class="copilot-rail build-step" style="--build-delay: 165ms">
+            <!-- Panel 1: Smart Visual Analysis -->
+            <section class="rail-card analysis-card" :aria-label="t('smartAnalysis')">
+              <div class="rail-head">
+                <h3>{{ t('smartAnalysis') }}</h3>
+                <span v-if="analysis.findings.length" class="rail-hint">{{ t('highlightHint') }}</span>
+              </div>
+              <div v-if="analysis.kpis.length" class="kpi-mini-grid">
+                <button
+                  v-for="card in analysis.kpis" :key="card.id" type="button"
+                  class="kpi-mini"
+                  :class="[`kpi-mini--${card.tone}`, { 'kpi-mini--clickable': Boolean(card.xKey) }]"
+                  @mouseenter="highlightChartIndex(card.xIndex)"
+                  @mouseleave="highlightChartIndex()"
+                  @click="onInsightClick(card)"
+                >
+                  <span class="kpi-mini-label">{{ card.label }}</span>
+                  <strong class="kpi-mini-value">{{ kpiDisplayValues[card.id] ?? card.formattedValue }}</strong>
+                  <span class="kpi-mini-sub" :title="card.subLabel">{{ card.subLabel }}</span>
+                </button>
+              </div>
+              <p class="headline-text" :class="{ 'typing-cursor': typingHeadline }">
+                {{ displayedHeadline || analysis.headline }}
+              </p>
+              <ul v-if="analysis.findings.length" class="finding-list">
+                <li
+                  v-for="(f, idx) in analysis.findings" :key="f.id"
+                  class="finding-item" :class="{ 'finding-item--clickable': Boolean(f.xKey) }"
+                  :style="{ '--finding-delay': `${idx * 70}ms` }"
+                  @mouseenter="highlightChartIndex(f.xIndex)"
+                  @mouseleave="highlightChartIndex()"
+                  @click="onInsightClick(f)"
+                >
+                  <span class="finding-badge" :class="`badge--${f.kind}`">{{ f.badge }}</span>
+                  <span class="finding-text">{{ f.text }}</span>
+                </li>
+              </ul>
+            </section>
+
+            <!-- Panel 2: Multi-Turn AI Chart Copilot -->
+            <section class="rail-card chat-card" :aria-label="t('aiCopilot')">
+              <div class="rail-head">
+                <h3>{{ t('aiCopilot') }}</h3>
+                <CompatTag size="small" type="info">{{ t('ai') }}</CompatTag>
+              </div>
+              <div ref="chatScrollEl" class="chat-feed">
+                <div v-if="!chatTurns.length" class="chat-empty">
+                  <p>{{ t('aiEmptyHint') }}</p>
+                </div>
+                <div
+                  v-for="turn in chatTurns" :key="turn.id"
+                  class="chat-bubble" :class="[`chat-bubble--${turn.role}`, { 'chat-bubble--warn': turn.unsupported }]"
+                >
+                  <p class="bubble-text" :class="{ 'typing-cursor': turn.typing }">{{ turn.displayedText || turn.text }}</p>
+                  <div v-if="turn.diffs?.length" class="bubble-diffs">
+                    <span v-for="pill in turn.diffs" :key="pill.key" class="diff-chip diff-chip--sm">{{ pill.label }}</span>
+                  </div>
+                  <button
+                    v-if="turn.snapshotSpec" type="button" class="restore-link"
+                    @click="restoreSnapshot(turn.snapshotSpec)"
+                  >↺ {{ t('restoreView') }}</button>
+                </div>
+              </div>
+              <div class="chat-composer">
+                <div class="quick-chips">
+                  <button
+                    v-for="example in examples" :key="example" type="button"
+                    class="quick-chip" :disabled="editing || loading"
+                    @click="edit(example)"
+                  >{{ example }}</button>
+                </div>
+                <div class="composer-row">
+                  <CompatInput
+                    v-model="instruction" class="prompt-input" :disabled="editing"
+                    :placeholder="t('placeholder')" :aria-label="t('aiCopilot')"
+                    @keyup.enter="edit()"
+                  />
+                  <CompatButton
+                    type="primary" :loading="editing"
+                    :disabled="loading || !instruction.trim()" @click="edit()"
+                  >{{ t('send') }}</CompatButton>
+                </div>
+              </div>
+            </section>
+          </aside>
         </div>
       </template>
-      <span v-else>{{ t('loading') }}</span>
-    </CompatDrawer>
-  </section>
+
+      <CompatDrawer v-model="drawer" :append-to-body="!isFullscreen" :title="bucket" size="min(820px, 100vw)">
+        <CompatAlert v-if="detailError" type="error" :title="detailError" :closable="false" />
+        <template v-else-if="detail">
+          <p class="drawer-meta">{{ t('total', { n: detail.totalCount }) }}
+            <CompatTag v-if="detail.truncated" type="warning">{{ t('truncated', { n: detail.rows.length }) }}</CompatTag>
+          </p>
+          <CompatAlert v-if="scopeText(detail.costScope)" type="warning" :title="scopeText(detail.costScope)" :closable="false" />
+          <div class="table-wrap">
+            <CompatTable :data="detail.rows" stripe size="small">
+              <CompatTableColumn v-for="col in detail.columns" :key="col.key" :prop="col.key" :label="col.label" min-width="128">
+                <template #default="{ row }">{{ formatExplorerCell(row[col.key]) }}</template>
+              </CompatTableColumn>
+            </CompatTable>
+          </div>
+        </template>
+        <span v-else>{{ t('loading') }}</span>
+      </CompatDrawer>
+    </section>
   </Teleport>
 </template>
 
 <style scoped>
-.explorer, .ai { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.explorer {
-  padding: 20px;
+.studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
   min-width: 0;
-  border: 1px solid var(--el-border-color-lighter, #edf2f7);
-  border-radius: 10px;
-  background: var(--el-bg-color, #fff);
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #f8fafc;
   overflow-wrap: anywhere;
 }
-.explorer--fullscreen {
+.studio--fullscreen {
   position: fixed;
-  inset: 16px;
+  inset: 14px;
   z-index: 2100;
   overflow: auto;
   overscroll-behavior: contain;
   align-content: start;
   grid-auto-rows: max-content;
-  background: #fff;
-  box-shadow: 0 24px 64px rgba(15, 23, 42, .24);
-  border-radius: 12px;
+  background: #f8fafc;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+  border-radius: 14px;
 }
+
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.row :deep(button) { max-width: 100%; white-space: normal; }
-.explorer--fullscreen .toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
+
+/* ── Header ── */
+.studio-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
   background: #fff;
-  box-shadow: 0 -12px 0 8px #fff, 0 0 0 8px #fff;
+  border: 1px solid #e2e8f0;
 }
-.actions { margin-inline-start: auto; }
-.presets :deep(button[aria-pressed="true"]) { background: #e8f2ff; color: #155794; font-weight: 600; }
-.control-panel { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; }
-.band + .band { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
-.band h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: #1e3a5f; }
-.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr)); gap: 12px; }
-.controls label {
+.studio--fullscreen .studio-header { position: sticky; top: 0; z-index: 8; }
+.header-left { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-inline-start: auto; }
+
+.segmented {
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 999px;
+  gap: 2px;
+}
+.seg-btn {
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+.seg-btn--active {
+  background: #1b65a8;
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(27, 101, 168, 0.28);
+}
+
+.preset-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+.preset-pill {
+  border: 1px solid #dbe4ef;
+  background: #fff;
+  color: #334155;
+  font-size: 12.5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+.preset-pill:hover { border-color: #93c5fd; color: #1d4ed8; }
+.preset-pill--active {
+  background: #e8f2ff;
+  border-color: #93c5fd;
+  color: #155794;
+  font-weight: 600;
+}
+
+/* ── Split-Pane Grid ── */
+.studio-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-content: end;
+  gap: 14px;
+  align-items: start;
+}
+@media (min-width: 1180px) {
+  .studio-grid {
+    grid-template-columns: minmax(0, 1fr) 390px;
+  }
+  .copilot-rail {
+    position: sticky;
+    top: 12px;
+  }
+  .studio:not(.studio--fullscreen) { padding-bottom: 68px; }
+}
+
+.workspace-col { display: grid; gap: 12px; min-width: 0; }
+
+/* ── Ribbon & Chart-Type Switcher ── */
+.ribbon {
+  display: grid;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.ribbon-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+  gap: 10px;
+}
+.ribbon-fields label, .filter-drawer label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   min-width: 0;
-  font-size: 13px;
-  color: #475569;
+  font-size: 12px;
+  font-weight: 500;
+  color: #64748b;
   border-radius: 6px;
 }
-/* CompatSelect renders its clear button as a sibling of the trigger. */
-.controls label > :deep(.inline-flex) {
+/* Keep CompatSelect clearable × neatly inside trigger box */
+.ribbon-fields label > :deep(.inline-flex),
+.filter-drawer label > :deep(.inline-flex) {
   position: relative;
   min-width: 0;
   width: 100%;
@@ -605,24 +1023,99 @@ onBeforeUnmount(() => {
   overflow: hidden;
   padding: 1px;
 }
-.controls :deep(button[aria-haspopup]) { min-width: 0; flex: 1; overflow: hidden; }
-.controls :deep(button[aria-haspopup] > span:not([data-slot="trailing"])) {
+.ribbon-fields :deep(button[aria-haspopup]),
+.filter-drawer :deep(button[aria-haspopup]) { min-width: 0; flex: 1; overflow: hidden; }
+.ribbon-fields :deep(button[aria-haspopup] > span:not([data-slot="trailing"])),
+.filter-drawer :deep(button[aria-haspopup] > span:not([data-slot="trailing"])) {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ribbon-fields :deep(button[aria-haspopup]:has(~ button)),
+.filter-drawer :deep(button[aria-haspopup]:has(~ button)) { padding-inline-end: 58px; }
+.ribbon-fields :deep(button[aria-haspopup] ~ button),
+.filter-drawer :deep(button[aria-haspopup] ~ button) { position: absolute; inset-inline-end: 30px; padding: 4px; }
+
+.chart-type-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+}
+.type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+.type-pill:hover { border-color: #93c5fd; color: #1b65a8; background: #fff; }
+.type-pill--active { background: #1b65a8; border-color: #1b65a8; color: #fff; font-weight: 600; }
+.type-glyph { font-size: 12px; line-height: 1; opacity: 0.9; }
+
+.filter-drawer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 1px solid #dbe4ef;
+}
+.filter-drawer .costed { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; color: #334155; }
+
+/* ── Live Diff Strip ── */
+.diff-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-size: 12px;
+}
+.diff-label { font-weight: 600; color: #1d4ed8; }
+.diff-chip {
+  background: #fff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.diff-chip--sm { font-size: 11px; padding: 1px 6px; }
+.diff-undo {
+  margin-inline-start: auto;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── Chart Card ── */
+.chart-card {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px;
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.controls :deep(button[aria-haspopup]:has(~ button)) { padding-inline-end: 58px; }
-.controls :deep(button[aria-haspopup] ~ button) {
-  position: absolute;
-  inset-inline-end: 30px;
-  padding: 4px;
-}
-.controls .costed { display: flex; align-items: center; gap: 8px; min-height: 36px; }
-.chart-stage { position: relative; display: grid; gap: 12px; min-width: 0; }
-.reveal-block { display: grid; gap: 10px; }
-.action-chips { margin-top: 2px; }
-.chart, .chart-skeleton { height: clamp(380px, 50vh, 560px); width: 100%; }
-.explorer--fullscreen .chart, .explorer--fullscreen .chart-skeleton { height: calc(100vh - 300px); min-height: 420px; }
+.chart, .chart-skeleton { height: clamp(420px, 56vh, 620px); width: 100%; }
+.studio--fullscreen .chart, .studio--fullscreen .chart-skeleton { height: calc(100vh - 260px); min-height: 440px; }
+
 .chart-skeleton {
   display: grid;
   align-items: end;
@@ -630,116 +1123,234 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   background: #f8fafc;
   border: 1px dashed #e2e8f0;
-  overflow: hidden;
-  position: relative;
 }
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-.skeleton-bars { display: flex; align-items: flex-end; gap: 18px; height: 72%; width: 100%; max-width: 720px; margin: 0 auto; }
+.skeleton-bars { display: flex; align-items: flex-end; gap: 18px; height: 70%; width: 100%; max-width: 760px; margin: 0 auto; }
 .skeleton-bar {
   flex: 1;
   border-radius: 6px 6px 0 0;
   background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
   background-size: 200% 100%;
-  height: calc(32% + (var(--bar-idx) % 3) * 22%);
+  height: calc(30% + (var(--bar-idx) % 3) * 23%);
 }
-.draft-progress {
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 3px;
+.draft-overlay { position: absolute; inset-inline: 0; top: 0; z-index: 6; display: grid; justify-items: center; }
+.draft-progress { width: 100%; height: 3px; background: #dbeafe; overflow: hidden; }
+.draft-progress::after { content: ''; display: block; width: 38%; height: 100%; background: linear-gradient(90deg, #2563eb, #38bdf8); }
+.draft-pill {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
   border-radius: 999px;
-  overflow: hidden;
-  background: #dbeafe;
-  z-index: 4;
+  background: rgba(15, 23, 42, 0.86);
+  color: #fff;
+  font-size: 12px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
 }
-.draft-progress::after {
-  content: '';
-  display: block;
-  width: 38%;
-  height: 100%;
-  background: linear-gradient(90deg, #2563eb, #38bdf8);
-  border-radius: 999px;
+.draft-dot { width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; }
+
+.needs-action-card { display: grid; gap: 10px; padding: 12px 0; }
+.action-chips { margin-top: 2px; }
+.meta-bar, .footer-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #64748b;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
 }
-.banner-row { align-items: stretch; }
-.banner-row :deep([role="alert"]), .banner-row > :first-child { flex: 1 1 280px; }
-.meta, .footer { color: #64748b; font-size: 13px; font-variant-numeric: tabular-nums; }
-.meta { margin-top: -4px; }
-.meta span + span::before { content: '·'; margin-inline-end: 8px; }
-.footer:empty { display: none; }
-.table-wrap { overflow: auto; max-height: 55vh; font-variant-numeric: tabular-nums; }
+.meta-bar span + span::before { content: '·'; margin-inline-end: 8px; }
+.footer-note { border-top: 1px dashed #e2e8f0; padding-top: 8px; }
+
+.table-wrap {
+  overflow: auto;
+  max-height: 55vh;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
 .data-table :deep(tbody tr) { cursor: pointer; }
-.ai { background: #f4f8fd; border: 1px solid #dbeafe; border-radius: 10px; padding: 14px 16px; gap: 12px; }
-.prompt { flex: 1 1 220px; }
-@media (min-width: 769px) {
-  .explorer:not(.explorer--fullscreen) { padding-bottom: 76px; }
-  .explorer:not(.explorer--fullscreen) .ai-prompt-row { padding-right: 92px; }
+.drawer-meta { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; color: #475569; }
+
+/* ── Right Copilot Rail ── */
+.copilot-rail { display: grid; gap: 12px; min-width: 0; }
+.rail-card {
+  display: grid;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px;
+  min-width: 0;
 }
-.pulse { outline: 2px solid #1b65a8; outline-offset: 3px; }
+.rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rail-head h3 { margin: 0; font-size: 14px; font-weight: 700; color: #0f172a; }
+.rail-hint { font-size: 11px; color: #94a3b8; }
+
+.kpi-mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.kpi-mini {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  min-width: 0;
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.kpi-mini--positive { background: #f0fdf4; border-color: #bbf7d0; }
+.kpi-mini--warning { background: #fffbeb; border-color: #fde68a; }
+.kpi-mini--clickable { cursor: pointer; }
+.kpi-mini--clickable:hover { transform: translateY(-1px); border-color: #60a5fa; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1); }
+.kpi-mini-label { font-size: 11px; color: #64748b; }
+.kpi-mini-value { font-size: 17px; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpi-mini-sub { font-size: 11.5px; color: #475569; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.headline-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #1e293b;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f4f8fd;
+  border-left: 3px solid #2563eb;
+}
+
+.finding-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.finding-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid #f1f5f9;
+  background: #f8fafc;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #334155;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+.finding-item--clickable { cursor: pointer; }
+.finding-item--clickable:hover { border-color: #93c5fd; background: #eff6ff; }
+.finding-badge {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  color: #334155;
+}
+.badge--peak { background: #dcfce7; color: #166534; }
+.badge--share { background: #fef3c7; color: #92400e; }
+.badge--cost { background: #dbeafe; color: #1e40af; }
+.badge--trend { background: #ede9fe; color: #5b21b6; }
+.badge--secondary { background: #fce7f3; color: #9d174d; }
+
+/* ── Chat Card ── */
+.chat-card { grid-template-rows: auto minmax(140px, 270px) auto; }
+.chat-feed {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 4px 2px;
+  min-height: 140px;
+  max-height: 270px;
+}
+.chat-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #64748b;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+}
+.chat-bubble {
+  display: grid;
+  gap: 6px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  max-width: 94%;
+}
+.chat-bubble--user { justify-self: end; background: #1b65a8; color: #fff; border-bottom-right-radius: 3px; }
+.chat-bubble--assistant { justify-self: start; background: #f1f5f9; color: #1e293b; border-bottom-left-radius: 3px; }
+.chat-bubble--warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+.bubble-text { margin: 0; }
+.bubble-diffs { display: flex; flex-wrap: wrap; gap: 4px; }
+.restore-link {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #1d4ed8;
+  cursor: pointer;
+}
+
+.chat-composer { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid #f1f5f9; }
+.quick-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.quick-chip {
+  border: 1px solid #dbeafe;
+  background: #f4f8fd;
+  color: #1d4ed8;
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.quick-chip:hover:not(:disabled) { background: #dbeafe; border-color: #93c5fd; }
+.quick-chip:disabled { opacity: 0.5; cursor: not-allowed; }
+.composer-row { display: flex; gap: 6px; align-items: center; }
+.prompt-input { flex: 1 1 0; min-width: 0; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.pulse { outline: 2px solid #1b65a8; outline-offset: 2px; }
+
+/* ── Progressive Build-Up Animations ── */
 @media (prefers-reduced-motion: no-preference) {
-  .build-step {
-    animation: explorerBuildIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    animation-delay: var(--build-delay, 0ms);
-  }
-  @keyframes explorerBuildIn {
+  .build-step { animation: studioRise 420ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--build-delay, 0ms); }
+  @keyframes studioRise {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
   }
-  .explorer--fullscreen { animation: explorerZoomIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-  @keyframes explorerZoomIn {
+  .finding-item { animation: findingIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--finding-delay, 0ms); }
+  @keyframes findingIn {
+    from { opacity: 0; transform: translateX(8px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .studio--fullscreen { animation: studioZoom 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  @keyframes studioZoom {
     from { opacity: 0; transform: scale(0.985); }
     to { opacity: 1; transform: scale(1); }
   }
   .skeleton-bar { animation: skeletonShimmer 1.4s ease-in-out infinite, skeletonRise 600ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--bar-idx) * 80ms); }
-  @keyframes skeletonShimmer {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
-  }
-  @keyframes skeletonRise {
-    from { transform: scaleY(0.18); transform-origin: bottom; opacity: 0.4; }
-    to { transform: scaleY(1); transform-origin: bottom; opacity: 1; }
-  }
+  @keyframes skeletonShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  @keyframes skeletonRise { from { transform: scaleY(0.18); transform-origin: bottom; opacity: 0.4; } to { transform: scaleY(1); transform-origin: bottom; opacity: 1; } }
   .draft-progress::after { animation: draftSlide 1.2s ease-in-out infinite; }
-  @keyframes draftSlide {
-    0% { transform: translateX(-100%); }
-    100% { transform: translateX(300%); }
-  }
-  .explorer-reveal-enter-active, .explorer-reveal-leave-active {
-    transition: opacity 260ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .explorer-reveal-enter-from, .explorer-reveal-leave-to {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  .data-table :deep(tbody tr) {
-    animation: rowFadeIn 280ms ease both;
-  }
-  @keyframes rowFadeIn {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  .typing-banner :deep(.el-alert__title)::after,
-  .typing-banner :deep([data-slot="title"])::after {
-    content: '▍';
-    margin-inline-start: 2px;
-    color: #2563eb;
-    animation: cursorBlink 720ms steps(2, start) infinite;
-  }
+  @keyframes draftSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+  .draft-dot { animation: dotPulse 900ms ease-in-out infinite; }
+  @keyframes dotPulse { 50% { opacity: 0.3; transform: scale(0.7); } }
+  .typing-cursor::after { content: '▍'; margin-inline-start: 2px; color: #2563eb; animation: cursorBlink 720ms steps(2, start) infinite; }
   @keyframes cursorBlink { to { opacity: 0; } }
+  .explorer-reveal-enter-active, .explorer-reveal-leave-active { transition: opacity 240ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .explorer-reveal-enter-from, .explorer-reveal-leave-to { opacity: 0; transform: translateY(6px); }
   .pulse { animation: glow 1s ease-in-out 2; }
-  @keyframes glow { 50% { outline-color: rgba(27, 101, 168, .25); } }
+  @keyframes glow { 50% { outline-color: rgba(27, 101, 168, 0.25); } }
 }
-@media (max-width: 600px) {
-  .explorer { padding: 12px; }
-  .control-panel, .ai { padding: 12px; }
-  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .prompt { order: -1; flex-basis: 100%; }
-  .ai :deep(button[type="button"]) { min-height: 32px; }
+
+@media (max-width: 640px) {
+  .studio { padding: 10px; }
+  .ribbon-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chart-card { padding: 12px; }
 }
 </style>

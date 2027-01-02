@@ -3610,5 +3610,16 @@
   "common.bizHub.cost.yieldHint": "La registrazione della produzione deve includere le quantità prodotte per almeno due giorni.",
   "common.bizHub.cost.emptyRange": "Nessun costo nel periodo. Inserisci i costi dei materiali e della manodopera durante la registrazione della produzione.",
   "common.bizHub.cost.emptyBreakdown": "Ripartizione non disponibile. Alcuni costi potrebbero mancare nella registrazione della produzione.",
-  "common.chartExplorer.unknownUnit": "Unità non indicata"
+  "common.chartExplorer.unknownUnit": "Unità non indicata",
+  "common.chartExplorer.filters": "Filtri",
+  "common.chartExplorer.smartAnalysis": "Analisi rapida",
+  "common.chartExplorer.aiCopilot": "Assistente AI grafici",
+  "common.chartExplorer.aiEmptyHint": "Chiedi dimensioni, metriche o confronti: ogni richiesta aggiorna la vista corrente.",
+  "common.chartExplorer.restoreView": "Ripristina vista",
+  "common.chartExplorer.changed": "Aggiornato",
+  "common.chartExplorer.stageParse": "Analisi richiesta",
+  "common.chartExplorer.stageValidate": "Verifica regole",
+  "common.chartExplorer.stageRender": "Creazione grafico",
+  "common.chartExplorer.highlightHint": "Passa sopra per evidenziare, clic per dettagli",
+  "common.chartExplorer.send": "Invia"
 }

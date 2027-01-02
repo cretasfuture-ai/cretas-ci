@@ -1,0 +1,441 @@
+import type { ExplorerCatalogData, ExplorerQueryData, FactoryChartSpec } from '@/api/smartbi/factoryExplorer';
+
+export interface ExplorerKpiCard {
+  id: string;
+  label: string;
+  rawValue: number | null;
+  formattedValue: string;
+  unit: string;
+  subLabel: string;
+  tone: 'neutral' | 'positive' | 'warning';
+  xIndex?: number;
+  xKey?: string;
+  xLabel?: string;
+}
+
+export interface ExplorerFinding {
+  id: string;
+  kind: 'peak' | 'low' | 'share' | 'cost' | 'trend' | 'secondary';
+  badge: string;
+  text: string;
+  xIndex?: number;
+  xKey?: string;
+  xLabel?: string;
+}
+
+export interface ExplorerAnalysis {
+  kpis: ExplorerKpiCard[];
+  headline: string;
+  findings: ExplorerFinding[];
+}
+
+export interface ExplorerDiffPill {
+  key: string;
+  label: string;
+}
+
+type Lang = 'zh' | 'en' | 'it';
+
+const COPY: Record<Lang, {
+  total: string; avg: string; peak: string; low: string; top3Share: string; trendDelta: string;
+  badgePeak: string; badgeLow: string; badgeShare: string; badgeCost: string; badgeTrend: string; badgeSecondary: string;
+  headlineEmpty: string;
+  headlineCat: (dim: string, metric: string, peak: string, val: string, share?: string) => string;
+  headlineTime: (metric: string, count: number, total: string, peak: string, peakVal: string) => string;
+  headlineScatter: (count: number, m1: string, m2: string) => string;
+  headlineHeatmap: (count: number, metric: string) => string;
+  findingPeak: (peak: string, pv: string, low: string, lv: string) => string;
+  findingShare: (n: number, pct: string) => string;
+  findingCost: (comp: string, pct: string, val: string) => string;
+  findingTrendUp: (pct: string) => string;
+  findingTrendDown: (pct: string) => string;
+  findingTrendFlat: string;
+  findingSecondary: (metric: string, low: string, lv: string, high: string, hv: string) => string;
+  diffX: string; diffGrain: string; diffY: string; diffSeries: string; diffChart: string;
+  diffUnit: string; diffSort: string; diffTop: string; diffFilter: string; diffOnlyCosted: string;
+  diffTopN: (n: number) => string; diffAll: string; diffOn: string; diffOff: string;
+  sortLabels: Record<string, string>;
+}> = {
+  zh: {
+    total: '当前合计', avg: '均值', peak: '最高项', low: '最低项', top3Share: '前 3 占比', trendDelta: '前后半程变化',
+    badgePeak: '峰值', badgeLow: '低谷', badgeShare: '集中度', badgeCost: '成本主力', badgeTrend: '趋势', badgeSecondary: '次指标',
+    headlineEmpty: '当前视图暂无足够的可计算数据点。',
+    headlineCat: (_, metric, peak, val, share) =>
+      share
+        ? `当前${metric}最高为「${peak}」（${val}），前 3 项合计占 ${share}。`
+        : `当前${metric}最高为「${peak}」（${val}）。`,
+    headlineTime: (metric, count, total, peak, peakVal) =>
+      `覆盖 ${count} 个时间点，${metric}合计 ${total}，峰值出现在 ${peak}（${peakVal}）。`,
+    headlineScatter: (count, m1, m2) =>
+      `当前散点图包含 ${count} 个有效样本，可直观对比「${m1}」与「${m2}」分布。`,
+    headlineHeatmap: (count, metric) =>
+      `当前热力矩阵含 ${count} 个有效单元格，深色区域代表较高的${metric}。`,
+    findingPeak: (peak, pv, low, lv) => `最高「${peak}」${pv}，最低「${low}」${lv}。`,
+    findingShare: (n, pct) => `前 ${n} 项贡献了 ${pct} 的总量，头部效应明显。`,
+    findingCost: (comp, pct, val) => `「${comp}」是首要成本项，占总额 ${pct}（${val}）。`,
+    findingTrendUp: pct => `后半程均值较前半程上升 ${pct}，整体呈现走强态势。`,
+    findingTrendDown: pct => `后半程均值较前半程回落 ${pct}，建议排查近期波动原因。`,
+    findingTrendFlat: '前后半程均值基本持平，整体运行平稳。',
+    findingSecondary: (metric, low, lv, high, hv) =>
+      `${metric}区间为 ${lv}（${low}）至 ${hv}（${high}）。`,
+    diffX: '横轴', diffGrain: '粒度', diffY: '指标', diffSeries: '分组', diffChart: '图型',
+    diffUnit: '单位', diffSort: '排序', diffTop: '条数', diffFilter: '筛选', diffOnlyCosted: '仅已计成本',
+    diffTopN: n => `前 ${n}`, diffAll: '全部', diffOn: '开启', diffOff: '关闭',
+    sortLabels: { 'x-asc': '横轴升序', 'x-desc': '横轴降序', 'y-desc': '指标降序', 'y-asc': '指标升序' },
+  },
+  en: {
+    total: 'Total', avg: 'Average', peak: 'Peak', low: 'Lowest', top3Share: 'Top 3 share', trendDelta: 'Half-period shift',
+    badgePeak: 'Peak', badgeLow: 'Low', badgeShare: 'Share', badgeCost: 'Cost driver', badgeTrend: 'Trend', badgeSecondary: 'Secondary',
+    headlineEmpty: 'Not enough numeric data points for an automated summary.',
+    headlineCat: (_, metric, peak, val, share) =>
+      share
+        ? `${peak} leads ${metric} at ${val}; the top 3 account for ${share}.`
+        : `${peak} leads ${metric} at ${val}.`,
+    headlineTime: (metric, count, total, peak, peakVal) =>
+      `Across ${count} periods, ${metric} totals ${total}, peaking on ${peak} (${peakVal}).`,
+    headlineScatter: (count, m1, m2) =>
+      `${count} valid points plot ${m1} against ${m2} to spot outliers quickly.`,
+    headlineHeatmap: (count, metric) =>
+      `${count} populated matrix cells highlight where ${metric} concentrates.`,
+    findingPeak: (peak, pv, low, lv) => `High: ${peak} (${pv}) · Low: ${low} (${lv}).`,
+    findingShare: (n, pct) => `Top ${n} items contribute ${pct} of the visible total.`,
+    findingCost: (comp, pct, val) => `${comp} is the primary cost driver at ${pct} (${val}).`,
+    findingTrendUp: pct => `Second-half average is up ${pct} vs the first half.`,
+    findingTrendDown: pct => `Second-half average is down ${pct} vs the first half.`,
+    findingTrendFlat: 'First-half and second-half averages are essentially flat.',
+    findingSecondary: (metric, low, lv, high, hv) =>
+      `${metric} spans ${lv} (${low}) to ${hv} (${high}).`,
+    diffX: 'X', diffGrain: 'Grain', diffY: 'Metrics', diffSeries: 'Group', diffChart: 'Chart',
+    diffUnit: 'Unit', diffSort: 'Sort', diffTop: 'Limit', diffFilter: 'Filters', diffOnlyCosted: 'Costed only',
+    diffTopN: n => `Top ${n}`, diffAll: 'All', diffOn: 'On', diffOff: 'Off',
+    sortLabels: { 'x-asc': 'X asc', 'x-desc': 'X desc', 'y-desc': 'Metric desc', 'y-asc': 'Metric asc' },
+  },
+  it: {
+    total: 'Totale', avg: 'Media', peak: 'Massimo', low: 'Minimo', top3Share: 'Quota primi 3', trendDelta: 'Variazione',
+    badgePeak: 'Picco', badgeLow: 'Minimo', badgeShare: 'Quota', badgeCost: 'Voce chiave', badgeTrend: 'Trend', badgeSecondary: 'Secondario',
+    headlineEmpty: 'Dati numerici insufficienti per generare una sintesi.',
+    headlineCat: (_, metric, peak, val, share) =>
+      share
+        ? `${peak} guida ${metric} con ${val}; i primi 3 coprono il ${share}.`
+        : `${peak} guida ${metric} con ${val}.`,
+    headlineTime: (metric, count, total, peak, peakVal) =>
+      `Su ${count} periodi, ${metric} totalizza ${total} con picco il ${peak} (${peakVal}).`,
+    headlineScatter: (count, m1, m2) =>
+      `${count} punti validi confrontano ${m1} e ${m2} per individuare anomalie.`,
+    headlineHeatmap: (count, metric) =>
+      `${count} celle valorizzate evidenziano la concentrazione di ${metric}.`,
+    findingPeak: (peak, pv, low, lv) => `Massimo: ${peak} (${pv}) · Minimo: ${low} (${lv}).`,
+    findingShare: (n, pct) => `I primi ${n} elementi generano il ${pct} del totale.`,
+    findingCost: (comp, pct, val) => `${comp} è la voce principale: ${pct} (${val}).`,
+    findingTrendUp: pct => `La seconda metà sale del ${pct} rispetto alla prima.`,
+    findingTrendDown: pct => `La seconda metà cala del ${pct} rispetto alla prima.`,
+    findingTrendFlat: 'Prima e seconda metà risultano sostanzialmente stabili.',
+    findingSecondary: (metric, low, lv, high, hv) =>
+      `${metric} varia da ${lv} (${low}) a ${hv} (${high}).`,
+    diffX: 'Asse X', diffGrain: 'Intervallo', diffY: 'Metriche', diffSeries: 'Gruppo', diffChart: 'Grafico',
+    diffUnit: 'Unità', diffSort: 'Ordine', diffTop: 'Limite', diffFilter: 'Filtri', diffOnlyCosted: 'Solo con costi',
+    diffTopN: n => `Primi ${n}`, diffAll: 'Tutti', diffOn: 'Attivo', diffOff: 'Disattivo',
+    sortLabels: { 'x-asc': 'X cresc.', 'x-desc': 'X decr.', 'y-desc': 'Metrica decr.', 'y-asc': 'Metrica cresc.' },
+  },
+};
+
+function langOf(locale: string): Lang {
+  if (locale.startsWith('en')) return 'en';
+  if (locale.startsWith('it')) return 'it';
+  return 'zh';
+}
+
+const fmtNum = (n: number, max = 2) => new Intl.NumberFormat(undefined, { maximumFractionDigits: max }).format(n);
+const fmtPct = (n: number) => `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(n)}%`;
+
+function numeric(raw: unknown): number | null {
+  const val = raw && typeof raw === 'object' && 'value' in raw ? (raw as { value: unknown }).value : raw;
+  return typeof val === 'number' && Number.isFinite(val) ? val : null;
+}
+
+function resolveUnit(metricId: string, spec: FactoryChartSpec, catalog: ExplorerCatalogData): string {
+  const meta = catalog.metrics.find(m => m.id === metricId);
+  if (meta?.unit) return meta.unit;
+  if (metricId.endsWith('_rate')) return '%';
+  if (spec.filters.unit && (meta?.unitSensitive ?? false)) return spec.filters.unit;
+  return '';
+}
+
+function formatWithUnit(val: number, unit: string): string {
+  if (unit === '¥') return `¥${fmtNum(val)}`;
+  if (unit === '%') return `${fmtNum(val, 1)}%`;
+  return unit ? `${fmtNum(val)} ${unit}` : fmtNum(val);
+}
+
+function labelMap(list: Array<{ id: string; label: string }>) {
+  return Object.fromEntries(list.map(i => [i.id, i.label]));
+}
+
+export function buildExplorerAnalysis(
+  data: ExplorerQueryData | undefined,
+  spec: FactoryChartSpec | undefined,
+  catalog: ExplorerCatalogData | undefined,
+  locale: string,
+): ExplorerAnalysis {
+  const c = COPY[langOf(locale)];
+  if (!data || data.status !== 'ok' || !data.echartsOption || !spec || !catalog) {
+    return { kpis: [], headline: c.headlineEmpty, findings: [] };
+  }
+  const opt = data.echartsOption as {
+    xAxis?: { data?: unknown[] } | Array<{ data?: unknown[] }>;
+    series?: Array<{ name?: string; type?: string; data?: unknown[]; stack?: string }>;
+  };
+  const series = opt.series ?? [];
+  if (!series.length) return { kpis: [], headline: c.headlineEmpty, findings: [] };
+
+  const metricLabels = labelMap(catalog.metrics);
+  const dimLabels = labelMap(catalog.dimensions);
+  const primaryId = spec.y[0]?.metric ?? '';
+  const primaryLabel = metricLabels[primaryId] || series[0]?.name || primaryId;
+  const primaryUnit = resolveUnit(primaryId, spec, catalog);
+  const isRate = primaryUnit === '%' || primaryId.endsWith('_rate');
+  const chartType = spec.chartType === 'auto' ? (series[0]?.type ?? 'bar') : spec.chartType;
+
+  if (chartType === 'scatter') {
+    const count = series.reduce((n, s) => n + (s.data?.length ?? 0), 0);
+    const m1 = metricLabels[spec.y[0]?.metric ?? ''] || '';
+    const m2 = metricLabels[spec.y[1]?.metric ?? ''] || '';
+    return {
+      kpis: [{ id: 'samples', label: c.total, rawValue: count, formattedValue: fmtNum(count, 0), unit: '', subLabel: m1, tone: 'neutral' }],
+      headline: c.headlineScatter(count, m1, m2),
+      findings: [],
+    };
+  }
+  if (chartType === 'heatmap') {
+    const cells = series.flatMap(s => s.data ?? []) as Array<[number, number, number]>;
+    const vals = cells.map(cell => cell[2]).filter(v => typeof v === 'number' && Number.isFinite(v));
+    if (!vals.length) return { kpis: [], headline: c.headlineEmpty, findings: [] };
+    const maxV = Math.max(...vals);
+    const minV = Math.min(...vals);
+    return {
+      kpis: [
+        { id: 'cells', label: c.total, rawValue: vals.length, formattedValue: fmtNum(vals.length, 0), unit: '', subLabel: primaryLabel, tone: 'neutral' },
+        { id: 'peak', label: c.peak, rawValue: maxV, formattedValue: formatWithUnit(maxV, primaryUnit), unit: primaryUnit, subLabel: primaryLabel, tone: 'positive' },
+        { id: 'low', label: c.low, rawValue: minV, formattedValue: formatWithUnit(minV, primaryUnit), unit: primaryUnit, subLabel: primaryLabel, tone: 'warning' },
+      ],
+      headline: c.headlineHeatmap(vals.length, primaryLabel),
+      findings: [],
+    };
+  }
+
+  const xAxisObj = Array.isArray(opt.xAxis) ? opt.xAxis[0] : opt.xAxis;
+  const xLabels = (xAxisObj?.data ?? []).map(item =>
+    item && typeof item === 'object' && 'value' in item ? String((item as { value: unknown }).value) : String(item ?? ''),
+  );
+  const xKeys = data.xKeys ?? xLabels;
+  if (!xLabels.length) return { kpis: [], headline: c.headlineEmpty, findings: [] };
+
+  // Build primary totals per x bucket (sum across stacked/cost components when applicable)
+  const isStackedComponents = spec.seriesBy === 'cost_component';
+  const primarySeriesList = isStackedComponents ? series : [series[0]];
+  const bucketPoints = xLabels.map((lbl, i) => {
+    const vals = primarySeriesList.map(s => numeric(s.data?.[i])).filter((v): v is number => v != null);
+    const total = vals.length ? vals.reduce((a, b) => a + b, 0) : null;
+    return { index: i, key: xKeys[i] ?? lbl, label: lbl, value: total };
+  }).filter((p): p is { index: number; key: string; label: string; value: number } => p.value != null);
+
+  if (!bucketPoints.length) return { kpis: [], headline: c.headlineEmpty, findings: [] };
+
+  const sumVal = bucketPoints.reduce((a, p) => a + p.value, 0);
+  const mainVal = isRate ? sumVal / bucketPoints.length : sumVal;
+  const sortedDesc = [...bucketPoints].sort((a, b) => b.value - a.value);
+  const peak = sortedDesc[0];
+  const low = sortedDesc[sortedDesc.length - 1];
+
+  const kpis: ExplorerKpiCard[] = [
+    {
+      id: 'main',
+      label: isRate ? c.avg : c.total,
+      rawValue: mainVal,
+      formattedValue: formatWithUnit(mainVal, primaryUnit),
+      unit: primaryUnit,
+      subLabel: primaryLabel,
+      tone: 'neutral',
+    },
+    {
+      id: 'peak',
+      label: c.peak,
+      rawValue: peak.value,
+      formattedValue: formatWithUnit(peak.value, primaryUnit),
+      unit: primaryUnit,
+      subLabel: peak.label,
+      tone: 'positive',
+      xIndex: peak.index,
+      xKey: peak.key,
+      xLabel: peak.label,
+    },
+    {
+      id: 'low',
+      label: c.low,
+      rawValue: low.value,
+      formattedValue: formatWithUnit(low.value, primaryUnit),
+      unit: primaryUnit,
+      subLabel: low.label,
+      tone: 'warning',
+      xIndex: low.index,
+      xKey: low.key,
+      xLabel: low.label,
+    },
+  ];
+
+  const findings: ExplorerFinding[] = [];
+  if (bucketPoints.length > 1) {
+    findings.push({
+      id: 'spread',
+      kind: 'peak',
+      badge: c.badgePeak,
+      text: c.findingPeak(peak.label, formatWithUnit(peak.value, primaryUnit), low.label, formatWithUnit(low.value, primaryUnit)),
+      xIndex: peak.index,
+      xKey: peak.key,
+      xLabel: peak.label,
+    });
+  }
+
+  let headline = '';
+  const isTime = spec.x.dimension === 'date';
+  if (!isTime && !isRate && sumVal > 0 && sortedDesc.length >= 3) {
+    const topN = Math.min(3, sortedDesc.length);
+    const sharePct = (sortedDesc.slice(0, topN).reduce((a, p) => a + p.value, 0) / sumVal) * 100;
+    const shareText = fmtPct(sharePct);
+    kpis.push({
+      id: 'share',
+      label: c.top3Share,
+      rawValue: sharePct,
+      formattedValue: shareText,
+      unit: '%',
+      subLabel: sortedDesc.slice(0, topN).map(p => p.label).slice(0, 2).join(', '),
+      tone: sharePct >= 70 ? 'warning' : 'neutral',
+    });
+    findings.push({ id: 'share', kind: 'share', badge: c.badgeShare, text: c.findingShare(topN, shareText) });
+    headline = c.headlineCat(dimLabels[spec.x.dimension] || spec.x.dimension, primaryLabel, peak.label, formatWithUnit(peak.value, primaryUnit), shareText);
+  } else if (isTime) {
+    headline = c.headlineTime(primaryLabel, bucketPoints.length, formatWithUnit(mainVal, primaryUnit), peak.label, formatWithUnit(peak.value, primaryUnit));
+    if (bucketPoints.length >= 4) {
+      const mid = Math.floor(bucketPoints.length / 2);
+      const firstAvg = bucketPoints.slice(0, mid).reduce((a, p) => a + p.value, 0) / mid;
+      const secondAvg = bucketPoints.slice(mid).reduce((a, p) => a + p.value, 0) / (bucketPoints.length - mid);
+      if (firstAvg > 0) {
+        const deltaPct = ((secondAvg - firstAvg) / firstAvg) * 100;
+        kpis.push({
+          id: 'trend',
+          label: c.trendDelta,
+          rawValue: deltaPct,
+          formattedValue: `${deltaPct > 0 ? '+' : ''}${fmtPct(deltaPct)}`,
+          unit: '%',
+          subLabel: `${bucketPoints[0].label} → ${bucketPoints[bucketPoints.length - 1].label}`,
+          tone: deltaPct > 2 ? 'positive' : deltaPct < -2 ? 'warning' : 'neutral',
+        });
+        findings.push({
+          id: 'trend',
+          kind: 'trend',
+          badge: c.badgeTrend,
+          text: deltaPct > 2 ? c.findingTrendUp(fmtPct(Math.abs(deltaPct)))
+            : deltaPct < -2 ? c.findingTrendDown(fmtPct(Math.abs(deltaPct)))
+              : c.findingTrendFlat,
+        });
+      }
+    }
+  } else {
+    headline = c.headlineCat(dimLabels[spec.x.dimension] || spec.x.dimension, primaryLabel, peak.label, formatWithUnit(peak.value, primaryUnit));
+  }
+
+  // Dominant cost component share when stacked by cost_component
+  if (isStackedComponents && sumVal > 0) {
+    const comps = series.map(s => {
+      const total = (s.data ?? []).reduce<number>((a, d) => a + (numeric(d) ?? 0), 0);
+      return { name: s.name || '', total };
+    }).sort((a, b) => b.total - a.total);
+    if (comps[0] && comps[0].total > 0) {
+      findings.push({
+        id: 'cost-driver',
+        kind: 'cost',
+        badge: c.badgeCost,
+        text: c.findingCost(comps[0].name, fmtPct((comps[0].total / sumVal) * 100), formatWithUnit(comps[0].total, primaryUnit)),
+      });
+    }
+  }
+
+  // Secondary metric summary for multi-metric charts (e.g., combo yield/defect rate)
+  if (!isStackedComponents && series.length > 1 && spec.y.length > 1) {
+    const secId = spec.y[1].metric;
+    const secLabel = metricLabels[secId] || series[1].name || secId;
+    const secUnit = resolveUnit(secId, spec, catalog);
+    const secPoints = xLabels.map((lbl, i) => ({
+      index: i, key: xKeys[i] ?? lbl, label: lbl, value: numeric(series[1].data?.[i]),
+    })).filter((p): p is { index: number; key: string; label: string; value: number } => p.value != null);
+    if (secPoints.length >= 2) {
+      const secSorted = [...secPoints].sort((a, b) => a.value - b.value);
+      const secLow = secSorted[0];
+      const secHigh = secSorted[secSorted.length - 1];
+      findings.push({
+        id: 'secondary',
+        kind: 'secondary',
+        badge: c.badgeSecondary,
+        text: c.findingSecondary(secLabel, secLow.label, formatWithUnit(secLow.value, secUnit), secHigh.label, formatWithUnit(secHigh.value, secUnit)),
+        xIndex: secLow.index,
+        xKey: secLow.key,
+        xLabel: secLow.label,
+      });
+    }
+  }
+
+  return { kpis: kpis.slice(0, 4), headline, findings: findings.slice(0, 4) };
+}
+
+export function describeSpecDiff(
+  prev: FactoryChartSpec,
+  next: FactoryChartSpec,
+  catalog: ExplorerCatalogData,
+  locale: string,
+): ExplorerDiffPill[] {
+  const c = COPY[langOf(locale)];
+  const dims = labelMap(catalog.dimensions);
+  const grains = labelMap(catalog.timeGrains);
+  const metrics = labelMap(catalog.metrics);
+  const series = labelMap(catalog.seriesBy);
+  const charts = labelMap(catalog.chartTypes);
+  const pills: ExplorerDiffPill[] = [];
+
+  if (prev.x.dimension !== next.x.dimension) {
+    pills.push({ key: 'x', label: `${c.diffX} → ${dims[next.x.dimension] || next.x.dimension}` });
+  }
+  if (next.x.dimension === 'date' && prev.x.timeGrain !== next.x.timeGrain) {
+    pills.push({ key: 'grain', label: `${c.diffGrain} → ${grains[next.x.timeGrain] || next.x.timeGrain}` });
+  }
+  const prevY = prev.y.map(i => i.metric).join(',');
+  const nextY = next.y.map(i => i.metric).join(',');
+  if (prevY !== nextY) {
+    pills.push({ key: 'y', label: `${c.diffY} → ${next.y.map(i => metrics[i.metric] || i.metric).join(' + ')}` });
+  }
+  if (prev.seriesBy !== next.seriesBy) {
+    pills.push({ key: 'series', label: `${c.diffSeries} → ${series[next.seriesBy] || next.seriesBy}` });
+  }
+  if (prev.chartType !== next.chartType) {
+    pills.push({ key: 'chart', label: `${c.diffChart} → ${charts[next.chartType] || next.chartType}` });
+  }
+  if ((prev.filters.unit ?? null) !== (next.filters.unit ?? null)) {
+    pills.push({ key: 'unit', label: `${c.diffUnit} → ${next.filters.unit || c.diffAll}` });
+  }
+  const prevSort = `${prev.sort.by === 'x' ? 'x' : 'y'}-${prev.sort.order}`;
+  const nextSort = `${next.sort.by === 'x' ? 'x' : 'y'}-${next.sort.order}`;
+  if (prevSort !== nextSort) {
+    pills.push({ key: 'sort', label: `${c.diffSort} → ${c.sortLabels[nextSort] || nextSort}` });
+  }
+  if ((prev.topN ?? null) !== (next.topN ?? null)) {
+    pills.push({ key: 'topN', label: `${c.diffTop} → ${next.topN ? c.diffTopN(next.topN) : c.diffAll}` });
+  }
+  if (Boolean(prev.filters.onlyCosted) !== Boolean(next.filters.onlyCosted)) {
+    pills.push({ key: 'onlyCosted', label: `${c.diffOnlyCosted} → ${next.filters.onlyCosted ? c.diffOn : c.diffOff}` });
+  }
+  const prevProds = (prev.filters.productTypeIds ?? []).join(',');
+  const nextProds = (next.filters.productTypeIds ?? []).join(',');
+  if (prevProds !== nextProds) {
+    pills.push({ key: 'products', label: `${c.diffFilter} → ${next.filters.productTypeIds?.length || c.diffAll}` });
+  }
+  return pills;
+}

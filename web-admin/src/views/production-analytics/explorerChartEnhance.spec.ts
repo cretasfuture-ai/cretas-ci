@@ -166,7 +166,7 @@ describe('chart presentation', () => {
     }, { ...spec, chartType: 'scatter', y: [{ metric: 'good_qty', axis: 'auto', seriesType: 'auto' }, { metric: 'defect_rate', axis: 'auto', seriesType: 'auto' }] }, false);
     const sSeries = (scat.series as Array<{ label: { show: boolean }; markLine: { data: Array<Record<string, number>> } }>)[0];
     expect(sSeries.label.show).toBe(true);
-    expect(sSeries.markLine.data).toEqual([{ xAxis: 20 }, { yAxis: 85 }]);
+    expect(sSeries.markLine.data).toEqual([{ xAxis: 20, label: { position: 'insideStartBottom' } }, { yAxis: 85 }]);
   });
 
   it('normalizes 100% stacked bars and combines mean + target reference lines cleanly', () => {
@@ -239,6 +239,8 @@ describe('chart presentation', () => {
       y: [{ metric: 'good_qty', axis: 'auto', seriesType: 'auto' }, { metric: 'weighted_yield_rate', axis: 'auto', seriesType: 'auto' }],
     }, false, true, { locale: 'en-US' });
     expect((scatYieldEn.graphic as Array<{ style: { text: string } }>)[0].style.text).toContain('Star');
+    const markLineData = ((scatYieldEn.series as Array<{ markLine?: { data?: Array<{ label?: { position?: string } }> } }>)[0]).markLine?.data;
+    expect(markLineData?.[0].label?.position).toBe('insideStartBottom');
   });
 });
 

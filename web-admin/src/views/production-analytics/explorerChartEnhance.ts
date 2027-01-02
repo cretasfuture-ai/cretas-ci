@@ -353,7 +353,7 @@ export function enhanceExplorerOption(
             fontSize: 11,
             formatter: (p: { value?: unknown }) => formatExplorerCell(p?.value),
           },
-          data: [{ xAxis: scatterMeans.x }, { yAxis: scatterMeans.y }],
+          data: [{ xAxis: scatterMeans.x, label: { position: 'insideStartBottom' } }, { yAxis: scatterMeans.y }],
         };
         const yMetric = spec.y[1]?.metric ?? '';
         const lowerBetter = yMetric === 'defect_rate' || yMetric === 'unit_cost';

@@ -560,6 +560,12 @@
     "punch": "打卡",
     "attendanceHistory": "考勤历史"
   },
+  "factoryReadinessEntry": "建厂就绪：查看采购、生产、发货是否可以开展",
+  "rdRequest": {
+    "requiredFields": "请填写客户名称和需求描述",
+    "customerInfo": "客户信息",
+    "requirementsPlaceholder": "请描述客户的样品需求、规格、口味要求等"
+  },
   "frontlineNavigation": {
     "todo": "待办",
     "process": "工序",

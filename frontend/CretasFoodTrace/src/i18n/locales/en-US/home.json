@@ -560,6 +560,12 @@
     "punch": "Punch",
     "attendanceHistory": "Attendance History"
   },
+  "factoryReadinessEntry": "Factory readiness: Check whether purchasing, production and shipping can begin",
+  "rdRequest": {
+    "requiredFields": "Enter the customer name and describe the requirements.",
+    "customerInfo": "Customer information",
+    "requirementsPlaceholder": "Describe the customer’s sample requirements, specifications and flavor preferences."
+  },
   "frontlineNavigation": {
     "todo": "To-dos",
     "process": "Process",

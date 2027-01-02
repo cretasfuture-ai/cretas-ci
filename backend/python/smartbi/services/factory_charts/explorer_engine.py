@@ -335,7 +335,10 @@ def _mixed(spec, rows, locale):
 
 def _too_many(spec, series_count, locale):
     n = max(1, min(8, MAX_CELLS // series_count))
-    actions = [dict(id="top", label=label("top", locale, n=n), patch={"topN": n})]
+    top_patch = {"topN": n}
+    if spec["x"]["dimension"] != "date" and spec["seriesBy"] != "unit":
+        top_patch["sort"] = {"by": "y", "order": "desc"}
+    actions = [dict(id="top", label=label("top", locale, n=n), patch=top_patch)]
     if spec["chartType"] != "heatmap":
         patch = {"chartType": "heatmap"}
         if len(spec["y"]) > 1:
@@ -607,6 +610,8 @@ async def execute_explorer_query(
         currentTotal=cur_total,
         previousTotal=prev_total,
         deltaPct=delta_pct,
+        currentBuckets=len(result["xKeys"]),
+        previousBuckets=len(keys),
     )
     return result
 

@@ -7,7 +7,7 @@ import {
 import {
   aiEditFactoryExplorer, drilldownFactoryExplorer, getFactoryExplorerCatalog, queryFactoryExplorer,
   type ExplorerCatalogData, type ExplorerCostScope, type ExplorerDatasetKind, type ExplorerDrilldownData,
-  type ExplorerPatch, type ExplorerQueryData, type ExplorerResponse, type FactoryChartSpec,
+  type ExplorerFocusTarget, type ExplorerPatch, type ExplorerQueryData, type ExplorerResponse, type FactoryChartSpec,
 } from '@/api/smartbi/factoryExplorer';
 import { i18n } from '@/i18n';
 import echarts from '@/utils/echarts';
@@ -16,7 +16,7 @@ import {
   smartChartTypePatch, type ExplorerControl,
 } from './factoryChartExplorerState';
 import { deriveExplorerTable, enhanceExplorerOption, formatExplorerCell, matchesPresetSpec } from './explorerChartEnhance';
-import { buildExplorerAnalysis, describeSpecDiff, type ExplorerDiffPill, type ExplorerFinding, type ExplorerKpiCard } from './explorerChartInsights';
+import { buildExplorerAnalysis, describeSpecDiff, formatExecutiveBrief, type ExplorerDiffPill, type ExplorerFinding, type ExplorerKpiCard } from './explorerChartInsights';
 import {
   buildExplorerCsv, deleteSavedView, loadSavedViews, readSpecFromLocation, saveNamedView,
   triggerDownload, writeSpecToLocation, type ExplorerSavedView,
@@ -31,6 +31,7 @@ interface ChatTurn {
   unsupported?: boolean;
   diffs?: ExplorerDiffPill[];
   snapshotSpec?: FactoryChartSpec;
+  focusTarget?: ExplorerFocusTarget;
 }
 
 const props = defineProps<{
@@ -64,6 +65,16 @@ const showTable = ref(false);
 const showFilters = ref(false);
 const showMeanLine = ref(false);
 const enableZoom = ref(false);
+const showDataLabels = ref(false);
+const horizontalBars = ref(false);
+const shareMenuOpen = ref(false);
+const analysisCollapsed = ref(false);
+const copiedBrief = ref(false);
+let copiedBriefTimer: ReturnType<typeof setTimeout> | undefined;
+const activeStoryId = ref<string | null>(null);
+const touring = ref(false);
+let tourTimer: ReturnType<typeof setInterval> | undefined;
+let spotlightTimer: ReturnType<typeof setTimeout> | undefined;
 const tableEl = ref<HTMLElement>();
 const chartCardEl = ref<HTMLElement>();
 const isFullscreen = ref(false);
@@ -146,9 +157,44 @@ const canShowCompare = computed(() => Boolean(
   && ['bar', 'line', 'combo'].includes(resolvedChartType.value),
 ));
 const canShowMeanLine = computed(() => ['bar', 'stacked_bar', 'line', 'combo'].includes(resolvedChartType.value));
+const canShowHorizontal = computed(() => {
+  const s = spec.value;
+  if (!s) return false;
+  const dual = s.y.length > 1 && resolvedChartType.value === 'combo';
+  return !dual && (resolvedChartType.value === 'bar' || resolvedChartType.value === 'stacked_bar')
+    && (s.y.length === 1 || s.seriesBy === 'cost_component' || resolvedChartType.value === 'stacked_bar');
+});
+const canShowLabels = computed(() => ['bar', 'stacked_bar', 'line', 'combo'].includes(resolvedChartType.value));
 const canShowZoom = computed(() =>
-  ['bar', 'stacked_bar', 'line', 'combo'].includes(resolvedChartType.value) && categoryCount.value > 8,
+  ['bar', 'stacked_bar', 'line', 'combo'].includes(resolvedChartType.value) && categoryCount.value > 8 && !horizontalBars.value,
 );
+const canSwapDimensions = computed(() => {
+  const s = spec.value;
+  const c = catalog.value;
+  if (!s || !c) return false;
+  if (!['product', 'process', 'unit', 'month'].includes(s.seriesBy)) return false;
+  const targetDim = s.seriesBy === 'month' ? 'date' : s.seriesBy;
+  const targetSplit = s.x.dimension === 'date' ? 'month' : s.x.dimension;
+  return c.dimensions.some(d => d.id === targetDim) && c.seriesBy.some(o => o.id === targetSplit);
+});
+const contextualPrompts = computed(() => {
+  const s = spec.value;
+  const c = catalog.value;
+  if (!s || !c) return examples.value;
+  const hasCost = c.metrics.some(m => m.id === 'total_cost') && c.seriesBy.some(o => o.id === 'cost_component');
+  const prompts: string[] = [];
+  if (s.x.dimension === 'date') {
+    if ((s.compareMode ?? 'none') === 'none' && s.seriesBy === 'none') prompts.push(t('promptComparePrev'));
+    if (s.x.timeGrain !== 'week') prompts.push(t('promptByWeek'));
+    prompts.push(t('promptByProductTop8'));
+  } else {
+    if (resolvedChartType.value !== 'scatter' && c.metrics.length >= 2) prompts.push(t('promptScatter'));
+    if (s.x.dimension === 'product' && hasCost && s.seriesBy !== 'cost_component') prompts.push(t('promptCostStack'));
+    if (analysis.value.kpis.some(k => k.id === 'peak' && k.xKey)) prompts.push(t('promptExcludePeak'));
+    if (resolvedChartType.value !== 'heatmap' && c.seriesBy.some(o => o.id === 'month')) prompts.push(t('promptHeatmap'));
+  }
+  return Array.from(new Set([...prompts, ...examples.value])).slice(0, 3);
+});
 
 const activeFilterCount = computed(() => {
   const f = spec.value?.filters;
@@ -584,7 +630,105 @@ function removeSavedView(id: string) {
   savedViews.value = deleteSavedView(props.factoryId, catalog.value.dataset, id);
 }
 
+function swapDimensions() {
+  const s = spec.value;
+  if (!s || !canSwapDimensions.value) return;
+  const nextDim = s.seriesBy === 'month' ? 'date' : s.seriesBy;
+  const nextSplit = s.x.dimension === 'date' ? 'month' : s.x.dimension;
+  void change({
+    x: { dimension: nextDim, ...(s.seriesBy === 'month' ? { timeGrain: 'month' } : {}) },
+    seriesBy: nextSplit,
+    ...(nextDim === 'date' ? { includeOthers: false } : { compareMode: 'none' }),
+  });
+}
+
+function changeTopN(val: number) {
+  const s = spec.value;
+  const nextTopN = val || null;
+  if (!s) return;
+  if (nextTopN && s.x.dimension !== 'date' && s.sort.by === 'x' && s.seriesBy !== 'unit') {
+    void change({ topN: nextTopN, sort: { by: 'y', order: 'desc' } });
+    return;
+  }
+  void change({ topN: nextTopN });
+}
+
+function stopTour() {
+  if (tourTimer !== undefined) {
+    clearInterval(tourTimer);
+    tourTimer = undefined;
+  }
+  touring.value = false;
+  activeStoryId.value = null;
+}
+
+function resolveFocusBeat(target?: ExplorerFocusTarget): { xIndex?: number; storyId?: string } {
+  if (!target || target === 'none') return {};
+  if (target === 'others') {
+    const idx = (queryData.value?.xKeys ?? []).indexOf(OTHERS_KEY);
+    return idx >= 0 ? { xIndex: idx } : {};
+  }
+  const kpi = analysis.value.kpis.find(k => k.id === target);
+  if (kpi?.xIndex != null) return { xIndex: kpi.xIndex, storyId: kpi.id };
+  const finding = analysis.value.findings.find(f => f.kind === target);
+  return { xIndex: finding?.xIndex, storyId: finding?.id };
+}
+
+function replaySpotlight(target?: ExplorerFocusTarget) {
+  const beat = resolveFocusBeat(target);
+  if (beat.xIndex == null && !beat.storyId) return;
+  activeStoryId.value = beat.storyId ?? null;
+  highlightChartIndex(beat.xIndex);
+}
+
+function scheduleAiSpotlight(target?: ExplorerFocusTarget) {
+  clearTimeout(spotlightTimer);
+  if (!target || target === 'none') return;
+  const delay = prefersReducedMotion() ? 80 : 820;
+  spotlightTimer = setTimeout(() => { replaySpotlight(target); }, delay);
+}
+
+function toggleTour() {
+  if (touring.value) {
+    stopTour();
+    highlightChartIndex();
+    return;
+  }
+  const beats: Array<{ storyId: string; xIndex?: number }> = [];
+  for (const k of analysis.value.kpis) {
+    if (k.xIndex != null) beats.push({ storyId: k.id, xIndex: k.xIndex });
+  }
+  for (const f of analysis.value.findings) {
+    if (!beats.some(b => b.storyId === f.id)) beats.push({ storyId: f.id, xIndex: f.xIndex });
+  }
+  if (!beats.length) return;
+  touring.value = true;
+  let step = 0;
+  const runBeat = () => {
+    const beat = beats[step % beats.length];
+    activeStoryId.value = beat.storyId;
+    highlightChartIndex(beat.xIndex);
+    step++;
+  };
+  runBeat();
+  tourTimer = setInterval(runBeat, 2200);
+}
+
+async function copyExecutiveBrief() {
+  const text = formatExecutiveBrief(analysis.value, spec.value ? catalog.value?.datasets.find(d => d.id === spec.value?.dataset)?.label : undefined);
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    clearTimeout(copiedBriefTimer);
+    copiedBrief.value = true;
+    copiedBriefTimer = setTimeout(() => { copiedBrief.value = false; }, 2200);
+  } catch {
+    // Ignore clipboard unavailability
+  }
+}
+
 function exportPng() {
+  shareMenuOpen.value = false;
   if (!activeChart || activeChart.isDisposed?.()) return;
   const url = activeChart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' });
   const name = `${spec.value?.dataset ?? 'chart'}_${Date.now()}.png`;
@@ -592,6 +736,7 @@ function exportPng() {
 }
 
 function exportCsv() {
+  shareMenuOpen.value = false;
   if (!derivedTable.value.rows.length) return;
   const csv = buildExplorerCsv(derivedTable.value);
   const name = `${spec.value?.dataset ?? 'chart'}_${Date.now()}.csv`;
@@ -599,6 +744,7 @@ function exportCsv() {
 }
 
 async function copyShareLink() {
+  shareMenuOpen.value = false;
   if (spec.value) writeSpecToLocation(spec.value);
   try {
     await navigator.clipboard.writeText(window.location.href);
@@ -694,11 +840,14 @@ async function edit(presetPrompt?: string) {
     const changed = diffChangedControls(prevSnapshot, spec.value);
     const diffs = catalog.value ? describeSpecDiff(prevSnapshot, spec.value, catalog.value, locale.value) : [];
     const appliedSnapshot: FactoryChartSpec = JSON.parse(JSON.stringify(spec.value));
+    const focusTarget: ExplorerFocusTarget = changed.length ? (data.focus ?? 'peak') : 'none';
     appendAssistantTurn(data.summary || t('changed'), {
       unsupported: !changed.length,
       diffs,
       snapshotSpec: changed.length ? appliedSnapshot : undefined,
+      focusTarget: focusTarget !== 'none' ? focusTarget : undefined,
     });
+    if (changed.length && focusTarget !== 'none') scheduleAiSpotlight(focusTarget);
     highlightedControls.value = changed;
     pulseTimer = setTimeout(() => { highlightedControls.value = []; }, 2200);
   } catch (error) {
@@ -788,7 +937,7 @@ async function drill(params: {
   }
 }
 
-watch([chartEl, queryData, showMeanLine, enableZoom], ([el, data, meanLine, zoom], _, cleanup) => {
+watch([chartEl, queryData, showMeanLine, enableZoom, showDataLabels, horizontalBars], ([el, data, meanLine, zoom, dataLabels, horizontal], _, cleanup) => {
   if (!el || data?.status !== 'ok' || !data.echartsOption) {
     activeChart = null;
     return;
@@ -799,8 +948,16 @@ watch([chartEl, queryData, showMeanLine, enableZoom], ([el, data, meanLine, zoom
   const option = data.echartsOption;
   let narrow = el.clientWidth <= 720;
   const reduced = prefersReducedMotion();
-  chart.setOption(enhanceExplorerOption(option, current, narrow, reduced, { showMeanLine: meanLine, enableZoom: zoom }), true);
+  const extras = {
+    showMeanLine: meanLine,
+    enableZoom: zoom,
+    showDataLabels: dataLabels,
+    horizontal,
+    xKeys: data.xKeys,
+  };
+  chart.setOption(enhanceExplorerOption(option, current, narrow, reduced, extras), true);
   chart.on('click', (params: Record<string, unknown>) => {
+    stopTour();
     const xKeys = data.xKeys ?? [];
     const seriesKeys = data.seriesKeys ?? [];
     const dataIndex = typeof params.dataIndex === 'number' ? params.dataIndex : undefined;
@@ -841,7 +998,7 @@ watch([chartEl, queryData, showMeanLine, enableZoom], ([el, data, meanLine, zoom
     const next = el.clientWidth <= 720;
     if (narrow !== next) {
       narrow = next;
-      chart.setOption(enhanceExplorerOption(option, current, narrow, reduced, { showMeanLine: meanLine, enableZoom: zoom }), true);
+      chart.setOption(enhanceExplorerOption(option, current, narrow, reduced, extras), true);
     }
     chart.resize();
   });
@@ -857,7 +1014,9 @@ watch([chartEl, queryData, showMeanLine, enableZoom], ([el, data, meanLine, zoom
 function exitOnEscape(event: KeyboardEvent) {
   if (event.key === 'Escape' && !event.defaultPrevented) {
     if (pointAction.value) { pointAction.value = null; return; }
+    if (shareMenuOpen.value) { shareMenuOpen.value = false; return; }
     if (savePopoverOpen.value) { savePopoverOpen.value = false; return; }
+    if (touring.value) { stopTour(); highlightChartIndex(); return; }
     if (!drawer.value) isFullscreen.value = false;
   }
 }
@@ -871,9 +1030,12 @@ watch(isFullscreen, (open, _, cleanup) => {
 onBeforeUnmount(() => {
   revision++;
   detailRevision++;
+  stopTour();
+  clearTimeout(spotlightTimer);
   clearTimeout(pulseTimer);
   clearTimeout(diffTimer);
   clearTimeout(copiedTimer);
+  clearTimeout(copiedBriefTimer);
   clearTimeout(showMeTimer);
   stopHeadlineTyping();
   stopDraftStages();
@@ -939,11 +1101,18 @@ const draftStageLabel = computed(() =>
                 <CompatButton size="small" type="primary" :disabled="!saveViewName.trim()" @click="commitSaveView">{{ t('save') }}</CompatButton>
               </div>
             </div>
-            <CompatButton v-if="queryData?.status === 'ok'" size="small" @click="exportPng">{{ t('exportPng') }}</CompatButton>
-            <CompatButton v-if="derivedTable.rows.length" size="small" @click="exportCsv">{{ t('exportCsv') }}</CompatButton>
-            <CompatButton size="small" :type="copiedLink ? 'success' : 'default'" :plain="copiedLink" @click="copyShareLink">
-              {{ t(copiedLink ? 'copied' : 'copyLink') }}
-            </CompatButton>
+            <div class="save-view-wrap">
+              <CompatButton size="small" :type="shareMenuOpen || copiedLink ? 'primary' : 'default'"
+                :plain="shareMenuOpen || copiedLink" :aria-expanded="shareMenuOpen"
+                @click="shareMenuOpen = !shareMenuOpen; savePopoverOpen = false">
+                {{ copiedLink ? t('copied') : `${t('shareExport')} ▾` }}
+              </CompatButton>
+              <div v-if="shareMenuOpen" class="share-menu" role="menu">
+                <button v-if="queryData?.status === 'ok'" type="button" class="pop-btn" @click="exportPng">{{ t('exportPngFull') }}</button>
+                <button v-if="derivedTable.rows.length" type="button" class="pop-btn" @click="exportCsv">{{ t('exportCsvFull') }}</button>
+                <button type="button" class="pop-btn" @click="copyShareLink">{{ t('copyLinkFull') }}</button>
+              </div>
+            </div>
             <CompatButton v-if="derivedTable.rows.length" size="small" :aria-expanded="showTable"
               @click="showTable = !showTable">
               {{ t(showTable ? 'hideTable' : 'showTable') }}
@@ -985,6 +1154,7 @@ const draftStageLabel = computed(() =>
                     <CompatOption v-for="o in catalog.seriesBy" :key="o.id" :label="o.label" :value="o.id" />
                   </CompatSelect>
                 </label>
+                <button v-if="canSwapDimensions" type="button" class="swap-btn" :title="t('swapDims')" :aria-label="t('swapDims')" @click="swapDimensions">⇄</button>
                 <label class="field-std" :class="{ pulse: highlightedControls.includes('unit') }">{{ t('unit') }}
                   <CompatSelect :teleported="!isFullscreen" :model-value="spec.filters.unit" clearable :placeholder="t('all')"
                     @update:model-value="change({ filters: { unit: $event ?? null } })">
@@ -998,7 +1168,7 @@ const draftStageLabel = computed(() =>
                   </CompatSelect>
                 </label>
                 <label class="field-compact" :class="{ pulse: highlightedControls.includes('topN') }">{{ t('topN') }}
-                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.topN ?? 0" @update:model-value="change({ topN: $event || null })">
+                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.topN ?? 0" @update:model-value="changeTopN">
                     <CompatOption v-for="n in [5, 8, 10, 15, 20, 0]" :key="n" :value="n" :label="n ? String(n) : t('all')" />
                   </CompatSelect>
                 </label>
@@ -1041,6 +1211,12 @@ const draftStageLabel = computed(() =>
                       <button type="button" class="diff-undo" @click="undo">↶ {{ t('undo') }}</button>
                     </div>
                   </Transition>
+                  <button v-if="canShowHorizontal" type="button" class="mini-toggle"
+                    :class="{ 'mini-toggle--active': horizontalBars }" :aria-pressed="horizontalBars"
+                    @click="horizontalBars = !horizontalBars">{{ t('horizontal') }}</button>
+                  <button v-if="canShowLabels" type="button" class="mini-toggle"
+                    :class="{ 'mini-toggle--active': showDataLabels }" :aria-pressed="showDataLabels"
+                    @click="showDataLabels = !showDataLabels">{{ t('dataLabels') }}</button>
                   <button v-if="canShowMeanLine" type="button" class="mini-toggle"
                     :class="{ 'mini-toggle--active': showMeanLine }" :aria-pressed="showMeanLine"
                     @click="showMeanLine = !showMeanLine">{{ t('meanLine') }}</button>
@@ -1149,42 +1325,55 @@ const draftStageLabel = computed(() =>
             <section class="rail-card analysis-card" :aria-label="t('smartAnalysis')">
               <div class="rail-head">
                 <h3>{{ t('smartAnalysis') }}</h3>
-                <span v-if="analysis.findings.length" class="rail-hint">{{ t('highlightHint') }}</span>
-              </div>
-              <div v-if="analysis.kpis.length" class="kpi-mini-grid">
-                <button
-                  v-for="card in analysis.kpis" :key="card.id" type="button"
-                  class="kpi-mini"
-                  :class="[`kpi-mini--${card.tone}`, { 'kpi-mini--clickable': Boolean(card.xKey) }]"
-                  @mouseenter="highlightChartIndex(card.xIndex)"
-                  @mouseleave="highlightChartIndex()"
-                  @click="onInsightClick(card)"
-                >
-                  <span class="kpi-mini-label">{{ card.label }}</span>
-                  <strong class="kpi-mini-value">{{ kpiDisplayValues[card.id] ?? card.formattedValue }}</strong>
-                  <span class="kpi-mini-sub" :title="card.subLabel">{{ card.subLabel }}</span>
-                </button>
+                <div class="rail-head-tools">
+                  <button v-if="analysis.kpis.length || analysis.findings.length" type="button"
+                    class="rail-tool-btn" :class="{ 'rail-tool-btn--active': touring }" @click="toggleTour">
+                    {{ touring ? `■ ${t('stopTour')}` : `▶ ${t('guidedTour')}` }}
+                  </button>
+                  <button v-if="analysis.kpis.length || analysis.headline" type="button" class="rail-tool-btn" @click="copyExecutiveBrief">
+                    {{ copiedBrief ? t('copied') : t('copyBrief') }}
+                  </button>
+                  <button v-if="chatTurns.length" type="button" class="rail-tool-btn" @click="analysisCollapsed = !analysisCollapsed">
+                    {{ analysisCollapsed ? t('expandBrief') : t('collapseBrief') }}
+                  </button>
+                </div>
               </div>
               <p class="headline-text" :class="{ 'typing-cursor': typingHeadline }">
                 {{ displayedHeadline || analysis.headline }}
               </p>
-              <ul v-if="analysis.findings.length" class="finding-list">
-                <li
-                  v-for="(f, idx) in analysis.findings" :key="f.id"
-                  class="finding-item" :class="{ 'finding-item--clickable': Boolean(f.xKey) }"
-                  :style="{ '--finding-delay': `${idx * 70}ms` }"
-                  @mouseenter="highlightChartIndex(f.xIndex)"
-                  @mouseleave="highlightChartIndex()"
-                  @click="onInsightClick(f)"
-                >
-                  <span class="finding-badge" :class="`badge--${f.kind}`">{{ f.badge }}</span>
-                  <span class="finding-text">{{ f.text }}</span>
-                </li>
-              </ul>
+              <template v-if="!analysisCollapsed">
+                <div v-if="analysis.kpis.length" class="kpi-mini-grid">
+                  <button
+                    v-for="card in analysis.kpis" :key="card.id" type="button"
+                    class="kpi-mini"
+                    :class="[`kpi-mini--${card.tone}`, { 'kpi-mini--clickable': Boolean(card.xKey), 'story-glow': activeStoryId === card.id }]"
+                    @mouseenter="highlightChartIndex(card.xIndex)"
+                    @mouseleave="highlightChartIndex()"
+                    @click="onInsightClick(card)"
+                  >
+                    <span class="kpi-mini-label">{{ card.label }}</span>
+                    <strong class="kpi-mini-value">{{ kpiDisplayValues[card.id] ?? card.formattedValue }}</strong>
+                    <span class="kpi-mini-sub" :title="card.subLabel">{{ card.subLabel }}</span>
+                  </button>
+                </div>
+                <ul v-if="analysis.findings.length" class="finding-list">
+                  <li
+                    v-for="(f, idx) in analysis.findings" :key="f.id"
+                    class="finding-item" :class="{ 'finding-item--clickable': Boolean(f.xKey), 'story-glow': activeStoryId === f.id }"
+                    :style="{ '--finding-delay': `${idx * 70}ms` }"
+                    @mouseenter="highlightChartIndex(f.xIndex)"
+                    @mouseleave="highlightChartIndex()"
+                    @click="onInsightClick(f)"
+                  >
+                    <span class="finding-badge" :class="`badge--${f.kind}`">{{ f.badge }}</span>
+                    <span class="finding-text">{{ f.text }}</span>
+                  </li>
+                </ul>
+              </template>
             </section>
 
             <!-- Panel 2: Multi-Turn AI Chart Copilot -->
-            <section class="rail-card chat-card" :aria-label="t('aiCopilot')">
+            <section class="rail-card chat-card" :class="{ 'chat-card--empty': !chatTurns.length }" :aria-label="t('aiCopilot')">
               <div class="rail-head">
                 <h3>{{ t('aiCopilot') }}</h3>
                 <CompatTag size="small" type="info">{{ t('ai') }}</CompatTag>
@@ -1201,16 +1390,18 @@ const draftStageLabel = computed(() =>
                   <div v-if="turn.diffs?.length" class="bubble-diffs">
                     <span v-for="pill in turn.diffs" :key="pill.key" class="diff-chip diff-chip--sm">{{ pill.label }}</span>
                   </div>
-                  <button
-                    v-if="turn.snapshotSpec" type="button" class="restore-link"
-                    @click="restoreSnapshot(turn.snapshotSpec)"
-                  >↺ {{ t('restoreView') }}</button>
+                  <div v-if="turn.snapshotSpec || turn.focusTarget" class="bubble-actions">
+                    <button v-if="turn.focusTarget" type="button" class="restore-link"
+                      @click="replaySpotlight(turn.focusTarget)">◎ {{ t('locatePoint') }}</button>
+                    <button v-if="turn.snapshotSpec" type="button" class="restore-link"
+                      @click="restoreSnapshot(turn.snapshotSpec)">↺ {{ t('restoreView') }}</button>
+                  </div>
                 </div>
               </div>
               <div class="chat-composer">
                 <div class="quick-chips">
                   <button
-                    v-for="example in examples" :key="example" type="button"
+                    v-for="example in contextualPrompts" :key="example" type="button"
                     class="quick-chip" :disabled="editing || loading"
                     @click="edit(example)"
                   >{{ example }}</button>
@@ -1653,6 +1844,57 @@ const draftStageLabel = computed(() =>
 .badge--comparison { background: #e0f2fe; color: #0369a1; }
 
 .save-view-wrap { position: relative; }
+.share-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 4px;
+  min-width: 152px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+.swap-btn {
+  border: 1px solid #dbeafe;
+  background: #f4f8fd;
+  color: #1d4ed8;
+  font-size: 14px;
+  font-weight: 700;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 140ms ease, transform 160ms ease;
+}
+.swap-btn:hover { background: #dbeafe; transform: rotate(180deg); }
+.rail-head-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.rail-tool-btn {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 140ms ease;
+}
+.rail-tool-btn:hover { border-color: #93c5fd; color: #1d4ed8; background: #eff6ff; }
+.rail-tool-btn--active { background: #dbeafe; border-color: #3b82f6; color: #1e40af; font-weight: 600; }
+.story-glow {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+  background: #eff6ff !important;
+}
+.bubble-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.chat-card--empty { grid-template-rows: auto auto auto; }
+.chat-card--empty .chat-feed { min-height: 0; max-height: none; }
 .save-popover {
   position: absolute;
   top: calc(100% + 6px);

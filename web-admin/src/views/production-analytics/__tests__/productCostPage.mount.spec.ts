@@ -7,6 +7,8 @@ import { setExplicitLocale } from '@/i18n/preferences';
 import ProductCostByProduct from '../ProductCostByProduct.vue';
 
 const api = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canViewPrice: true }) }));
+vi.mock('@/utils/echarts', () => ({ default: { init: vi.fn() } }));
 vi.mock('@/api/request', () => api);
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006', currentRole: 'finance_manager' }) }));
 

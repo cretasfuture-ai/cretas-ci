@@ -34,20 +34,40 @@ export interface ProductionAnalysisAiInput {
 
 const num = (v: number | null | undefined, digits = 1): string | null => (v == null ? null : v.toFixed(digits));
 
+export function dailyOutputSeries(trend: YieldTrendPoint[]) {
+  const units = [...new Set(trend.flatMap(p => Object.keys(p.actualQtyByUnit ?? {})))];
+  const byUnit = units.length > 0;
+  if (!byUnit) units.push('kg');
+  const output = units.map(unit => ({
+    name: i18n.global.t('common.bizHub.cost.dailyOutput') + ' (' + unit + ')',
+    data: trend.map(p => byUnit ? p.actualQtyByUnit?.[unit] ?? null : p.totalActualQty),
+  }));
+  // The API has no good-quantity breakdown for mixed units. Never assign a mixed sum to one unit.
+  if (units.length === 1) output.push({
+    name: i18n.global.t('common.bizHub.cost.dailyGood') + ' (' + units[0] + ')',
+    data: trend.map(p => !byUnit || p.actualQtyByUnit?.[units[0]] != null ? p.totalGoodQty : null),
+  });
+  return { units, output };
+}
+
 export function buildProductionAnalysisAiContexts(input: ProductionAnalysisAiInput): AnalysisChartContext[] {
   const pending = input.loading ? '正在加载' : '该期暂无数据';
   const period = `${input.startDate} 至 ${input.endDate}`;
   const productScope = input.selectedProductLabels.length
     ? `只看所选产品：${input.selectedProductLabels.join('、')}`
     : '全部产品';
-  const factoryScope = `${period}，全厂合计（产品筛选不作用于此图）`;
+  const filteredScope = period + '，' + productScope;
 
   const kpiSummary = summarizeRows(input.kpis, (k) => `${k.label} ${k.value}${k.unit}（环比 ${k.change.toFixed(1)}%）`);
 
   const trend = input.trend ?? [];
+  const { output } = dailyOutputSeries(trend);
   const trendSummary = summarizeRows(
-    trend.filter((p) => p.totalActualQty != null || p.totalGoodQty != null),
-    (p) => `${p.statDate} 实际 ${num(p.totalActualQty) ?? '未报'}kg / 良品 ${num(p.totalGoodQty) ?? '未报'}kg`,
+    trend.flatMap((p, i) => {
+      const values = output.flatMap(s => s.data[i] == null ? [] : [s.name + ' ' + num(s.data[i])]);
+      return values.length ? [p.statDate + ' ' + values.join(' / ')] : [];
+    }),
+    line => line,
     14,
   );
   const yieldSummary = summarizeRows(
@@ -71,11 +91,11 @@ export function buildProductionAnalysisAiContexts(input: ProductionAnalysisAiInp
 
   return [
     { key: 'kpi', title: i18n.global.t('common.pageAiCtx.productionKpi'), dataSummary: kpiSummary || pending, dataScope: `${period}，本系统报工` },
-    { key: 'trend', title: i18n.global.t('common.pageAiCtx.dailyOutputTrend'), dataSummary: trendSummary || pending, dataScope: factoryScope },
-    { key: 'yield', title: i18n.global.t('common.pageAiCtx.yieldTrend'), dataSummary: yieldSummary || pending, dataScope: factoryScope },
+    { key: 'trend', title: i18n.global.t('common.pageAiCtx.dailyOutputTrend'), dataSummary: trendSummary || pending, dataScope: filteredScope },
+    { key: 'yield', title: i18n.global.t('common.pageAiCtx.yieldTrend'), dataSummary: yieldSummary || pending, dataScope: filteredScope },
     {
       key: 'product', title: i18n.global.t('common.pageAiCtx.productOutputCompare'), dataSummary: productSummary || pending,
-      dataScope: `${period}，${productScope}`, unavailableMetrics: ['不良数量'],
+      dataScope: filteredScope, unavailableMetrics: ['不良数量'],
     },
     {
       key: 'process', title: i18n.global.t('common.pageAiCtx.processOutput'), dataSummary: processSummary || pending,

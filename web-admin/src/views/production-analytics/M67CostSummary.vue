@@ -11,12 +11,20 @@
       </div>
       <div class="ctrls">
         <CompatDatePicker v-model="range" type="daterange" value-format="YYYY-MM-DD" start-placeholder="起始下单日" end-placeholder="截止下单日" :clearable="false" />
+        <CompatSelect v-model="selectedProduct" clearable filterable :placeholder="t('common.productFilter.placeholder')"
+          :aria-label="t('common.productFilter.label')" style="width: 220px; max-width: 100%">
+          <CompatOption v-for="[id, name] in productOptions" :key="id" :value="id" :label="name" />
+        </CompatSelect>
         <CompatButton type="primary" icon="i-lucide-refresh-cw" :loading="loading" @click="load">刷新</CompatButton>
       </div>
     </div>
 
     <CompatAlert v-if="error" :title="error" type="error" show-icon :closable="false" class="mb" />
 
+    <section v-if="bars.length" class="cost-breakdown">
+      <h3>{{ t('common.bizHub.cost.byProductTitle') }}</h3>
+      <ProductCostStack :bars="bars" :categories="[t('common.bizHub.cost.raw'), t('common.bizHub.cost.labor'), t('common.bizHub.cost.seasoning'), t('common.bizHub.cost.packaging')]" />
+    </section>
     <CompatTable v-if="rows.length" :data="rows" border stripe size="default" class="wide-table">
       <CompatTableColumn prop="orderNumber" label="订单号" min-width="150" />
       <CompatTableColumn prop="orderDate" label="下单日期" width="120" />
@@ -73,8 +81,10 @@
 </template>
 
 <script setup lang="ts">
-import { CompatAlert, CompatButton, CompatDatePicker, CompatEmpty, CompatTable, CompatTableColumn, CompatTag, CompatTooltip } from '@/components/compat';
+import { CompatAlert, CompatButton, CompatDatePicker, CompatEmpty, CompatOption, CompatSelect, CompatTable, CompatTableColumn, CompatTag, CompatTooltip } from '@/components/compat';
 import { ref, computed, onMounted } from 'vue';
+import ProductCostStack from './ProductCostStack.vue';
+import { hiddenCost, orderCostBars } from './productCostBars';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 import { canonicalUnitCode } from '@/utils/unitPricing';
@@ -112,9 +122,13 @@ const maskRow = (row: Row): Row => ({
 });
 function visibleRows(): Row[] {
   if (masked.value) return source.value.map(maskRow);
-  return source.value.map(row => row.priceMasked ? maskRow(row) : row);
+  return source.value.map(row => hiddenCost(row) ? maskRow(row) : row);
 }
-const rows = computed(visibleRows);
+const selectedProduct = ref('');
+const productOptions = computed(() => new Map(source.value.flatMap(row =>
+  row.productName ? [[row.productName, row.productName] as const] : [])));
+const rows = computed(() => visibleRows().filter(row => !selectedProduct.value || row.productName === selectedProduct.value));
+const bars = computed(() => masked.value ? [] : orderCostBars(rows.value));
 
 function defaultRange(): [string, string] {
   const end = new Date();
@@ -161,6 +175,7 @@ async function load() {
     const resp = await get<Row[]>(`/${factoryId.value}/production/cost-summary?startDate=${range.value[0]}&endDate=${range.value[1]}`);
     if (resp.success && Array.isArray(resp.data)) {
       source.value = resp.data;
+      if (!productOptions.value.has(selectedProduct.value)) selectedProduct.value = '';
     } else {
       error.value = resp.message || '加载失败';
     }
@@ -174,11 +189,13 @@ onMounted(load);
 </script>
 
 <style scoped>
+.cost-breakdown { margin: 16px 0; padding: 16px; border: 1px solid var(--cs-border); border-radius: 8px; }
+.cost-breakdown h3 { margin: 0 0 8px; font-size: 15px; }
 .sum-page { padding: 16px; }
-.sum-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }
+.sum-header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }
 .sum-header h2 { margin: 0; }
 .sub { color: var(--cs-muted); margin: 4px 0 0; font-size: 13px; }
-.ctrls { display: flex; align-items: center; gap: 8px; }
+.ctrls { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 8px; }
 .mb { margin-bottom: 16px; }
 .y-ok { color: var(--cs-success); } .y-low { color: var(--cs-danger); font-weight: 600; } .y-high { color: var(--cs-warning); }
 .wide-table :deep(.el-scrollbar__bar.is-horizontal) { opacity: 1; }

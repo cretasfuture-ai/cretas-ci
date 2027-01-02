@@ -30,6 +30,7 @@ import type { PythonServiceError } from '@/api/smartbi/common';
 import { recentCalendarRange } from '@/utils/dateFormat';
 
 export interface ProductionGoldDateQuery {
+  productTypeIds?: string[];
   /** YYYY-MM-DD. undefined = 全部历史. */
   startDate?: string;
   endDate?: string;
@@ -136,6 +137,7 @@ export interface UseProductionGoldReturn {
   hasCostRows: ComputedRef<boolean>;
 
   reset: () => void;
+  reloadTrends: (query: ProductionGoldDateQuery) => Promise<void>;
   reload: (query: ProductionGoldDateQuery) => Promise<void>;
 }
 
@@ -164,7 +166,7 @@ export function useProductionGold(factoryId: Ref<string>): UseProductionGoldRetu
   const hasProducts = computed(() => (productData.value?.products?.length ?? 0) > 0);
   const hasAnyData = computed(() => hasCostRows.value || hasYieldTrend.value || hasProducts.value);
 
-  async function reload(query: ProductionGoldDateQuery = {}): Promise<void> {
+  async function reload(query: ProductionGoldDateQuery = {}, trendsOnly = false): Promise<void> {
     const fid = factoryId.value;
     const requestRevision = ++revision;
     const current = () => requestRevision === revision && factoryId.value === fid;
@@ -176,13 +178,16 @@ export function useProductionGold(factoryId: Ref<string>): UseProductionGoldRetu
     loading.value = true;
     loadError.value = '';
 
-    const args = { factoryId: fid, startDate: query.startDate, endDate: query.endDate };
+    costData.value = null;
+    yieldData.value = null;
+    const period = { factoryId: fid, startDate: query.startDate, endDate: query.endDate };
+    const args = { ...period, productTypeIds: query.productTypeIds };
 
     try {
       const [costRes, yieldRes, productRes] = await Promise.all([
         getFactoryCostStructure(args),
         getFactoryYieldTrend(args),
-        getFactoryProductCostCompare(args),
+        trendsOnly ? null : getFactoryProductCostCompare(period),
       ]);
       if (!current()) return;
 
@@ -196,13 +201,13 @@ export function useProductionGold(factoryId: Ref<string>): UseProductionGoldRetu
       } else {
         console.warn('[useProductionGold] yield-trend error:', yieldRes.message);
       }
-      if (productRes.success) {
+      if (productRes?.success) {
         productData.value = productRes.data;
-      } else {
+      } else if (productRes) {
         console.warn('[useProductionGold] product-cost-compare error:', productRes.message);
       }
 
-      if (!costRes.success && !yieldRes.success && !productRes.success) {
+      if (!costRes.success && !yieldRes.success && !productRes?.success) {
         loadError.value = costRes.message || '加载成本数据失败';
       }
     } catch (e: unknown) {
@@ -226,5 +231,6 @@ export function useProductionGold(factoryId: Ref<string>): UseProductionGoldRetu
     hasCostRows,
     reset,
     reload,
+    reloadTrends: query => reload(query, true),
   };
 }

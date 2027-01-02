@@ -134,21 +134,22 @@ export function productInsightChart(
   canViewPrice: boolean,
   previousProducts: ProductCostItem[] | null,
   labelOf: (p: ProductCostItem) => string,
+  metric: 'costPerUnit' | 'totalCost' = 'costPerUnit',
 ): ChartWithMeta | null {
   if (!products.length) return null;
-  const value = (p: ProductCostItem) => (canViewPrice ? p.costPerUnit : p.avgYieldRate);
+  const value = (p: ProductCostItem) => (canViewPrice ? p[metric] : p.avgYieldRate);
   const prev = (previousProducts ?? []).filter((p) => value(p) != null);
   return {
     chartType: 'bar',
-    title: canViewPrice ? '各产品单位成本' : i18n.global.t('common.bizHub.costInsight.topYield'),
+    title: canViewPrice ? i18n.global.t(metric === 'totalCost' ? 'common.bizHub.cost.topTotal' : 'common.bizHub.cost.topUnit') : i18n.global.t('common.bizHub.costInsight.topYield'),
     meta: canViewPrice
-      ? { xDim: 'product', yMetric: 'cost', aggregation: 'avg', domain: 'factory', betterWhen: 'lower' }
+      ? { xDim: 'product', yMetric: 'cost', aggregation: metric === 'totalCost' ? 'sum' : 'avg', domain: 'factory', betterWhen: 'lower' }
       : { xDim: 'product', yMetric: 'pct', aggregation: 'avg', domain: 'factory', unit: '%', betterWhen: 'higher' },
     config: {
       yAxis: { data: labels },
       series: [{ type: 'bar', data: products.map(value) }],
     },
-    pointUnits: canViewPrice ? products.map((p) => p.unit ?? undefined) : undefined,
+    pointUnits: canViewPrice && metric === 'costPerUnit' ? products.map((p) => p.unit ?? undefined) : undefined,
     previous: prev.length
       ? { config: { yAxis: { data: prev.map(labelOf) }, series: [{ type: 'bar', data: prev.map(value) }] } }
       : null,

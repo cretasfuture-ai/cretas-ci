@@ -23,7 +23,7 @@ import { i18n } from '@/i18n';
 import { processPieByUnit } from './processPieByUnit';
 import BlacklakeProductionAnalysis from './BlacklakeProductionAnalysis.vue';
 import { usePageAiContexts } from '@/views/smart-bi/components/analysis/pageAiChat';
-import { buildProductionAnalysisAiContexts, filterProducts, productLabel } from './productionAnalysisAiContexts';
+import { buildProductionAnalysisAiContexts, dailyOutputSeries, filterProducts, productLabel } from './productionAnalysisAiContexts';
 
 const props = withDefaults(defineProps<{ forceExternalSource?: boolean }>(), { forceExternalSource: false });
 
@@ -57,12 +57,14 @@ const external = useExternalProduction(factoryId);
 const externalDateRange = ref('');
 
 // ==================== 产品筛选 (B526) ====================
-// 后端 product-cost-compare 一次返回该期全部产品，筛选在前端做 (不改口径、不多发请求)。
-// 只作用于按产品的图和明细表；日产出 / 良品率 / 工序图是全厂合计，没有按产品的日数据。
+// Keep the period catalog intact. Only the daily series use server-side product filters.
 const loading = ref(false);
 const selectedProducts = ref<string[]>([]);
 const allProducts = computed(() => gold.productData.value?.products ?? []);
-const productOptions = computed(() => allProducts.value.map(p => ({ value: p.productTypeId, label: productLabel(p) })));
+const productOptions = computed(() => Array.from(
+  new Map(allProducts.value.map(p => [p.productTypeId, productLabel(p)])),
+  ([value, label]) => ({ value, label }),
+));
 const filteredProducts = computed(() => filterProducts(allProducts.value, selectedProducts.value));
 watch([allProducts, loading], ([products, busy]) => {
   // gold.reset() 会暂时清空产品，等新期间加载完成后再移除已失效的选择。
@@ -71,7 +73,13 @@ watch([allProducts, loading], ([products, busy]) => {
   const kept = selectedProducts.value.filter(id => present.has(id));
   if (kept.length !== selectedProducts.value.length) selectedProducts.value = kept;
 });
-watch(selectedProducts, () => renderProductChart());
+watch(selectedProducts, async () => {
+  if (loading.value || !gold.productData.value || external.data.value) return;
+  renderProductChart();
+  const revision = loadRevision;
+  await gold.reloadTrends({ ...getQueryDates(), productTypeIds: selectedProducts.value });
+  if (revision === loadRevision && !gold.loading.value) renderCharts();
+});
 
 let loadRevision = 0;
 
@@ -117,7 +125,7 @@ async function loadData() {
       return;
     }
     if (configuredSource.value || props.forceExternalSource) return;
-    await Promise.all([loadKpi(query, current), gold.reload(query)]);
+    await Promise.all([loadKpi(query, current), gold.reload({ ...query, productTypeIds: selectedProducts.value })]);
     if (current()) renderCharts();
   } finally {
     if (current()) loading.value = false;
@@ -206,17 +214,17 @@ function renderTrendChart() {
   if (!trendChart || trendChart.isDisposed?.()) trendChart = echarts.init(trendChartRef.value, 'cretas');
   const trend = gold.yieldData.value!.trend;
   const dates = trend.map(p => p.statDate.slice(5));
+  const { units, output } = dailyOutputSeries(trend);
   trendChart.setOption({
     tooltip: { trigger: 'axis', confine: true },
-    legend: { data: ['实际产出(kg)', '良品(kg)'], bottom: 0 },
+    legend: { type: 'scroll', bottom: 0 },
     grid: { top: 30, right: 20, bottom: 40, left: 60 },
     xAxis: { type: 'category', data: dates },
-    yAxis: { type: 'value', name: 'kg' },
-    series: [
-      { name: '实际产出(kg)', type: 'line', data: trend.map(p => p.totalActualQty ?? 0), smooth: true, areaStyle: { opacity: 0.15 }, itemStyle: { color: '#5470c6' } },
-      { name: '良品(kg)', type: 'line', data: trend.map(p => p.totalGoodQty ?? 0), smooth: true, areaStyle: { opacity: 0.1 }, itemStyle: { color: '#91cc75' } },
-    ],
-  });
+    yAxis: { type: 'value', name: units.length === 1 ? units[0] : '' },
+    series: output.map(s => ({
+      ...s, type: 'line', smooth: true, connectNulls: false, areaStyle: { opacity: 0.12 },
+    })),
+  }, true);
 }
 
 // ── 良品率趋势 — 来自 gold yield-trend (avgYieldRate per day) ──
@@ -226,8 +234,8 @@ function renderYieldChart() {
   if (!yieldChart || yieldChart.isDisposed?.()) yieldChart = echarts.init(yieldChartRef.value, 'cretas');
   const trend = gold.yieldData.value!.trend;
   const dates = trend.map(p => p.statDate.slice(5));
-  const rates = trend.map(p => p.avgYieldRate != null ? Number(p.avgYieldRate.toFixed(1)) : 0);
-  const minRate = rates.filter(v => v > 0);
+  const rates = trend.map(p => p.avgYieldRate != null ? Number(p.avgYieldRate.toFixed(1)) : null);
+  const minRate = rates.filter((v): v is number => v != null && v > 0);
   yieldChart.setOption({
     tooltip: { trigger: 'axis', confine: true, formatter: `{b}<br/>${t('common.bizHub.cost.yield')}: {c}%` },
     grid: { top: 30, right: 20, bottom: 30, left: 60 },
@@ -292,7 +300,7 @@ function renderProcessChart() {
 // 日产出趋势: gold yield-trend totalActualQty
 const hasTrendData = computed(() => {
   const trend = gold.yieldData.value?.trend ?? [];
-  return trend.some(p => (p.totalActualQty ?? 0) > 0 || (p.totalGoodQty ?? 0) > 0);
+  return dailyOutputSeries(trend).output.some(series => series.data.some(value => value != null));
 });
 
 // 良品率趋势: gold yield-trend avgYieldRate
@@ -321,14 +329,16 @@ const { insight: prodTrendInsight, loading: prodTrendInsightLoading } = useChart
   (): { chart: ChartWithMeta } | null => {
     const trend = gold.yieldData.value?.trend;
     if (!trend || trend.length < 4) return null;
+    const { units, output } = dailyOutputSeries(trend);
+    if (units.length !== 1) return null;
     return {
       chart: {
         chartType: 'LINE',
         title: '日产出趋势',
-        meta: { xDim: 'time', yMetric: 'quantity', aggregation: 'sum', domain: 'factory' },
+        meta: { xDim: 'time', yMetric: 'quantity', aggregation: 'sum', domain: 'factory', unit: units[0] },
         config: {
           xAxis: { data: trend.map(p => p.statDate.slice(5)) },
-          series: [{ type: 'line', data: trend.map(p => p.totalActualQty ?? 0) }],
+          series: [{ type: 'line', data: output[0].data }],
         },
       },
     };
@@ -348,7 +358,7 @@ const { insight: prodYieldInsight, loading: prodYieldInsightLoading } = useChart
         meta: { xDim: 'time', yMetric: 'pct', aggregation: 'avg', domain: 'factory' },
         config: {
           xAxis: { data: trend.map(p => p.statDate.slice(5)) },
-          series: [{ type: 'line', data: trend.map(p => p.avgYieldRate ?? 0) }],
+          series: [{ type: 'line', data: trend.map(p => p.avgYieldRate) }],
         },
       },
     };
@@ -502,6 +512,7 @@ onBeforeUnmount(() => {
         <CompatSelect
           v-if="!external.data.value && productOptions.length"
           v-model="selectedProducts"
+          :disabled="loading"
           multiple
           filterable
           clearable
@@ -625,6 +636,8 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-actions {
+  flex-wrap: wrap;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -680,6 +693,7 @@ onBeforeUnmount(() => {
 }
 
 .chart-card {
+  min-width: 0;
   background: #fff;
   border-radius: 12px;
   padding: 16px;
@@ -735,6 +749,10 @@ onBeforeUnmount(() => {
   margin-left: 4px;
   vertical-align: middle;
   opacity: 0.85;
+}
+
+@media (max-width: 768px) {
+  .toolbar { flex-wrap: wrap; gap: 12px; }
 }
 
 @media (max-width: 1200px) {

@@ -20,6 +20,7 @@ export interface FactoryDateQuery {
   startDate?: string; // YYYY-MM-DD; omit = all history
   endDate?: string;
   productTypeId?: string;
+  productTypeIds?: string[];
 }
 
 function _buildQuery(args: FactoryDateQuery): string {
@@ -27,6 +28,11 @@ function _buildQuery(args: FactoryDateQuery): string {
   if (args.startDate) p.set('startDate', args.startDate);
   if (args.endDate) p.set('endDate', args.endDate);
   if (args.productTypeId) p.set('productTypeId', args.productTypeId);
+  const ids = [...new Set(args.productTypeIds?.filter(id => id?.trim()))];
+  if (ids.length) {
+    if (ids.length === 1 && !args.productTypeId) p.set('productTypeId', ids[0]);
+    p.set('productTypeIds', ids.join(','));
+  }
   return p.toString();
 }
 
@@ -66,7 +72,13 @@ export interface CostStructureSummary {
   quantityByUnit?: Record<string, number>;
 }
 
-export interface CostStructureData {
+export interface CostVisibility {
+  priceMasked?: boolean;
+  secretMasked?: boolean;
+  costScope?: { status: string; note?: string; reason?: string };
+}
+
+export interface CostStructureData extends CostVisibility {
   rows: CostStructureRow[];
   summary: CostStructureSummary | Record<string, never>;
 }
@@ -79,6 +91,7 @@ export interface CostStructureResponse {
 
 /** One point on the yield trend */
 export interface YieldTrendPoint {
+  actualQtyByUnit?: Record<string, number>;
   statDate: string;
   /** 良品率 = 良品 ÷ 实际产出 × 100，只算有良品率的批次 */
   avgYieldRate: number | null;
@@ -102,7 +115,7 @@ export interface YieldTrendResponse {
 }
 
 /** One product's aggregated cost comparison */
-export interface ProductCostItem {
+export interface ProductCostItem extends CostVisibility {
   productTypeId: string;
   unit: string | null;
   productName?: string | null;
@@ -123,7 +136,7 @@ export interface ProductCostItem {
   yieldBatchCount?: number;
 }
 
-export interface ProductCostCompareData {
+export interface ProductCostCompareData extends CostVisibility {
   products: ProductCostItem[];
 }
 

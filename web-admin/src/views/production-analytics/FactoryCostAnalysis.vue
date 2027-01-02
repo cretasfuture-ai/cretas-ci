@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CompatAlert, CompatButton, CompatDatePicker, CompatEmpty, CompatIcon, CompatTabPane, CompatTable, CompatTableColumn, CompatTabs } from '@/components/compat';
+import { CompatAlert, CompatButton, CompatDatePicker, CompatEmpty, CompatIcon, CompatOption, CompatRadioButton, CompatRadioGroup, CompatSelect, CompatTabPane, CompatTable, CompatTableColumn, CompatTabs } from '@/components/compat';
 /**
  * FactoryCostAnalysis.vue — 工厂生产成本分析
  *
@@ -64,6 +64,8 @@ import ChartSortControl from '@/components/common/ChartSortControl.vue';
 import { sortChartRows, tableSortBy, TABLE_SORT_ORDERS, type ChartSortMode } from '@/utils/chartSort';
 import type { ProductCostItem } from '@/api/smartbi/factoryGold';
 import { useExternalCost, useProductionDateScope } from '@/composables/useProductionGold';
+import ProductCostStack from './ProductCostStack.vue';
+import { visibleCosts, visibleProducts } from './productCostBars';
 import BlacklakeCostAnalysis from './BlacklakeCostAnalysis.vue';
 import CostLaborReview from './CostLaborReview.vue';
 import CostLaborRateRules from './CostLaborRateRules.vue';
@@ -124,6 +126,17 @@ const prevYieldData = ref<YieldTrendData | null>(null);
 const prevProductData = ref<ProductCostCompareData | null>(null);
 /** 产品对比条形图的排列方式（问题 50）：只改排列，不改是哪 10 个产品。 */
 const productSortMode = ref<ChartSortMode>('valueDesc');
+const selectedProducts = ref<string[]>([]);
+const dimension = ref<'time' | 'product'>('time');
+const metric = ref<'costPerUnit' | 'totalCost'>('costPerUnit');
+const productOptions = computed(() => new Map(productData.value?.products.map(p =>
+  [p.productTypeId, productLabel(p.productTypeId, p.productName)])));
+function selectedRows(data: ProductCostCompareData | null) {
+  const ids = new Set(selectedProducts.value);
+  return visibleProducts(data).filter(p => !ids.size || ids.has(p.productTypeId));
+}
+const filteredProducts = computed(() => selectedRows(productData.value));
+const scopeMessage = computed(() => costData.value?.costScope?.reason || costData.value?.costScope?.note);
 
 function unwrapProductTypes(value: unknown): Array<Record<string, unknown>> {
   const outer = (value as { data?: unknown } | null)?.data ?? value;
@@ -144,15 +157,16 @@ function productUnit(product: { productTypeId: string; unit?: string | null }): 
 /** True when backend returned rows (even if costs are null due to RBAC) */
 const hasAnyCostRows = computed(() => (costData.value?.rows?.length ?? 0) > 0);
 const hasYieldTrend  = computed(() => (yieldData.value?.trend?.length ?? 0) >= 2);
-const hasProducts    = computed(() => (productData.value?.products?.length ?? 0) > 0);
+const hasProducts    = computed(() => filteredProducts.value.length > 0);
 // B484: 有逐日行但成本全是 null (报工没填成本) 时, 不画只剩坐标轴/灰条的图, 和成本结构占比一样显示空状态。
 const hasCostTrendData = computed(() => hasCostReadings(costData.value?.rows));
 // B484: 所有产品都没有成本读数时 (报工没填成本), 明细表不再摆 6 列「—」, 收起并说明
 const noCostReadings = computed(() => hasProducts.value
-  && (productData.value?.products ?? []).every(r => r.totalCost == null && r.costPerUnit == null));
+  && filteredProducts.value.every(r => r.totalCost == null && r.costPerUnit == null));
 const showCostColumns = computed(() => canViewPrice.value && !noCostReadings.value);
 /** 单位成本条形图：有价格权限且全部产品都没成本读数时不画 (悬停全是「未填」)；无价格权限画良品率，不受影响。 */
-const hasProductBarData = computed(() => hasProducts.value && !(canViewPrice.value && noCostReadings.value));
+const hasProductBarData = computed(() => hasProducts.value && !(canViewPrice.value && noCostReadings.value)
+  && productBarRows.value.length > 0);
 
 /** True if any of the 3 endpoints returned data */
 const hasAnyData = computed(() => hasAnyCostRows.value || hasYieldTrend.value || hasProducts.value);
@@ -230,11 +244,12 @@ function renderCostPie() {
           : e
       )),
       label: {
+        show: !narrow,
         fontSize: 12,
         formatter: ({ percent }: { percent: number }) =>
           percent >= PIE_LABEL_MIN_PERCENT ? `${percent.toFixed(1)}%` : '',
       },
-      labelLine: { show: true },
+      labelLine: { show: !narrow },
       labelLayout: { hideOverlap: true },
       emphasis: { itemStyle: { shadowBlur: 10, shadowOffsetX: 0, shadowColor: 'rgba(0,0,0,0.2)' } },
     }],
@@ -251,7 +266,9 @@ function renderCostPie() {
 }
 
 function renderCostTrend() {
+  if (dimension.value !== 'time') return;
   if (!costTrendRef.value || !hasCostTrendData.value || !canViewPrice.value) return;
+  costTrendChart?.resize();
   if (!costTrendChart || costTrendChart.isDisposed?.()) {
     costTrendChart = echarts.init(costTrendRef.value, 'cretas');
   }
@@ -329,6 +346,7 @@ function renderProductBar() {
   }
   const canShow = canViewPrice.value;
   const prods = productBarRows.value;
+  const totalMetric = metric.value === 'totalCost';
   const narrow = isNarrow.value;
   const labels = productBarLabels.value;
   // 横向条形图：产品全名直接可读，不再被 x 轴截断成「演示·酱卤牛肉…」。
@@ -353,14 +371,14 @@ function renderProductBar() {
     grid: { top: 16, right: narrow ? 84 : 96, bottom: narrow ? 8 : 28, left: 8, containLabel: true },
     // 手机宽度不画数值轴刻度（会挤成「5100000…」一串）：每根条右侧已经有金额标签。
     xAxis: canShow
-      ? { type: 'value', name: narrow ? '' : '单位成本(¥)', splitNumber: 3,
+      ? { type: 'value', name: narrow ? '' : tx('common.bizHub.cost.' + metric.value) + ' (¥)', splitNumber: 3,
           axisLabel: { show: !narrow, formatter: (v: number) => fmtMoney(v, v < 100 ? 1 : 0) } }
       : { type: 'value', name: narrow ? '' : '良品率(%)', min: 0, max: 100, axisLabel: { show: !narrow } },
     yAxis: { type: 'category', inverse: true, data: labels,
       axisLabel: { fontSize: 12, width: narrow ? 110 : 220, overflow: 'break' } },
     series: [{
       type: 'bar',
-      data: prods.map(p => (canShow ? p.costPerUnit : p.avgYieldRate)),
+      data: prods.map(p => (canShow ? p[metric.value] : p.avgYieldRate)),
       barMaxWidth: 26,
       itemStyle: { color: canShow ? '#1b65a8' : '#5470c6', borderRadius: [0, 4, 4, 0] },
       label: {
@@ -368,10 +386,11 @@ function renderProductBar() {
         position: 'right',
         fontSize: 11,
         formatter: ({ value, dataIndex }: { value: number | null; dataIndex: number }) =>
-          value == null ? '未填' : canShow ? unitCostLabel(value, prods[dataIndex]?.unit) : `${value}%`,
+          value == null ? '—' : !canShow ? `${value}%`
+            : totalMetric ? `¥${fmtMoney(value)}` : unitCostLabel(value, prods[dataIndex]?.unit),
       },
     }],
-  });
+  }, true);
 }
 
 /** 用当前标签规则给一组产品起图上名字（同一产品多单位时带单位）。 */
@@ -379,23 +398,32 @@ function labelsFor(list: ProductCostItem[]): string[] {
   return productChartLabels(list, id => productLabel(id, list.find(p => p.productTypeId === id)?.productName));
 }
 
-/**
- * 条形图上的 10 个产品：有价格权限时按单位成本取 Top10（谁贵），不比总成本（总成本主要反映产量大小）；
- * 再按「排列方式」重排。数值排序在同单位组内进行——盒和 kg 的单价不比大小。
- */
+const stackedProducts = computed(() => {
+  if (!showCostColumns.value) return [];
+  const complete = filteredProducts.value.filter(p => [p.totalCost, p.totalMaterialCost,
+    p.totalLaborCost, p.totalEquipmentCost, p.totalOtherCost].every(Number.isFinite));
+  return sortChartRows(complete, productSortMode.value, p => p.totalCost,
+    p => productLabel(p.productTypeId, p.productName)).slice(0, 10);
+});
+const stackedBars = computed(() => {
+  const labels = labelsFor(stackedProducts.value);
+  return stackedProducts.value.map((p, i) => ({
+    label: labels[i],
+    values: [p.totalMaterialCost!, p.totalLaborCost!, p.totalEquipmentCost!, p.totalOtherCost!],
+  }));
+});
+
 const productBarRows = computed<ProductCostItem[]>(() => {
-  const all = productData.value?.products ?? [];
   const canShow = canViewPrice.value;
-  const top = (canShow ? productsByUnitCost(all) : all).slice(0, 10);
-  const names = labelsFor(top);
-  const nameOf = new Map(top.map((p, i) => [p, names[i]]));
-  return sortChartRows(
-    top,
-    productSortMode.value,
-    p => (canShow ? p.costPerUnit : p.avgYieldRate),
-    p => nameOf.get(p) ?? p.productTypeId,
-    canShow ? p => p.unit ?? '' : undefined,
-  );
+  const unitCost = canShow && metric.value === 'costPerUnit';
+  const all = filteredProducts.value.filter(p => !canShow || Number.isFinite(p[metric.value]));
+  const ranked = unitCost ? productsByUnitCost(all)
+    : canShow ? sortChartRows(all, 'valueDesc', p => p.totalCost, p => p.productTypeId) : all;
+  const top = ranked.slice(0, 10);
+  const labels = labelsFor(top);
+  const names = new Map(top.map((p, i) => [p, labels[i]]));
+  return sortChartRows(top, productSortMode.value, p => canShow ? p[metric.value] : p.avgYieldRate,
+    p => names.get(p) ?? p.productTypeId, unitCost ? p => p.unit ?? '' : undefined);
 });
 const productBarLabels = computed(() => labelsFor(productBarRows.value));
 
@@ -404,23 +432,21 @@ const productBarLabels = computed(() => labelsFor(productBarRows.value));
 const insightPerms = computed<UserPermissions>(() => ({ canViewFinance: canViewPrice.value }));
 const costPieInsight = computed(() =>
   canViewPrice.value ? costPieInsightChart(costData.value, prevCostData.value) : null);
-const costTrendInsight = computed(() =>
-  canViewPrice.value && hasCostTrendData.value ? costTrendInsightChart(costData.value, prevCostData.value) : null);
+const costTrendInsight = computed(() => dimension.value === 'product'
+  ? comparisonInsight(stackedProducts.value, 'totalCost')
+  : canViewPrice.value && hasCostTrendData.value ? costTrendInsightChart(costData.value, prevCostData.value) : null);
 const yieldInsight = computed(() =>
   hasYieldTrend.value ? yieldTrendInsightChart(yieldData.value, prevYieldData.value) : null);
-const productInsight = computed(() => {
-  if (!hasProductBarData.value) return null;
-  const prev = prevProductData.value?.products ?? null;
-  const prevLabels = prev ? labelsFor(prev) : [];
-  const prevLabelOf = new Map((prev ?? []).map((p, i) => [p, prevLabels[i]]));
-  return productInsightChart(
-    productBarRows.value,
-    productBarLabels.value,
-    canViewPrice.value,
-    prev,
-    p => prevLabelOf.get(p) ?? p.productTypeId,
-  );
-});
+const productInsight = computed(() => hasProductBarData.value
+  ? comparisonInsight(productBarRows.value, metric.value) : null);
+
+function comparisonInsight(rows: ProductCostItem[], key: 'totalCost' | 'costPerUnit') {
+  const prev = selectedRows(prevProductData.value);
+  const prevLabels = labelsFor(prev);
+  const names = new Map(prev.map((p, i) => [p, prevLabels[i]]));
+  return productInsightChart(rows, labelsFor(rows), canViewPrice.value, prev,
+    p => names.get(p) ?? p.productTypeId, key);
+}
 
 function renderAll() {
   if (renderTimer) clearTimeout(renderTimer);
@@ -436,18 +462,24 @@ function renderAll() {
 
 let loadRevision = 0;
 
-async function loadData() {
+function loadData() {
+  return loadPeriod(false);
+}
+
+async function loadPeriod(trendsOnly: boolean) {
   const fid = factoryId.value;
   const revision = ++loadRevision;
   const current = () => revision === loadRevision && fid === factoryId.value;
   if (renderTimer) clearTimeout(renderTimer);
   costData.value = null;
   yieldData.value = null;
-  productData.value = null;
+  if (!trendsOnly) {
+    productData.value = null;
+    prevProductData.value = null;
+    productTypes.value = {};
+  }
   prevCostData.value = null;
   prevYieldData.value = null;
-  prevProductData.value = null;
-  productTypes.value = {};
   if (!fid) {
     loading.value = false;
     await external.load({});
@@ -457,10 +489,10 @@ async function loadData() {
   loading.value = true;
   loadError.value = '';
   try {
-    await initializeDateScope(fid, current);
+    if (!trendsOnly) await initializeDateScope(fid, current);
     if (!current()) return;
     const { startDate, endDate } = getQueryDates();
-    const source = await external.load({ startDate, endDate }, configuredSource.value);
+    const source = trendsOnly ? 'native' : await external.load({ startDate, endDate }, configuredSource.value);
     if (!current() || source === 'obsolete') return;
     if (source === 'external') {
       externalDateRange.value = `${startDate}/${endDate}`;
@@ -474,30 +506,43 @@ async function loadData() {
     if (configuredSource.value) return;
     const prev = previousRange(startDate, endDate);
     // 上期只用于一图一分析的环比：失败就当没有上期（不写环比），不影响本期展示。
-    const prevQuery = { factoryId: fid, ...prev };
+    const period = { factoryId: fid, startDate, endDate };
+    const query = { ...period, productTypeIds: selectedProducts.value };
+    const prevQuery = { factoryId: fid, ...prev, productTypeIds: selectedProducts.value };
     const [costRes, yieldRes, productRes, typeRes, prevCostRes, prevYieldRes, prevProductRes] = await Promise.all([
-      getFactoryCostStructure({ factoryId: fid, startDate, endDate }),
-      getFactoryYieldTrend({ factoryId: fid, startDate, endDate }),
-      getFactoryProductCostCompare({ factoryId: fid, startDate, endDate }),
-      request.get<unknown>(`/${fid}/product-types/active`).catch((): null => null),
+      getFactoryCostStructure(query),
+      getFactoryYieldTrend(query),
+      trendsOnly ? null : getFactoryProductCostCompare(period),
+      trendsOnly ? null : request.get<unknown>(`/${fid}/product-types/active`).catch((): null => null),
       getFactoryCostStructure(prevQuery).catch((): null => null),
       getFactoryYieldTrend(prevQuery).catch((): null => null),
-      getFactoryProductCostCompare(prevQuery).catch((): null => null),
+      trendsOnly ? null : getFactoryProductCostCompare({ factoryId: fid, ...prev }).catch((): null => null),
     ]);
     if (!current()) return;
-    prevCostData.value = prevCostRes?.success && prevCostRes.data?.rows?.length ? prevCostRes.data : null;
+    prevCostData.value = prevCostRes?.success && prevCostRes.data?.rows?.length ? visibleCosts(prevCostRes.data) : null;
     prevYieldData.value = prevYieldRes?.success && prevYieldRes.data?.trend?.length ? prevYieldRes.data : null;
-    prevProductData.value = prevProductRes?.success && prevProductRes.data?.products?.length ? prevProductRes.data : null;
-
-    productTypes.value = Object.fromEntries(unwrapProductTypes(typeRes).map(row => {
-      const id = String(row.id || row.productTypeId || '');
-      const name = String(row.productName || row.name || row.code || id);
-      const unit = row.unit == null ? null : String(row.unit);
-      return [id, { name, unit }];
-    }).filter(([id]) => id));
+    if (!trendsOnly) {
+      prevProductData.value = prevProductRes?.success ? prevProductRes.data : null;
+      productTypes.value = Object.fromEntries(unwrapProductTypes(typeRes).map(row => {
+        const id = String(row.id || row.productTypeId || '');
+        const name = String(row.productName || row.name || row.code || id);
+        const unit = row.unit == null ? null : String(row.unit);
+        return [id, { name, unit }];
+      }).filter(([id]) => id));
+      if (productRes?.success) {
+        productData.value = productRes.data ?? { products: [] };
+        const kept = selectedProducts.value.filter(id => productOptions.value.has(id));
+        if (kept.length !== selectedProducts.value.length) {
+          selectedProducts.value = kept;
+          return;
+        }
+      } else if (productRes) {
+        notify.warning(productRes.message);
+      }
+    }
 
     if (costRes.success) {
-      costData.value = costRes.data;
+      costData.value = visibleCosts(costRes.data);
     } else {
       console.warn('[FactoryCostAnalysis] cost-structure error:', costRes.message);
     }
@@ -508,13 +553,7 @@ async function loadData() {
       console.warn('[FactoryCostAnalysis] yield-trend error:', yieldRes.message);
     }
 
-    if (productRes.success) {
-      productData.value = productRes.data;
-    } else {
-      console.warn('[FactoryCostAnalysis] product-cost-compare error:', productRes.message);
-    }
-
-    if (!costRes.success && !yieldRes.success && !productRes.success) {
+    if (!costRes.success && !yieldRes.success && !productRes?.success) {
       notify.warning(costRes.message || '加载失败');
     }
 
@@ -603,8 +642,27 @@ function handleResize() {
   });
 }
 
-watch(productSortMode, () => renderProductBar());
-watch(factoryId, loadData, { flush: 'sync' });
+watch([costPieRef, costTrendRef, yieldTrendRef, productBarRef], ([pie, cost, rate, product]) => {
+  if (!pie) { costPieChart?.dispose(); costPieChart = null; }
+  if (!cost) { costTrendChart?.dispose(); costTrendChart = null; }
+  if (!rate) { yieldTrendChart?.dispose(); yieldTrendChart = null; }
+  if (!product) { productBarChart?.dispose(); productBarChart = null; }
+});
+watch(canViewPrice, () => {
+  productBarChart?.dispose();
+  productBarChart = null;
+}, { flush: 'sync' });
+watch([dimension, productSortMode, metric, canViewPrice], renderAll, { flush: 'post' });
+watch(selectedProducts, () => {
+  if (productData.value && !external.data.value && !configuredSource.value) {
+    renderProductBar();
+    void loadPeriod(true);
+  }
+});
+watch(factoryId, () => {
+  loadData();
+  if (selectedProducts.value.length) selectedProducts.value = [];
+}, { flush: 'sync' });
 
 onMounted(() => {
   loadData();
@@ -658,6 +716,12 @@ onBeforeUnmount(() => {
           @change="onDateChange"
           style="width: 280px"
         />
+        <CompatSelect v-if="!external.data.value && !configuredSource && productOptions.size"
+          v-model="selectedProducts" multiple filterable collapse-tags clearable
+          :placeholder="tx('common.productFilter.placeholder')" :aria-label="tx('common.productFilter.label')"
+          style="width: 240px; max-width: 100%">
+          <CompatOption v-for="[id, label] in productOptions" :key="id" :value="id" :label="label" />
+        </CompatSelect>
         <CompatButton icon="i-lucide-refresh-cw" circle @click="loadData" />
       </div>
     </div>
@@ -710,8 +774,9 @@ onBeforeUnmount(() => {
       <div v-if="canViewPrice" class="fca-section">
         <div class="fca-section-title">成本结构</div>
 
+        <CompatAlert v-if="scopeMessage" :title="scopeMessage" type="warning" :closable="false" />
         <!-- 无成本数据空状态 -->
-        <div v-if="!hasAnyCostRows && !loading" class="fca-inline-empty">
+        <div v-if="!hasAnyCostRows && !hasProducts && !loading" class="fca-inline-empty">
           <CompatEmpty
             description="该时间范围暂无成本数据，请在报工时填写材料/人工成本后再来查看"
             :image-size="80"
@@ -741,14 +806,24 @@ onBeforeUnmount(() => {
 
           <!-- 每日成本趋势堆叠柱 -->
           <div class="fca-chart-card fca-chart-half">
-            <div class="fca-chart-title">每日成本趋势（堆叠）</div>
-            <div v-show="hasCostTrendData" ref="costTrendRef" class="fca-chart-body" />
-            <CompatEmpty
-              v-if="!hasCostTrendData && !loading"
-              :description="tx('common.bizHub.cost.noCost')"
-              :image-size="60"
-              class="fca-chart-empty"
-            />
+            <div class="fca-chart-title fca-chart-title--with-tools">
+              <span>{{ tx(dimension === 'time' ? 'common.bizHub.cost.dailyStack' : 'common.bizHub.cost.byProductTitle') }}</span>
+              <CompatRadioGroup v-model="dimension" size="small">
+                <CompatRadioButton value="time">{{ tx('common.bizHub.cost.byTime') }}</CompatRadioButton>
+                <CompatRadioButton value="product">{{ tx('common.bizHub.cost.byProduct') }}</CompatRadioButton>
+              </CompatRadioGroup>
+            </div>
+            <div v-show="dimension === 'time'">
+              <div v-show="hasCostTrendData" ref="costTrendRef" class="fca-chart-body" />
+              <CompatEmpty v-if="!hasCostTrendData && !loading" :description="tx('common.bizHub.cost.noCost')"
+                :image-size="60" class="fca-chart-empty" />
+            </div>
+            <template v-if="dimension === 'product'">
+              <ProductCostStack v-if="stackedBars.length" :bars="stackedBars"
+                :categories="[tx('common.bizHub.cost.material'), tx('common.bizHub.cost.labor'),
+                  tx('common.bizHub.cost.equipment'), tx('common.bizHub.cost.other')]" />
+              <CompatEmpty v-else-if="!loading" :description="tx('common.bizHub.cost.noBreakdown')" :image-size="60" />
+            </template>
             <ChartInsightProvider
               :chart="costTrendInsight"
               :perms="insightPerms"
@@ -804,9 +879,16 @@ onBeforeUnmount(() => {
         <div class="fca-chart-card fca-chart-full">
           <div class="fca-chart-title fca-chart-title--with-tools">
             <span>
-              {{ canViewPrice ? '各产品单位成本 (Top 10)' : tx('common.bizHub.cost.topYield') }}
-              <span v-if="canViewPrice" class="fca-chart-note">同单位的产品排在一起，盒和袋的单价不直接比大小</span>
+              {{ tx(!canViewPrice ? 'common.bizHub.cost.topYield' : metric === 'totalCost'
+                ? 'common.bizHub.cost.topTotal' : 'common.bizHub.cost.topUnit') }}
+              <template v-if="metric === 'costPerUnit'">
+                <span v-if="canViewPrice" class="fca-chart-note">同单位的产品排在一起，盒和袋的单价不直接比大小</span>
+              </template>
             </span>
+            <CompatRadioGroup v-if="showCostColumns" v-model="metric" size="small">
+              <CompatRadioButton value="costPerUnit">{{ tx('common.bizHub.cost.costPerUnit') }}</CompatRadioButton>
+              <CompatRadioButton value="totalCost">{{ tx('common.bizHub.cost.totalCost') }}</CompatRadioButton>
+            </CompatRadioGroup>
             <ChartSortControl v-if="hasProductBarData" v-model="productSortMode" />
           </div>
           <div v-show="hasProductBarData" ref="productBarRef" class="fca-chart-body fca-chart-body--bar" />
@@ -833,7 +915,7 @@ onBeforeUnmount(() => {
         <p v-if="canViewPrice && noCostReadings" class="fca-no-cost-note" data-testid="fca-no-cost-note">{{ tx('common.bizHub.cost.noCost') }}</p>
         <!-- 手机宽度：卡片（产品 + 单位成本 + 总成本为主），老板最该看的列不藏在横向滚动里 -->
         <div v-if="isNarrow" class="fca-product-cards">
-          <div v-for="row in productData!.products" :key="`${row.productTypeId}-${row.unit}`" class="fca-product-card">
+          <div v-for="row in filteredProducts" :key="`${row.productTypeId}-${row.unit}`" class="fca-product-card">
             <div class="fca-product-card-name">{{ productLabel(row.productTypeId, row.productName) }}</div>
             <div v-if="showCostColumns" class="fca-product-card-main">
               <div>
@@ -861,7 +943,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </div>
-        <CompatTable v-else :data="productData!.products" stripe border size="small" empty-text="暂无数据">
+        <CompatTable v-else :data="filteredProducts" stripe border size="small" :empty-text="tx('common.emptyTable')">
           <CompatTableColumn label="产品" min-width="192" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => productLabel(r.productTypeId, r.productName))">
             <template #default="{ row }">
               <span :title="row.productTypeId">{{ productLabel(row.productTypeId, row.productName) }}</span>
@@ -963,6 +1045,8 @@ onBeforeUnmount(() => {
 }
 
 .fca-toolbar-actions {
+  flex-wrap: wrap;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1106,7 +1190,7 @@ onBeforeUnmount(() => {
 }
 
 .fca-chart-half {
-  /* inside .fca-charts-row grid — inherits 50% */
+  min-width: 0;
 }
 
 .fca-chart-full {

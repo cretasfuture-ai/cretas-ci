@@ -46,11 +46,17 @@ export function loadLayoutPrefs(): ExplorerLayoutPrefs {
   try {
     const raw = localStorage.getItem(LAYOUT_STORAGE_KEY);
     if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<ExplorerLayoutPrefs>;
+    const parsed = JSON.parse(raw) as {
+      mode?: ExplorerAiLayout;
+      lastOpenMode?: ExplorerAiLayout;
+      rightWidth?: number;
+      bottomHeight?: number;
+    };
     const mode = parsed.mode && VALID_MODES.has(parsed.mode) ? parsed.mode : 'right';
-    const lastOpenMode = parsed.lastOpenMode && parsed.lastOpenMode !== 'hidden' && VALID_MODES.has(parsed.lastOpenMode)
-      ? parsed.lastOpenMode
-      : mode !== 'hidden' ? mode : 'right';
+    const lastOpenMode: Exclude<ExplorerAiLayout, 'hidden'> =
+      parsed.lastOpenMode && parsed.lastOpenMode !== 'hidden' && VALID_MODES.has(parsed.lastOpenMode)
+        ? parsed.lastOpenMode
+        : mode !== 'hidden' ? mode : 'right';
     return {
       mode,
       lastOpenMode,
@@ -67,7 +73,7 @@ export function saveLayoutPrefs(prefs: ExplorerLayoutPrefs): void {
   try {
     const safe: ExplorerLayoutPrefs = {
       mode: VALID_MODES.has(prefs.mode) ? prefs.mode : 'right',
-      lastOpenMode: prefs.lastOpenMode !== 'hidden' && VALID_MODES.has(prefs.lastOpenMode) ? prefs.lastOpenMode : 'right',
+      lastOpenMode: VALID_MODES.has(prefs.lastOpenMode) ? prefs.lastOpenMode : 'right',
       rightWidth: clampRightWidth(prefs.rightWidth),
       bottomHeight: clampBottomHeight(prefs.bottomHeight),
     };

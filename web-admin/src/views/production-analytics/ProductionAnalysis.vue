@@ -8,13 +8,14 @@ import { CompatAlert, CompatButton, CompatDatePicker, CompatEmpty, CompatOption,
  * KPI 行保留 Java 路径 (MoM 对比数据 gold 无法提供).
  * gold_read_cache 由 Python 层自动处理，前端无需额外操作。
  */
-import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, inject, watch } from 'vue';
 import { useProductionFeedback } from '@/views/production/productionFeedback';
 const { notify } = useProductionFeedback();
 import echarts from '@/utils/echarts';
 import { useAuthStore } from '@/store/modules/auth';
 import { getProductionDashboard, type KPIItem, type ProductionDashboard } from '@/api/productionAnalytics';
 import { useExternalProduction, useProductionDateScope, useProductionGold } from '@/composables/useProductionGold';
+import { explicitNativeBiSource } from '@/composables/useFixedBiSource';
 import ChartInsight from '@/views/smart-bi/components/ChartInsight.vue';
 import { useChartInsight } from '@/composables/useChartInsight';
 import type { ChartWithMeta } from '@/views/smart-bi/components/chartInsight';
@@ -36,6 +37,7 @@ const authStore = useAuthStore();
 const factoryId = computed(() => authStore.factoryId);
 
 const { dateRange, configuredSource, initialize: initializeDateScope } = useProductionDateScope(7);
+const nativeSource = inject(explicitNativeBiSource, ref(false));
 
 const shortcuts = [
   { text: '今日', value: () => { const d = new Date(); return [d, d] as [Date, Date]; } },
@@ -57,19 +59,20 @@ const externalDateRange = ref('');
 // ==================== 产品筛选 (B526) ====================
 // 后端 product-cost-compare 一次返回该期全部产品，筛选在前端做 (不改口径、不多发请求)。
 // 只作用于按产品的图和明细表；日产出 / 良品率 / 工序图是全厂合计，没有按产品的日数据。
+const loading = ref(false);
 const selectedProducts = ref<string[]>([]);
 const allProducts = computed(() => gold.productData.value?.products ?? []);
 const productOptions = computed(() => allProducts.value.map(p => ({ value: p.productTypeId, label: productLabel(p) })));
 const filteredProducts = computed(() => filterProducts(allProducts.value, selectedProducts.value));
-watch(allProducts, (products) => {
-  // 换了日期后已不在本期的产品自动去掉，避免「选了却看不到」
+watch([allProducts, loading], ([products, busy]) => {
+  // gold.reset() 会暂时清空产品，等新期间加载完成后再移除已失效的选择。
+  if (busy) return;
   const present = new Set(products.map(p => p.productTypeId));
   const kept = selectedProducts.value.filter(id => present.has(id));
   if (kept.length !== selectedProducts.value.length) selectedProducts.value = kept;
 });
 watch(selectedProducts, () => renderProductChart());
 
-const loading = ref(false);
 let loadRevision = 0;
 
 // ==================== 数据加载 ====================
@@ -99,7 +102,8 @@ async function loadData() {
   gold.reset();
   if (renderTimer) clearTimeout(renderTimer);
   try {
-    await initializeDateScope(factory, current);
+    // 来源页已确认使用本系统时，不再用工厂的黑湖配置覆盖用户选择。
+    if (!nativeSource.value || authStore.factoryType !== 'FACTORY') await initializeDateScope(factory, current);
     if (!current()) return;
     const query = getQueryDates();
     const source = await external.load(query, configuredSource.value || props.forceExternalSource);
@@ -123,7 +127,10 @@ async function loadData() {
 function onDateChange() {
   loadData();
 }
-watch(factoryId, loadData, { flush: 'sync' });
+watch(factoryId, () => {
+  selectedProducts.value = [];
+  loadData();
+}, { flush: 'sync' });
 
 // ==================== Gold 错误提示 ====================
 

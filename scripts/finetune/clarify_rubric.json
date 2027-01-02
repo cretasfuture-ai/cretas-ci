@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "043496d1bca45de868ceb51a447e22fe253680ab",
- "fingerprint": "ba19cbe22f06ad9d34cc66f284cd1962801d548d9acaaf27d1bb82161cfb8fb4",
+ "source_head": "854d5667dccf01c40e2bcbfa384ab4423b6ae3e9",
+ "fingerprint": "58e731edd94a835cb47cf54b744ea096433ee080c01da05a594b9aaa8479d1f0",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -21,7 +21,7 @@
    "label": "NEED_CLARIFY",
    "rule": "候选里有两个以上功能都说得通、含义不同，state 也无法排除其中之一：先问用户要哪一个。",
    "source": [
-    "backend/python/ai/matcher/decision.py:605"
+    "backend/python/ai/matcher/decision.py:617"
    ],
    "brief": "两个以上候选都说得通、含义不同，state 也排除不了 → 问"
   },
@@ -39,7 +39,7 @@
    "label": "NEED_CLARIFY",
    "rule": "功能已经确定，但该功能 intents[*].must_ask 里的参数（必填且无默认值）在当前句和 state 里都拿不到：先问这个参数。只看 must_ask；defaults 和 optional 里的参数缺了不问。",
    "source": [
-    "backend/python/ai/matcher/decision.py:608",
+    "backend/python/ai/matcher/decision.py:620",
     "backend/python/ai/matcher/decision.py:137"
    ],
    "brief": "功能已定，但它的 must_ask 参数在句子和 state 里都没有 → 问；defaults/其余参数缺了不问"
@@ -76,7 +76,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空（系统正在等用户回答这些字段），而当前句没有给出其中任何一个字段的值，只是含糊地催促或重复任务（如“这个先弄一下”“看一下”“帮我处理”），也没有换任务或取消：是 NEED_CLARIFY（继续追问该字段），不是 CHANGE_PARAM——CHANGE_PARAM 要求句子里真的有新参数值。",
    "source": [
-    "backend/python/ai/matcher/decision.py:606",
+    "backend/python/ai/matcher/decision.py:618",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空，句子没给出其中任何字段的值，只是含糊催促/重复任务 → NEED_CLARIFY（不是 CHANGE_PARAM）"
@@ -5224,7 +5224,7 @@
     {
      "param": "period",
      "description": "时间周期：today(今日), week(本周), month(本月), quarter(本季度), year(本年)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:65",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:66",
      "default": "today"
     }
    ],
@@ -5232,19 +5232,19 @@
     {
      "param": "endDate",
      "description": "结束日期，格式: yyyy-MM-dd，如指定则覆盖period参数",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:79"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:80"
     },
     {
      "param": "startDate",
      "description": "开始日期，格式: yyyy-MM-dd，如指定则覆盖period参数",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:72"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:73"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:51"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:52"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:88"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:89"
    ]
   },
   "REPORT_EFFICIENCY": {

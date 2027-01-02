@@ -28,6 +28,9 @@ public interface IntentRecognitionPipelineService {
 
     List<String> phraseCandidateCodes(String userInput, String factoryId);
 
+    IntentMatchResult recognizeAuthorizedRead(String userInput, String factoryId,
+                                              List<AIIntentConfig> reads, Long userId, String userRole);
+
     /**
      * Simple recognition (regex + keyword, no confidence scoring).
      */

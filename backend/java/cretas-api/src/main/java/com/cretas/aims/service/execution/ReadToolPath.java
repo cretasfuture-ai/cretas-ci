@@ -11,6 +11,8 @@ import com.cretas.aims.ai.tool.ToolRegistry;
 import com.cretas.aims.ai.tool.WriteGuardService;
 import com.cretas.aims.ai.tool.gateway.readperm.ToolReadPermissionGate;
 import com.cretas.aims.entity.config.AIIntentConfig;
+import com.cretas.aims.security.InsightPriceAccess;
+import com.cretas.aims.security.PriceSensitive;
 import com.cretas.aims.service.AIIntentService;
 import com.cretas.aims.service.consent.LlmEgressGuard;
 import com.cretas.aims.service.consent.LlmEgressRedactor;
@@ -18,6 +20,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -45,7 +48,7 @@ import java.util.concurrent.TimeoutException;
 /**
  * 读工具新路径 (ARCH-LLM-TOOLS-P2 首批): 「大模型 + 工具调用」选工具并经工具参数填筛选条件。
  *
- * <p>本类只做「选」: 给模型看调用者有权限的清单内读工具 ({@link ReadToolPathCatalog}, 首批 + 第二批), 校验模型的选择。
+ * <p>本类只做「选」: 给模型看调用者有权限的清单内读工具 ({@link ReadToolPathCatalog}), 校验模型的选择。
  * 「执行」不在这里 —— 选中后由流式管线按绑定意图走原有的统一执行入口
  * ({@code executeAndStreamResult → ToolDispatchService.executeWithTool → ToolInvocationEntry}),
  * 意图权限、RBAC、读权限闸、价格 / 工艺保密、审计全部照旧。
@@ -99,6 +102,8 @@ public class ReadToolPath {
     private final ToolRbacEnforcer rbacEnforcer;
     private final WriteGuardService writeGuard;
     private final IntentPermissionGate intentPermissionGate;
+    @Autowired
+    private InsightPriceAccess insightPrices;
     private final AIIntentService intents;
     private final PythonLLMClient llm;
     private final LlmEgressGuard egressGuard;
@@ -221,12 +226,19 @@ public class ReadToolPath {
         for (Map.Entry<String, String> entry : ReadToolPathCatalog.OFFERED.entrySet()) {
             try {
                 ToolExecutor tool = toolRegistry.getExecutor(entry.getKey()).orElse(null);
-                if (tool == null || invisibleReason(tool, principal).isPresent()) {
+                if (tool == null || !entry.getKey().equals(tool.getToolName()) || invisibleReason(tool, principal).isPresent()) {
                     continue;
                 }
                 AIIntentConfig intent = intents.getIntentByCode(factoryId, entry.getValue()).orElse(null);
-                if (intent == null || !entry.getKey().equals(intent.getToolName())
-                        || intentPermissionGate.check(intent, userId, userRole).isDenied()) {
+                if (intent == null || !Boolean.TRUE.equals(intent.getIsActive())
+                        || !entry.getValue().equals(intent.getIntentCode())
+                        || (intent.getFactoryId() != null && !intent.getFactoryId().equals(factoryId))
+                        || !ReadToolPathCatalog.matchesBinding(entry.getKey(), entry.getValue(), intent.getToolName())) {
+                    continue;
+                }
+                var permission = intentPermissionGate.check(intent, userId, userRole);
+                if (permission.isDenied() || (permission.isLegacy() && ReadToolPathCatalog.SALES_INTENT.equals(entry.getValue())
+                        && !intents.hasPermission(factoryId, entry.getValue(), userRole))) {
                     continue;
                 }
                 visible.add(new Offered(tool, intent));
@@ -249,6 +261,20 @@ public class ReadToolPath {
         }
         if (!rbacEnforcer.isAllowed(tool, principal)) {
             return Optional.of("RBAC_DENIED");
+        }
+        String name = tool.getToolName();
+        if (ReadToolPathCatalog.SALES_INTENT.equals(ReadToolPathCatalog.OFFERED.get(name))) {
+            String factoryId = (String) principal.get("factoryId");
+            if (ToolExecutionAdmission.toolDisabled(toolRegistry, factoryId, name)) {
+                return Optional.of("TOOL_DISABLED");
+            }
+            // Module read alone (e.g. viewer) does not grant access to report amounts.
+            String spec = ReadToolPathCatalog.SHIPPED_PROFIT.equals(name)
+                    ? PriceSensitive.FINANCE : PriceSensitive.SALES_OR_FINANCE;
+            if (insightPrices == null || !insightPrices.check(factoryId, (Long) principal.get("userId"),
+                    (String) principal.get("userRole"), spec)) {
+                return Optional.of("PRICE_ACCESS_DENIED");
+            }
         }
         return Optional.empty();
     }
@@ -464,7 +490,15 @@ public class ReadToolPath {
                 return Decision.fallback(Reason.MISSING_REQUIRED);
             }
         }
-        return Decision.selected(chosen.tool(), chosen.intent(), arguments);
+        AIIntentConfig intent = chosen.intent();
+        if (!name.equals(intent.getToolName())) {
+            // Unified dispatch uses intent.toolName. Bind the checked group member for this turn only.
+            AIIntentConfig turn = new AIIntentConfig();
+            BeanUtils.copyProperties(intent, turn);
+            turn.setToolName(name);
+            intent = turn;
+        }
+        return Decision.selected(chosen.tool(), intent, arguments);
     }
 
     static boolean isIdentityKey(String key) {

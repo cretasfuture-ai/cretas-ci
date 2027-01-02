@@ -1,6 +1,8 @@
 package com.cretas.aims.service.execution;
 
 import com.cretas.aims.ai.tool.ToolExecutor;
+import com.cretas.aims.ai.tool.ToolAccessModes;
+import com.cretas.aims.ai.catalog.FactoryIntentCatalog;
 import com.cretas.aims.ai.tool.ToolRegistry;
 import com.cretas.aims.ai.tool.WriteGuardService;
 import com.cretas.aims.dto.ai.IntentExecuteResponse;
@@ -10,6 +12,7 @@ import com.cretas.aims.service.intent.FrontlineAiWriteGrantService;
 import com.cretas.aims.service.intent.FrontlineReadAudience;
 import com.cretas.aims.service.intent.IntentAccessModeFilter;
 import com.cretas.aims.service.intent.IntentConfigManagementService;
+import com.cretas.aims.service.intent.impl.IntentConfigManagementServiceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -20,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Set;
 
@@ -49,6 +53,31 @@ public class ClarificationCandidateService {
             "CONTEXT_CONTINUE", "CONTINUE_LAST_OPERATION", "SYSTEM_RESUME_LAST_ACTION",
             "PAGINATION_NEXT", "PAGINATION_PREVIOUS", "NAVIGATION_NEXT_PAGE", "NAVIGATION_PREVIOUS_PAGE");
     private static final String MODE_READ = "READ";
+
+    /** Use one factory snapshot and persistence context for the whole decision, never a cross-user cache. */
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public List<AIIntentConfig> visibleReads(String factoryId, Long userId, String role, Set<String> permissions) {
+        DomainResolution domain = resolveFactoryDomain(factoryId);
+        if (!hasIdentity(factoryId, userId, role) || domain.failed() || toolRegistry == null) return List.of();
+        var byCode = new LinkedHashMap<String, AIIntentConfig>();
+        for (AIIntentConfig row : configService.getAllIntents(factoryId)) {
+            if (row.getFactoryId() == null) byCode.putIfAbsent(row.getIntentCode(), row);
+            else if (factoryId.equals(row.getFactoryId())) byCode.put(row.getIntentCode(), row);
+        }
+        return byCode.values().stream()
+                .filter(row -> Boolean.TRUE.equals(row.getIsActive()) && row.getDeletedAt() == null)
+                .filter(row -> domainAllowed(row, domain.domain()) && modeAllowed(row, factoryId, MODE_READ))
+                .filter(row -> {
+                    String required = row.getRequiredPermission();
+                    if (required == null || required.isBlank()) {
+                        return IntentConfigManagementServiceImpl.checkRolePermission(row, role);
+                    }
+                    return permissions == null ? permissionDenial(row, factoryId, userId, role).isEmpty()
+                            : IntentPermissionGate.splitCodes(required).stream().anyMatch(permissions::contains);
+                })
+                .filter(row -> toolGateDenial(row, factoryId, userId, role, java.util.Optional.empty(), true).isEmpty())
+                .toList();
+    }
 
     private final IntentConfigManagementService configService;
     private final IntentPermissionGate permissionGate;
@@ -589,7 +618,7 @@ public class ClarificationCandidateService {
                 || config.getToolName() == null || config.getToolName().isBlank())) {
             return permission;
         }
-        return toolGateDenial(config, factoryId, userId, userRole, permission);
+        return toolGateDenial(config, factoryId, userId, userRole, permission, false);
     }
 
     /**
@@ -602,7 +631,8 @@ public class ClarificationCandidateService {
      * ⇒ 不出这个选项 (2026-10-06: 此前按钮照出, 点了才被 #939 的门拒绝)。
      */
     private java.util.Optional<Denial> toolGateDenial(AIIntentConfig config, String factoryId, Long userId,
-                                                     String userRole, java.util.Optional<Denial> intentDenial) {
+                                                     String userRole, java.util.Optional<Denial> intentDenial,
+                                                     boolean readSelection) {
         try {
             ToolExecutor tool = null;
             String toolName = config.getToolName();
@@ -631,7 +661,7 @@ public class ClarificationCandidateService {
             }
             // 只有 tool_name 为空才走显式 Skill (IntentExecutionOrchestrator 3.5); 配了但没注册的工具上面已不出
             if (toolName == null || toolName.isBlank()) {
-                java.util.Optional<String> skillRefusal = skillGateRefusal(config, factoryId, userId, userRole);
+                java.util.Optional<String> skillRefusal = skillGateRefusal(config, factoryId, userId, userRole, readSelection);
                 if (skillRefusal.isPresent()) {
                     return Denial.permission(skillRefusal.get());
                 }
@@ -654,9 +684,11 @@ public class ClarificationCandidateService {
      * 权限预检判 —— 预检会拒 ⇒ 不出按钮 (#1747 终审 M2: viewer 的候选里出现「今日客户跟进」, 点了 Skill 整个被拒)。
      * 没有对应 Skill ⇒ 执行期不会跑任何工具, 不按此过滤。Skill 存在但预检器缺失 ⇒ fail-closed。
      */
-    private java.util.Optional<String> skillGateRefusal(AIIntentConfig config, String factoryId, Long userId, String userRole) {
+    private java.util.Optional<String> skillGateRefusal(AIIntentConfig config, String factoryId, Long userId,
+                                                        String userRole, boolean readSelection) {
+        boolean required = readSelection && FactoryIntentCatalog.skillName(config.getIntentCode()) != null;
         if (skillRegistry == null) {
-            return java.util.Optional.empty();
+            return required ? java.util.Optional.of("Skill 权限预检不可用") : java.util.Optional.empty();
         }
         String skillName = DynamicToolSelectionService.intentCodeToSkillName(config.getIntentCode());
         if (skillName == null || skillName.isBlank()) {
@@ -664,7 +696,11 @@ public class ClarificationCandidateService {
         }
         com.cretas.aims.dto.skill.SkillDefinition skill = skillRegistry.getSkillForFactory(factoryId, skillName);
         if (skill == null || !skill.isEnabled()) {
-            return java.util.Optional.empty();
+            return required ? java.util.Optional.of("Skill 不可用") : java.util.Optional.empty();
+        }
+        if (readSelection && ToolAccessModes.resolveSkill(skill, name -> toolRegistry.getExecutor(name).orElse(null))
+                != ToolExecutor.AccessMode.READ) {
+            return java.util.Optional.of("非只读 Skill");
         }
         return skillPermissionRefusal(skill, factoryId, userId, userRole);
     }

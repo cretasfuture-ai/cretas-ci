@@ -18,6 +18,29 @@ CATALOG = json.loads((Path(decision.__file__).resolve().parents[1] / "data" / "f
 BY_CODE = {r["intent_code"]: r for r in CATALOG["canonical_intents"]}
 
 
+@pytest.mark.parametrize(("question", "code", "scope"), [
+    ("本月原料入库重量", "INVENTORY_INBOUND_PERIOD_SUMMARY", "原料入库重量"),
+    ("本月成品入库总重量", "INVENTORY_INBOUND_PERIOD_SUMMARY", "成品入库总重量"),
+    ("本月原料入库批次列表", "MATERIAL_BATCH_QUERY", "原料入库批次列表"),
+    ("牛腩还剩多少", "MATERIAL_BATCH_QUERY", "还剩多少"),
+    ("抄码品称重汇总", "ABACA_WEIGHT_SUMMARY", "逐箱称重"),
+    ("成品入库单确认了吗", "WAREHOUSE_FINISHED_GOODS_RECEIPT_STATUS", "入库确认进度"),
+])
+def test_b291_competing_options_keep_distinct_scopes_in_short_and_full_prompts(question, code, scope):
+    from ai.factory_catalog import project_reclassified_row
+
+    codes = ["INVENTORY_INBOUND_PERIOD_SUMMARY", "MATERIAL_BATCH_QUERY", "ABACA_WEIGHT_SUMMARY",
+             "WAREHOUSE_FINISHED_GOODS_RECEIPT_STATUS"]
+    rows = [project_reclassified_row(dict(BY_CODE[c], description="旧描述")) for c in codes[:3]]
+    rows.append(BY_CODE[codes[-1]])
+    for texts in ([row["description"] for row in rows], decision._local_labels(rows),
+                  [decision._catalog_line(row) for row in rows],
+                  [decision.intent_text(row)[:60] for row in rows]):
+        assert [c for c, text in zip(codes, texts) if scope in text] == [code]
+    prompt = decision.build_choice_messages(question, "factory_super_admin", rows)[1]["content"]
+    assert question in prompt and f"{code}：{decision.intent_text(rows[codes.index(code)])[:60]}" in prompt
+
+
 @pytest.mark.parametrize("code", B275_CODES)
 def test_outline_targets_a_live_catalog_intent(code):
     assert code in BY_CODE and BY_CODE[code].get("is_active", True) is True

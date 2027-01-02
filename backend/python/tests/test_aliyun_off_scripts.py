@@ -108,6 +108,11 @@ def test_cli_refuses_before_io(job, tmp_path):
         env["PYTHONPATH"] = str(PYTHON)
         command = [sys.executable, "-c", RUN_JOB, *job.split()]
     result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, timeout=15)
+    if job == "backend/python/scripts/probe_llm_registry.py":
+        assert result.returncode == 0
+        assert b"skipped Aliyun" in result.stdout
+        assert result.stderr == b""
+        return
     if job in CRON_JOBS:
         assert result.returncode == 0
         assert result.stdout.splitlines() == [b"DISABLED: aliyun off by decision 2026-12-12"]

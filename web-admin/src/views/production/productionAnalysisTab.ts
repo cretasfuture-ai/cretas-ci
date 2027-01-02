@@ -20,7 +20,7 @@
  * 合并成一个入口后, 路由级 meta 只能挂一份 —— 用 modulesAny:['production','analytics']
  * (路由级放宽为「二者居一」, 父级 /production 组本身已强制要求 production, 所以这不
  * 会让任何原本进不了 /production 组的人多得到访问权), 而**業态门控保留在组件里**:
- * 生产数据分析也向已确认有外部生产来源的工厂开放。其余两个 analytics tab
+ * 生产数据分析也向本系统工厂和已确认有外部生产来源的租户开放。其余两个 analytics tab
  * 继续使用原有业态门控。
  */
 export type ProductionAnalysisTab =
@@ -54,9 +54,11 @@ export function canSeeFactoryTypeGatedTabs(factoryType: string | null | undefine
 
 export function canSeeProductionDataAnalysis(
   factoryType: string | null | undefined,
-  hasExternalSource: boolean,
+  hasExternalSource: boolean | null,
 ): boolean {
-  return canSeeFactoryTypeGatedTabs(factoryType) || hasExternalSource;
+  // null 表示来源仍在核实或核实失败，不能据此打开本系统数据。
+  return canSeeFactoryTypeGatedTabs(factoryType) || hasExternalSource === true
+    || (factoryType === 'FACTORY' && hasExternalSource === false);
 }
 
 /**
@@ -65,7 +67,7 @@ export function canSeeProductionDataAnalysis(
 export function resolveProductionAnalysisTab(
   query: Record<string, unknown> | null | undefined,
   factoryType?: string | null,
-  hasExternalSource = false,
+  hasExternalSource: boolean | null = false,
 ): ProductionAnalysisTab {
   const t = query?.tab;
   if (!PRODUCTION_ANALYSIS_TABS.includes(t as ProductionAnalysisTab)) {

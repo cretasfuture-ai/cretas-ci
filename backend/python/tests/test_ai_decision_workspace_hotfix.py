@@ -554,9 +554,9 @@ def test_b879_concurrent_route_failure_state_is_isolated(monkeypatch):
     assert "degraded" not in normal.json()
 
 
-def test_defaults_intent_testclient_keeps_workspace_and_action(prod_1357, monkeypatch):
-    for key in ("LLM_ALIYUN_ENABLED", "LLM_ALIYUN_DECISION_ENABLED"):
-        monkeypatch.delenv(key, raising=False)
+def test_decision_opt_in_keeps_workspace_and_action(prod_1357, monkeypatch):
+    monkeypatch.delenv("LLM_ALIYUN_ENABLED", raising=False)
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     inner = prod_1357(Measured47())
     response = _post_match(monkeypatch, "查库存")
     assert response.json()["data"]["bestMatch"]["intentCode"] == "INVENTORY_QUERY"
@@ -815,8 +815,11 @@ def test_glm_choice_route(prod_1357, monkeypatch, caplog, case):
     monkeypatch.setitem(llm_router._SAFE_MODELS, (account, model), policy[1])
 
     monkeypatch.setenv("LLM_ALIYUN_ENABLED", "0")
-    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1" if case == "404" else "0")
     local_only = case == "off" or case.startswith("local_")
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "0" if local_only else "1")
+    if case != "404":
+        monkeypatch.delenv("LLM_ALIYUN_DECISION_URL")
+        monkeypatch.delenv("LLM_ALIYUN_C_DECISION_URL")
     monkeypatch.setenv("AI_DECISION_GLM_ENABLED", "0" if local_only else "1")
     monkeypatch.setenv("AI_DECISION_ACTION_PRIMARY", "b" if case == "primary" else "qwen")
     caplog.set_level("INFO", logger=fc.logger.name)
@@ -845,7 +848,7 @@ def test_glm_choice_route(prod_1357, monkeypatch, caplog, case):
         (name, question), = json.loads(text)["questions"].items()
         account = _owner({"Authorization": req.headers["authorization"]}) if model == "glm-5.4" else "local"
         sent.append((name, account, body))
-        if case in ("403", "429") and account == "aliyun_a_vl":
+        if name == "intent" and case in ("403", "429") and account == "aliyun_a_vl":
             return httpx.Response(int(case), json=FREE_TIER_EXHAUSTED)
         win = WINNER[name]
         probs = {k: float(k == win) for k in question["criteria"]}
@@ -864,7 +867,7 @@ def test_glm_choice_route(prod_1357, monkeypatch, caplog, case):
             if case == "sum":
                 probs[win] = .4
         content = json.dumps({"probabilities": probs})
-        if case == "malformed" and account != "local":
+        if name == "intent" and case == "malformed" and account != "local":
             content = "ORDER_LIST"
         return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
 

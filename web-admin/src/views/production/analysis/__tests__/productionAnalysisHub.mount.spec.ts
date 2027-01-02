@@ -19,6 +19,8 @@ vi.mock('@/views/production/productionFeedback', () => ({
   }),
 }));
 vi.mock('echarts-wordcloud', () => ({}));
+vi.mock('@/views/smart-bi/components/analysis/AnalysisChatPanel.vue', () => ({ default: { template: '<div />' } }));
+vi.mock('@/views/smart-bi/BlacklakeFixedBoard.vue', () => ({ default: { template: '<div class="external-board" />' } }));
 vi.mock('@/views/analytics/analyticsFeedback', () => ({
   useAnalyticsFeedback: () => ({
     notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
@@ -34,19 +36,23 @@ const routerPush = vi.fn();
 
 vi.mock('vue-router', () => ({
   useRoute: () => mockRoute,
-  useRouter: () => ({ replace: routerReplace, push: routerPush, resolve: (path: string) => ({ path, matched: [], meta: {} }) }),
+  useRouter: () => ({ replace: routerReplace, push: routerPush, resolve: (path: string) => ({
+    path, matched: [{ path }], meta: { modulesAny: ['production', 'analytics'] },
+  }) }),
 }));
 
 let mockFactoryType: string = 'LOGISTICS';
 let mockFactoryId = 'LIUSHANMEN';
 vi.mock('@/store/modules/auth', () => ({
-  useAuthStore: () => ({ factoryId: mockFactoryId, factoryType: mockFactoryType, hasRole: () => false }),
+  useAuthStore: () => ({ factoryId: mockFactoryId, factoryType: mockFactoryType, currentRole: 'factory_super_admin', hasRole: () => false }),
 }));
 
+const canAccess = vi.fn();
 vi.mock('@/store/modules/permission', () => ({
   usePermissionStore: () => ({
     canWrite: () => true,
-    canAccess: () => true,
+    canAccess,
+    canAccessSmartBI: () => true,
     canViewPrice: true,
   }),
 }));
@@ -64,6 +70,7 @@ vi.mock('@/api/smartbi/common', async importOriginal => ({
 }));
 
 import ProductionAnalysisHub from '../index.vue';
+import SmartBiProductionCost from '@/views/smart-bi/SmartBiProductionCost.vue';
 import ProductionReport from '@/views/analytics/production-report/index.vue';
 import PAProduction from '@/views/production-analytics/ProductionAnalysis.vue';
 import BomAchievement from '@/views/production/BomAchievementView.vue';
@@ -84,8 +91,12 @@ const blacklakeSnapshot: ExternalProductionData = {
   rows: [],
 };
 const externalSource = { success: true, data: blacklakeSnapshot, message: '' };
+const nativeProducts = { success: true, data: { products: [
+  { productTypeId: 'PT-A', productName: '卤猪蹄', totalActualQty: 1200, batchCount: 6 },
+] } };
 
 beforeEach(() => {
+  canAccess.mockReturnValue(true);
   apiGet.mockReset();
   apiPost.mockReset();
   routerReplace.mockReset();
@@ -106,12 +117,59 @@ function mountHub() {
   return mount(ProductionAnalysisHub, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
 }
 
-describe('production comparison tab localization', () => {
+describe('SmartBI 生产与成本 → 生产数据分析', () => {
+  function mountProductionCost(external = false) {
+    mockRoute.query = { tab: 'data-analysis' };
+    pythonFetch.mockImplementation(async (path: string) => {
+      if (path.includes('/product-cost-compare?')) return nativeProducts;
+      return external && path.includes('/external-production') ? externalSource : noExternalSource;
+    });
+    return mount(SmartBiProductionCost, {
+      global: { plugins: [ElementPlus], stubs: nuxtPilotStubs },
+    });
+  }
+
+  it.each([false, true])('FACTORY 本系统可按产品筛选（有黑湖配置 %s）', async external => {
+    mockFactoryType = 'FACTORY';
+    const wrapper = mountProductionCost(external);
+    try {
+      await flushPromises();
+      if (external) {
+        expect(wrapper.find('.external-board').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="production-product-filter"]').exists()).toBe(false);
+        expect(apiGet).not.toHaveBeenCalled();
+        wrapper.getComponent({ name: 'CompatRadioGroup' }).vm.$emit('update:modelValue', true);
+      }
+      await vi.waitFor(() => expect(wrapper.find('[data-testid="production-product-filter"]').exists()).toBe(true));
+      expect(wrapper.get('[data-testid="production-product-filter"]').text()).toContain('卤猪蹄');
+      expect(wrapper.find('[data-testid="page-ai-toggle"]').exists()).toBe(true);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it.each([['FACTORY', false], ['RESTAURANT', true]] as const)('%s 受限时不加载本系统分析', async (type, allowed) => {
+    mockFactoryType = type;
+    canAccess.mockReturnValue(allowed);
+    const wrapper = mountProductionCost();
+    try {
+      await flushPromises();
+      expect(canAccess).toHaveBeenCalled();
+      expect(wrapper.findComponent(PAProduction).exists()).toBe(false);
+      expect(apiGet).not.toHaveBeenCalled();
+      expect(pythonFetch.mock.calls.some(([path]) => path.includes('/product-cost-compare?'))).toBe(false);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+});
+
+describe('production analysis tab localization', () => {
   it.each([
-    ['zh-CN', ['BOM用量对比', '工序投入产出对比', '人效双口径对比']],
-    ['en-US', ['BOM usage comparison', 'Input quantity vs. output quantity by production step', 'Labor productivity by two measures']],
-    ['it-IT', ['Confronto dei consumi della distinta base', 'Quantità in ingresso e quantità prodotta per fase di produzione', 'Produttività del lavoro secondo due criteri']],
-  ])('renders the three comparison tabs in %s', async (locale, expected) => {
+    ['zh-CN', ['生产数据分析', 'BOM用量对比', '工序投入产出对比', '人效双口径对比']],
+    ['en-US', ['Production data analysis', 'BOM usage comparison', 'Input quantity vs. output quantity by production step', 'Labor productivity by two measures']],
+    ['it-IT', ['Analisi dei dati di produzione', 'Confronto dei consumi della distinta base', 'Quantità in ingresso e quantità prodotta per fase di produzione', 'Produttività del lavoro secondo due criteri']],
+  ])('renders the four native factory tabs in %s', async (locale, expected) => {
     await loadLocaleModule('production');
     i18n.global.locale.value = locale;
     mockFactoryType = 'FACTORY';
@@ -274,17 +332,19 @@ describe('生产分析 hub —— 6 个视角逐一挂载真实子页面 (LIUSHA
     wrapper.unmount();
   });
 
-  it.each(['F006', 'FOOD_0000_001'])('FACTORY %s 无来源时保留三个标签，数据分析深链回落到 BOM', async factoryId => {
+  it.each(['F006', 'FOOD_0000_001'])('FACTORY %s 无外部来源时数据分析深链可按产品筛选', async factoryId => {
     mockFactoryType = 'FACTORY';
     mockFactoryId = factoryId;
+    localStorage.setItem('cretas_user', JSON.stringify({ factoryId }));
+    pythonFetch.mockImplementation(async (path: string) => path.includes('/product-cost-compare?') ? nativeProducts : noExternalSource);
     mockRoute.query = { tab: 'data-analysis' };
     const wrapper = mountHub();
     await flushPromises();
     const outerHeader = wrapper.find('[role="tablist"]');
     const labels = outerHeader.findAll('[role="tab"]').map((n) => n.text());
-    expect(labels).toEqual(['BOM用量对比', '工序投入产出对比', '人效双口径对比']);
-    expect(wrapper.get('[role="tab"][data-value="bom-achievement"]').attributes('aria-selected')).toBe('true');
-    expect(wrapper.findComponent(PAProduction).exists()).toBe(false);
+    expect(labels).toEqual(['生产数据分析', 'BOM用量对比', '工序投入产出对比', '人效双口径对比']);
+    expect(wrapper.get('[role="tab"][data-value="data-analysis"]').attributes('aria-selected')).toBe('true');
+    expect(wrapper.get('[data-testid="production-product-filter"]').text()).toContain('卤猪蹄');
     expect(wrapper.find('.external-source-warning').exists()).toBe(false);
     wrapper.unmount();
   });
@@ -304,7 +364,7 @@ describe('生产分析 hub —— 6 个视角逐一挂载真实子页面 (LIUSHA
     wrapper.unmount();
   });
 
-  it('🔴 RESTAURANT 业态: 同 FACTORY, 3 个 analytics 系 tab 的 pane 不出现', async () => {
+  it('RESTAURANT 无外部来源时仍只有三个对比页签', async () => {
     mockFactoryType = 'RESTAURANT';
     mockRoute.query = { tab: 'bom-achievement' };
     const wrapper = mountHub();

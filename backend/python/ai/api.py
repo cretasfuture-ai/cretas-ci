@@ -142,7 +142,8 @@ async def _do_match(
 
     # B355-S1A: 请求带了 Java 验过的上传源才多一个 UPLOAD_ANALYSIS 候选 (读能力, 读写过滤之后加, 不是写意图);
     # 没带 = 候选集与改动前逐字相同。选不选由决策层定, 这里不判句子。
-    upload_candidate = body.uploadSource is not None and allowed_reads is None
+    # Initial READ includes the allowlist too. A verified upload is synthetic and cannot be in the DB catalog.
+    upload_candidate = body.uploadSource is not None and (allowed_reads is None or (body.mode or "").upper() == "READ")
     if upload_candidate:
         from ai.upload_candidate import has_upload_candidate, upload_analysis_row
         if not has_upload_candidate(visible_rows):
@@ -187,7 +188,9 @@ async def _orchestrate(orchestrator, body, visible_rows, allowed_reads, upload_c
         # PR-4: 业务域表版本, 决策层按它决定要不要按业务域缩小候选
         catalog_version=body.catalogVersion,
         **({"phrase_candidate_codes": body.phraseCandidateCodes} if body.phraseCandidateCodes else {}),
-        **({"require_decision": True} if body.requireDecision or allowed_reads is not None else {}),
+        # Java explicitly requires a decision on retry. Initial READ may still use an admitted exact match.
+        **({"require_decision": True} if body.requireDecision or (
+            allowed_reads is not None and (body.mode or "").upper() != "READ") else {}),
         **({"upload_candidate": True} if upload_candidate else {}),
         **({"write_options": write_options} if write_options is not None else {}),
         **({"mode": body.mode} if body.mode else {}),

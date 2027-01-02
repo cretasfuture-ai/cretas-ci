@@ -200,6 +200,8 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "REPORT_EFFICIENCY": "某一时段（昨天、本周）的效率报表；跨时期对比用效率对比。",
     "SHIPMENT_CREATE": "新建发货单：登记客户、产品、数量；按订单确认发货用确认发货。",
     "SHIPMENT_CONFIRM_CREATE": "按销售订单确认发货并建发货单；说确认发货、按订单发货时选它。",
+    "INVENTORY_INBOUND_PERIOD_SUMMARY": "按期间汇总原料入库重量、成品入库总重量或入库批次数，无需批次号。",
+    "ABACA_WEIGHT_SUMMARY": "仅查单个抄码品批次的逐箱称重汇总，需要批次号或批次 ID。",
     "MATERIAL_BATCH_QUERY": "按品名查原料或批次还剩多少（含包装材料）及库存金额排名。能定位就直接查询即可。",
     "REPORT_FINISHED_GOODS_STOCK": "仅汇总全厂已制成产品的库存、可用及冻结数量，不支持按指定品名筛选。",
     # B883: WORK_PROCESS_TASK_COMPLETE 原描述含「报工」「产量」而 REPORT_PRODUCTION 未提及, 易把产量统计误判为写操作。
@@ -406,7 +408,7 @@ _LOCAL_SCOPE = {
     "ATTENDANCE_MONTHLY": "个人整月考勤统计，汇总出勤与缺勤天数、迟到早退次数和加班时长",
     "REPORT_INVENTORY": "当前原料库存汇总、库存金额与总货值、库龄和周转",
     "REPORT_FINISHED_GOODS_STOCK": "成品仓现有、可用、冻结的成品数量",
-    "MATERIAL_BATCH_QUERY": "查原辅料或包装材料余量、批次明细、库存金额排名",
+    "MATERIAL_BATCH_QUERY": "查原料入库批次列表、原辅料或包装材料还剩多少、库存金额排名",
     "MATERIAL_LOW_STOCK_ALERT": "仓库安全库存预警，只看余量和安全线，不提供补货建议",
     "STOCK_ALERT": "物料短缺量、建议补货数量，采购计划补货清单",
     "LINEAGE_QUERY": "原料批次谱系关系、上游各批次及下游生产批次和客户影响范围",
@@ -767,17 +769,15 @@ def local_first_decision_enabled() -> bool:
     """Whether intent choice and action decision try local qwen4:35b-a3b before cloud/Luna APIs.
 
     Explicit ``AI_DECISION_LOCAL_FIRST=1|0`` always wins. Otherwise enabled automatically
-    when ``LLM_LOCAL_CANADA_MODEL=qwen4:35b-a3b`` and ``LLM_LOCAL_CANADA_API_KEY`` is set.
+    when either Canada model setting selects qwen4 and its key is set.
     """
     raw = os.environ.get("AI_DECISION_LOCAL_FIRST", "").strip().lower()
     if raw in ("1", "true", "yes", "on"):
         return True
     if raw in ("0", "false", "no", "off"):
         return False
-    return (
-        os.environ.get("LLM_LOCAL_CANADA_MODEL", "").strip() == "qwen4:35b-a3b"
-        and bool(os.environ.get("LLM_LOCAL_CANADA_API_KEY", "").strip())
-    )
+    from common.llm_router import local_qwen4_configured
+    return local_qwen4_configured() and bool(os.environ.get("LLM_LOCAL_CANADA_API_KEY", "").strip())
 
 
 class DecisionMatcher:
@@ -810,7 +810,7 @@ class DecisionMatcher:
                     *, free_logprobs_only: bool = False) -> Dict[str, Any]:
         from common.llm_metrics import llm_caller_context  # type: ignore
         from common.llm_redactor import utterance_egress  # type: ignore
-        from common.llm_router import SLOT, call_chain, local_decision_logprobs  # type: ignore
+        from common.llm_router import SLOT, call_chain  # type: ignore
 
         # 按原话识别意图: 外发只抹号码, 不认公司名人名 (与 Java LlmEgressGuard.utterance 一致)
         # CALL_BUDGET: 调用方这一步还剩多少时间 (目的这一步的截止时间); 没设 = 整份 timeout_s。
@@ -818,8 +818,7 @@ class DecisionMatcher:
         left = CALL_BUDGET.get()
         budget = self.timeout_s if left is None else min(self.timeout_s, left)
         with llm_caller_context("ai_decision"), utterance_egress():
-            route = {"chain": ["local_canada"]} if payload.get("logprobs") and local_decision_logprobs() else {}
-            return await call_chain(SLOT.DECISION, payload, timeout=budget, **route,
+            return await call_chain(SLOT.DECISION, payload, timeout=budget,
                                     total_timeout=budget, body_validator=body_validator,
                                     content_validator=content_validator,
                                     free_decision_logprobs_only=free_logprobs_only)
@@ -1123,7 +1122,7 @@ class DecisionMatcher:
                         history: Optional[List[Dict[str, Any]]] = None) -> Optional[List[str]]:
         from common.stage_decision import requested
         stage = requested()
-        if not stage:
+        if not stage and not local_first_decision_enabled():
             native = await self._shortlist_native(query, role, visible, history)
             if native is not None:
                 return native
@@ -1336,7 +1335,7 @@ class DecisionMatcher:
                                        call_decision_choice, decision_choice_available)
 
         from common.llm_router import decision_cloud_enabled
-        native = decision_choice_available()
+        native = not local_first_decision_enabled() and decision_choice_available()
         use_choice = not decision_cloud_enabled() or aliyun_decision_enabled()
         if len(rows) < 2 or not (native or use_choice):
             return None
@@ -1384,7 +1383,7 @@ class DecisionMatcher:
 
         if not read_rows:
             return None
-        native = decision_choice_available()
+        native = not local_first_decision_enabled() and decision_choice_available()
         use_choice = not decision_cloud_enabled() or aliyun_decision_enabled()
         if not (native or use_choice):
             return None

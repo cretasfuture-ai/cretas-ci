@@ -195,6 +195,7 @@ async def _qwen_fails(self, payload, body_validator=None, content_validator=None
 
 @pytest.fixture
 def luna_on(monkeypatch, egress_as_factory_request):
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     monkeypatch.setattr(llm_router, "decision_choice_enabled", lambda: True)
 
 
@@ -243,6 +244,7 @@ def test_luna_answers_no_fallback_counted(monkeypatch, luna_on):
 
 
 def test_luna_not_configured_is_not_a_fallback(monkeypatch, egress_as_factory_request):
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     monkeypatch.setattr(llm_router, "decision_choice_enabled", lambda: False)
     monkeypatch.setattr(DecisionMatcher, "_call", _qwen_ok)
     req_before = _v("intent_decision_luna_requests_total")

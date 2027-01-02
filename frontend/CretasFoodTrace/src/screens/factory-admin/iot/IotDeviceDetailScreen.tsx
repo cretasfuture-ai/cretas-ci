@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Icon } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import scaleApiClient, {
   ScaleDevice,
   ScaleProtocol,
@@ -34,6 +35,7 @@ type NavigationProp = NativeStackNavigationProp<IotStackParamList, 'IotDeviceDet
 type ScreenRouteProp = RouteProp<IotStackParamList, 'IotDeviceDetail'>;
 
 export function IotDeviceDetailScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ScreenRouteProp>();
   const { deviceId } = route.params;
@@ -73,11 +75,11 @@ export function IotDeviceDetailScreen() {
       });
     } catch (err) {
       console.error('加载设备详情失败:', err);
-      setError('加载设备详情失败');
+      setError(t('iotDeviceDetail.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [deviceId]);
+  }, [deviceId, t]);
 
   useEffect(() => {
     loadData();
@@ -95,12 +97,12 @@ export function IotDeviceDetailScreen() {
       };
 
       await scaleApiClient.updateScaleDevice(device.id, updateData);
-      Alert.alert('成功', '设备信息已更新');
+      Alert.alert(t('iotDeviceDetail.alerts.successTitle'), t('iotDeviceDetail.alerts.updateSuccess'));
       setIsEditing(false);
       loadData();
     } catch (err) {
       console.error('保存失败:', err);
-      Alert.alert('错误', '保存失败，请重试');
+      Alert.alert(t('iotDeviceDetail.alerts.errorTitle'), t('iotDeviceDetail.alerts.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -112,11 +114,11 @@ export function IotDeviceDetailScreen() {
     try {
       setSaving(true);
       await scaleApiClient.bindProtocol(device.id, protocolId);
-      Alert.alert('成功', '协议绑定成功');
+      Alert.alert(t('iotDeviceDetail.alerts.successTitle'), t('iotDeviceDetail.alerts.bindSuccess'));
       loadData();
     } catch (err) {
       console.error('绑定协议失败:', err);
-      Alert.alert('错误', '绑定协议失败');
+      Alert.alert(t('iotDeviceDetail.alerts.errorTitle'), t('iotDeviceDetail.alerts.bindFailed'));
     } finally {
       setSaving(false);
     }
@@ -124,22 +126,22 @@ export function IotDeviceDetailScreen() {
 
   const handleDelete = () => {
     Alert.alert(
-      '确认删除',
-      '确定要删除该设备吗？此操作不可撤销。',
+      t('iotDeviceDetail.alerts.confirmDeleteTitle'),
+      t('iotDeviceDetail.alerts.confirmDeleteMessage'),
       [
-        { text: '取消', style: 'cancel' },
+        { text: t('iotDeviceDetail.alerts.cancel'), style: 'cancel' },
         {
-          text: '删除',
+          text: t('iotDeviceDetail.alerts.delete'),
           style: 'destructive',
           onPress: async () => {
             try {
               setSaving(true);
               await scaleApiClient.deleteScaleDevice(deviceId);
-              Alert.alert('成功', '设备已删除');
+              Alert.alert(t('iotDeviceDetail.alerts.successTitle'), t('iotDeviceDetail.alerts.deleteSuccess'));
               navigation.goBack();
             } catch (err) {
               console.error('删除失败:', err);
-              Alert.alert('错误', '删除失败，请重试');
+              Alert.alert(t('iotDeviceDetail.alerts.errorTitle'), t('iotDeviceDetail.alerts.deleteFailed'));
             } finally {
               setSaving(false);
             }
@@ -161,14 +163,15 @@ export function IotDeviceDetailScreen() {
   };
 
   const getStatusLabel = (status: string): string => {
-    const labels: Record<string, string> = {
-      idle: '空闲',
-      active: '运行中',
-      offline: '离线',
-      error: '故障',
-      maintenance: '维护中',
+    const labelKeys: Record<string, string> = {
+      idle: 'iotDeviceDetail.status.idle',
+      active: 'iotDeviceDetail.status.active',
+      offline: 'iotDeviceDetail.status.offline',
+      error: 'iotDeviceDetail.status.error',
+      maintenance: 'iotDeviceDetail.status.maintenance',
     };
-    return labels[status] || status;
+    const key = labelKeys[status];
+    return key ? t(key) : status;
   };
 
   if (loading) {
@@ -176,7 +179,7 @@ export function IotDeviceDetailScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#3182ce" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('iotDeviceDetail.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -187,9 +190,9 @@ export function IotDeviceDetailScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.errorContainer}>
           <Icon source="alert-circle" size={48} color="#e53e3e" />
-          <Text style={styles.errorText}>{error || '设备不存在'}</Text>
+          <Text style={styles.errorText}>{error || t('iotDeviceDetail.notFound')}</Text>
           <TouchableOpacity style={styles.retryButton} onPress={loadData}>
-            <Text style={styles.retryButtonText}>重试</Text>
+            <Text style={styles.retryButtonText}>{t('iotDeviceDetail.retry')}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -202,7 +205,7 @@ export function IotDeviceDetailScreen() {
         {/* 设备基本信息卡片 */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>设备信息</Text>
+            <Text style={styles.cardTitle}>{t('iotDeviceDetail.deviceInfo')}</Text>
             <TouchableOpacity onPress={() => setIsEditing(!isEditing)}>
               <Icon source={isEditing ? 'close' : 'pencil'} size={20} color="#3182ce" />
             </TouchableOpacity>
@@ -211,21 +214,21 @@ export function IotDeviceDetailScreen() {
           {isEditing ? (
             <View style={styles.editForm}>
               <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>设备名称</Text>
+                <Text style={styles.formLabel}>{t('iotDeviceDetail.deviceName')}</Text>
                 <TextInput
                   style={styles.formInput}
                   value={editForm.equipmentName}
                   onChangeText={(text) => setEditForm({ ...editForm, equipmentName: text })}
-                  placeholder="输入设备名称"
+                  placeholder={t('iotDeviceDetail.deviceNamePlaceholder')}
                 />
               </View>
               <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>位置</Text>
+                <Text style={styles.formLabel}>{t('iotDeviceDetail.location')}</Text>
                 <TextInput
                   style={styles.formInput}
                   value={editForm.location}
                   onChangeText={(text) => setEditForm({ ...editForm, location: text })}
-                  placeholder="输入设备位置"
+                  placeholder={t('iotDeviceDetail.locationPlaceholder')}
                 />
               </View>
               <TouchableOpacity
@@ -236,19 +239,19 @@ export function IotDeviceDetailScreen() {
                 {saving ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Text style={styles.saveButtonText}>保存修改</Text>
+                  <Text style={styles.saveButtonText}>{t('iotDeviceDetail.saveChanges')}</Text>
                 )}
               </TouchableOpacity>
             </View>
           ) : (
             <View style={styles.infoList}>
-              <InfoRow icon="tag" label="设备编码" value={device.equipmentCode} />
-              <InfoRow icon="text" label="设备名称" value={device.equipmentName} />
-              <InfoRow icon="map-marker" label="位置" value={device.location || '-'} />
-              <InfoRow icon="barcode" label="序列号" value={device.serialNumber || '-'} />
+              <InfoRow icon="tag" label={t('iotDeviceDetail.deviceCode')} value={device.equipmentCode} />
+              <InfoRow icon="text" label={t('iotDeviceDetail.deviceName')} value={device.equipmentName} />
+              <InfoRow icon="map-marker" label={t('iotDeviceDetail.location')} value={device.location || '-'} />
+              <InfoRow icon="barcode" label={t('iotDeviceDetail.serialNumber')} value={device.serialNumber || '-'} />
               <InfoRow
                 icon="circle"
-                label="状态"
+                label={t('iotDeviceDetail.statusLabel')}
                 value={getStatusLabel(device.status)}
                 valueColor={getStatusColor(device.status)}
               />
@@ -258,49 +261,49 @@ export function IotDeviceDetailScreen() {
 
         {/* IoT 配置卡片 */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>IoT 配置</Text>
+          <Text style={styles.cardTitle}>{t('iotDeviceDetail.iotConfig')}</Text>
           <View style={styles.infoList}>
-            <InfoRow icon="identifier" label="IoT 设备码" value={device.iotDeviceCode || '-'} />
-            <InfoRow icon="antenna" label="MQTT Topic" value={device.mqttTopic || '-'} />
+            <InfoRow icon="identifier" label={t('iotDeviceDetail.iotDeviceCode')} value={device.iotDeviceCode || '-'} />
+            <InfoRow icon="antenna" label={t('iotDeviceDetail.mqttTopic')} value={device.mqttTopic || '-'} />
           </View>
         </View>
 
         {/* 品牌型号卡片 */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>品牌型号</Text>
+          <Text style={styles.cardTitle}>{t('iotDeviceDetail.brandModel')}</Text>
           {device.brandModel ? (
             <View style={styles.infoList}>
-              <InfoRow icon="domain" label="品牌" value={device.brandModel.brandName} />
-              <InfoRow icon="tag" label="型号" value={device.brandModel.modelCode} />
+              <InfoRow icon="domain" label={t('iotDeviceDetail.brand')} value={device.brandModel.brandName} />
+              <InfoRow icon="tag" label={t('iotDeviceDetail.model')} value={device.brandModel.modelCode} />
               {device.brandModel.weightRange && (
-                <InfoRow icon="weight" label="量程" value={device.brandModel.weightRange} />
+                <InfoRow icon="weight" label={t('iotDeviceDetail.weightRange')} value={device.brandModel.weightRange} />
               )}
               {device.brandModel.accuracy && (
-                <InfoRow icon="target" label="精度" value={device.brandModel.accuracy} />
+                <InfoRow icon="target" label={t('iotDeviceDetail.accuracy')} value={device.brandModel.accuracy} />
               )}
             </View>
           ) : (
-            <Text style={styles.emptyText}>未配置品牌型号</Text>
+            <Text style={styles.emptyText}>{t('iotDeviceDetail.brandModelEmpty')}</Text>
           )}
         </View>
 
         {/* 协议配置卡片 */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>通信协议</Text>
+          <Text style={styles.cardTitle}>{t('iotDeviceDetail.protocolTitle')}</Text>
           {device.protocol ? (
             <View style={styles.infoList}>
-              <InfoRow icon="connection" label="协议名称" value={device.protocol.protocolName} />
-              <InfoRow icon="lan-connect" label="连接类型" value={device.protocol.connectionType} />
+              <InfoRow icon="connection" label={t('iotDeviceDetail.protocolName')} value={device.protocol.protocolName} />
+              <InfoRow icon="lan-connect" label={t('iotDeviceDetail.connectionType')} value={device.protocol.connectionType} />
               {device.protocol.frameFormat && (
-                <InfoRow icon="format-align-left" label="帧格式" value={device.protocol.frameFormat} />
+                <InfoRow icon="format-align-left" label={t('iotDeviceDetail.frameFormat')} value={device.protocol.frameFormat} />
               )}
             </View>
           ) : (
             <View>
-              <Text style={styles.emptyText}>未绑定协议</Text>
+              <Text style={styles.emptyText}>{t('iotDeviceDetail.protocolEmpty')}</Text>
               {protocols.length > 0 && (
                 <View style={styles.protocolList}>
-                  <Text style={styles.protocolListTitle}>可用协议：</Text>
+                  <Text style={styles.protocolListTitle}>{t('iotDeviceDetail.availableProtocols')}</Text>
                   {protocols.slice(0, 3).map((protocol) => (
                     <TouchableOpacity
                       key={protocol.id}
@@ -319,11 +322,11 @@ export function IotDeviceDetailScreen() {
 
         {/* 实时数据卡片 */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>实时数据</Text>
+          <Text style={styles.cardTitle}>{t('iotDeviceDetail.realtimeData')}</Text>
           <View style={styles.infoList}>
             <InfoRow
               icon="weight"
-              label="最后读数"
+              label={t('iotDeviceDetail.lastWeightReading')}
               value={
                 device.lastWeightReading !== undefined && device.lastWeightReading !== null
                   ? `${device.lastWeightReading} kg`
@@ -332,7 +335,7 @@ export function IotDeviceDetailScreen() {
             />
             <InfoRow
               icon="clock"
-              label="最后更新"
+              label={t('iotDeviceDetail.lastWeightTime')}
               value={device.lastWeightTime || '-'}
             />
           </View>
@@ -340,10 +343,10 @@ export function IotDeviceDetailScreen() {
 
         {/* 危险操作区域 */}
         <View style={[styles.card, styles.dangerCard]}>
-          <Text style={[styles.cardTitle, styles.dangerTitle]}>危险操作</Text>
+          <Text style={[styles.cardTitle, styles.dangerTitle]}>{t('iotDeviceDetail.dangerZone')}</Text>
           <TouchableOpacity style={styles.deleteButton} onPress={handleDelete}>
             <Icon source="delete" size={20} color="#e53e3e" />
-            <Text style={styles.deleteButtonText}>删除设备</Text>
+            <Text style={styles.deleteButtonText}>{t('iotDeviceDetail.deleteDevice')}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

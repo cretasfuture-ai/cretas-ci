@@ -18,6 +18,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Icon } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useTranslation } from 'react-i18next';
 import { BentoGridEditor } from './components/BentoGridEditor';
 import { AILayoutAssistant } from './components/AILayoutAssistant';
 import useHomeLayoutStore, {
@@ -38,8 +39,8 @@ type RouteProps = RouteProp<FAHomeStackParamList, 'HomeLayoutEditor'>;
 
 interface TimeSlotTab {
   id: TimeSlot;
-  label: string;
-  timeRange?: string;
+  labelKey: string;
+  timeRangeKey?: string;
 }
 
 // ============================================
@@ -47,10 +48,10 @@ interface TimeSlotTab {
 // ============================================
 
 const TIME_SLOT_TABS: TimeSlotTab[] = [
-  { id: 'default', label: '默认' },
-  { id: 'morning', label: '早间', timeRange: '6-12点' },
-  { id: 'afternoon', label: '午间', timeRange: '12-18点' },
-  { id: 'evening', label: '晚间', timeRange: '18-24点' },
+  { id: 'default', labelKey: 'homeLayoutEditor.tabs.default' },
+  { id: 'morning', labelKey: 'homeLayoutEditor.tabs.morning', timeRangeKey: 'homeLayoutEditor.tabs.morningRange' },
+  { id: 'afternoon', labelKey: 'homeLayoutEditor.tabs.afternoon', timeRangeKey: 'homeLayoutEditor.tabs.afternoonRange' },
+  { id: 'evening', labelKey: 'homeLayoutEditor.tabs.evening', timeRangeKey: 'homeLayoutEditor.tabs.eveningRange' },
 ];
 
 // ============================================
@@ -58,6 +59,7 @@ const TIME_SLOT_TABS: TimeSlotTab[] = [
 // ============================================
 
 export function HomeLayoutEditorScreen() {
+  const { t } = useTranslation('home');
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const { user } = useAuthStore();
@@ -108,12 +110,12 @@ export function HomeLayoutEditorScreen() {
   const handleClose = useCallback(() => {
     if (hasUnsavedChanges) {
       Alert.alert(
-        '放弃更改？',
-        '你有未保存的更改，确定要离开吗？',
+        t('homeLayoutEditor.alerts.discardTitle'),
+        t('homeLayoutEditor.alerts.discardMessage'),
         [
-          { text: '继续编辑', style: 'cancel' },
+          { text: t('homeLayoutEditor.alerts.continueEditing'), style: 'cancel' },
           {
-            text: '放弃更改',
+            text: t('homeLayoutEditor.alerts.discardChanges'),
             style: 'destructive',
             onPress: () => {
               cancelEditing();
@@ -126,7 +128,7 @@ export function HomeLayoutEditorScreen() {
       cancelEditing();
       navigation.goBack();
     }
-  }, [hasUnsavedChanges, cancelEditing, navigation]);
+  }, [hasUnsavedChanges, cancelEditing, navigation, t]);
 
   // 处理布局变更
   const handleLayoutChange = useCallback((modules: HomeModule[]) => {
@@ -146,8 +148,11 @@ export function HomeLayoutEditorScreen() {
   const handleApplyAILayout = useCallback((modules: HomeModule[], theme?: ThemeConfig) => {
     applyAILayout(modules, theme);
     setShowAIAssistant(false);
-    Alert.alert('应用成功', 'AI生成的布局已应用，记得保存哦！');
-  }, [applyAILayout]);
+    Alert.alert(
+      t('homeLayoutEditor.alerts.applySuccessTitle'),
+      t('homeLayoutEditor.alerts.applySuccessMessage'),
+    );
+  }, [applyAILayout, t]);
 
   // 处理撤销
   const handleUndo = useCallback(() => {
@@ -166,12 +171,12 @@ export function HomeLayoutEditorScreen() {
   // 处理重置
   const handleReset = useCallback(() => {
     Alert.alert(
-      '重置布局',
-      '确定要重置为默认布局吗？这将丢失所有自定义更改。',
+      t('homeLayoutEditor.alerts.resetTitle'),
+      t('homeLayoutEditor.alerts.resetMessage'),
       [
-        { text: '取消', style: 'cancel' },
+        { text: t('homeLayoutEditor.alerts.cancel'), style: 'cancel' },
         {
-          text: '重置',
+          text: t('homeLayoutEditor.alerts.reset'),
           style: 'destructive',
           onPress: () => {
             resetToDefault();
@@ -179,43 +184,43 @@ export function HomeLayoutEditorScreen() {
         },
       ]
     );
-  }, [resetToDefault]);
+  }, [resetToDefault, t]);
 
   // 处理保存草稿
   const handleSaveDraft = useCallback(async () => {
     if (!factoryId) {
-      Alert.alert('错误', '无法获取工厂信息');
+      Alert.alert(t('homeLayoutEditor.alerts.errorTitle'), t('homeLayoutEditor.alerts.factoryMissing'));
       return;
     }
 
     setIsSaving(true);
     try {
       await saveDraft(factoryId);
-      Alert.alert('保存成功', '布局已保存为草稿');
+      Alert.alert(t('homeLayoutEditor.alerts.saveSuccessTitle'), t('homeLayoutEditor.alerts.saveSuccessMessage'));
     } catch (err) {
-      const message = err instanceof Error ? err.message : '保存失败';
-      Alert.alert('保存失败', message);
+      const message = err instanceof Error ? err.message : t('homeLayoutEditor.alerts.saveFailed');
+      Alert.alert(t('homeLayoutEditor.alerts.saveFailed'), message);
     } finally {
       setIsSaving(false);
     }
-  }, [factoryId, saveDraft]);
+  }, [factoryId, saveDraft, t]);
 
   // 处理发布
   const handlePublish = useCallback(async () => {
     if (!factoryId) {
-      Alert.alert('错误', '无法获取工厂信息');
+      Alert.alert(t('homeLayoutEditor.alerts.errorTitle'), t('homeLayoutEditor.alerts.factoryMissing'));
       return;
     }
 
     // 先保存
     if (hasUnsavedChanges) {
       Alert.alert(
-        '需要先保存',
-        '发布前需要先保存当前更改，是否继续？',
+        t('homeLayoutEditor.alerts.needSaveTitle'),
+        t('homeLayoutEditor.alerts.needSaveMessage'),
         [
-          { text: '取消', style: 'cancel' },
+          { text: t('homeLayoutEditor.alerts.cancel'), style: 'cancel' },
           {
-            text: '保存并发布',
+            text: t('homeLayoutEditor.alerts.saveAndPublish'),
             onPress: async () => {
               try {
                 setIsSaving(true);
@@ -223,11 +228,14 @@ export function HomeLayoutEditorScreen() {
                 setIsSaving(false);
                 setIsPublishing(true);
                 await publishLayout(factoryId);
-                Alert.alert('发布成功', '布局已发布，用户现在可以看到新布局了！');
+                Alert.alert(
+                  t('homeLayoutEditor.alerts.publishSuccessTitle'),
+                  t('homeLayoutEditor.alerts.publishSuccessMessage'),
+                );
                 navigation.goBack();
               } catch (err) {
-                const message = err instanceof Error ? err.message : '操作失败';
-                Alert.alert('操作失败', message);
+                const message = err instanceof Error ? err.message : t('homeLayoutEditor.alerts.operationFailed');
+                Alert.alert(t('homeLayoutEditor.alerts.operationFailed'), message);
               } finally {
                 setIsSaving(false);
                 setIsPublishing(false);
@@ -242,15 +250,18 @@ export function HomeLayoutEditorScreen() {
     setIsPublishing(true);
     try {
       await publishLayout(factoryId);
-      Alert.alert('发布成功', '布局已发布，用户现在可以看到新布局了！');
+      Alert.alert(
+        t('homeLayoutEditor.alerts.publishSuccessTitle'),
+        t('homeLayoutEditor.alerts.publishSuccessMessage'),
+      );
       navigation.goBack();
     } catch (err) {
-      const message = err instanceof Error ? err.message : '发布失败';
-      Alert.alert('发布失败', message);
+      const message = err instanceof Error ? err.message : t('homeLayoutEditor.alerts.publishFailed');
+      Alert.alert(t('homeLayoutEditor.alerts.publishFailed'), message);
     } finally {
       setIsPublishing(false);
     }
-  }, [factoryId, hasUnsavedChanges, saveDraft, publishLayout, navigation]);
+  }, [factoryId, hasUnsavedChanges, saveDraft, publishLayout, navigation, t]);
 
   // 检查时段布局是否启用
   const isTimeSlotEnabled = layout?.timeBasedEnabled || false;
@@ -264,10 +275,10 @@ export function HomeLayoutEditorScreen() {
             <Icon source="close" size={24} color="#333" />
           </TouchableOpacity>
           <View style={styles.headerTitleContainer}>
-            <Text style={styles.headerTitle}>首页布局编辑</Text>
+            <Text style={styles.headerTitle}>{t('homeLayoutEditor.title')}</Text>
             {hasUnsavedChanges && (
               <View style={styles.unsavedBadge}>
-                <Text style={styles.unsavedText}>未保存</Text>
+                <Text style={styles.unsavedText}>{t('homeLayoutEditor.unsaved')}</Text>
               </View>
             )}
           </View>
@@ -276,7 +287,7 @@ export function HomeLayoutEditorScreen() {
           {layout?.status === 'published' && (
             <View style={styles.publishedBadge}>
               <Icon source="check-circle" size={14} color="#10B981" />
-              <Text style={styles.publishedText}>已发布</Text>
+              <Text style={styles.publishedText}>{t('homeLayoutEditor.published')}</Text>
             </View>
           )}
         </View>
@@ -311,9 +322,9 @@ export function HomeLayoutEditorScreen() {
                     isDisabled && styles.timeSlotLabelDisabled,
                   ]}
                 >
-                  {tab.label}
+                  {t(tab.labelKey)}
                 </Text>
-                {tab.timeRange && (
+                {tab.timeRangeKey && (
                   <Text
                     style={[
                       styles.timeSlotRange,
@@ -321,7 +332,7 @@ export function HomeLayoutEditorScreen() {
                       isDisabled && styles.timeSlotRangeDisabled,
                     ]}
                   >
-                    {tab.timeRange}
+                    {t(tab.timeRangeKey)}
                   </Text>
                 )}
               </TouchableOpacity>
@@ -334,7 +345,7 @@ export function HomeLayoutEditorScreen() {
           <View style={styles.timeSlotHint}>
             <Icon source="information" size={16} color="#F59E0B" />
             <Text style={styles.timeSlotHintText}>
-              时段布局未启用，请在设置中开启
+              {t('homeLayoutEditor.timeSlotHint')}
             </Text>
           </View>
         )}
@@ -349,7 +360,7 @@ export function HomeLayoutEditorScreen() {
         {isLoading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color="#667eea" />
-            <Text style={styles.loadingText}>加载布局中...</Text>
+            <Text style={styles.loadingText}>{t('homeLayoutEditor.loading')}</Text>
           </View>
         ) : error ? (
           <View style={styles.errorContainer}>
@@ -359,7 +370,7 @@ export function HomeLayoutEditorScreen() {
               style={styles.retryButton}
               onPress={() => fetchLayout(factoryId)}
             >
-              <Text style={styles.retryButtonText}>重试</Text>
+              <Text style={styles.retryButtonText}>{t('homeLayoutEditor.retry')}</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -383,7 +394,7 @@ export function HomeLayoutEditorScreen() {
           >
             <Icon source="robot" size={20} color="#fff" />
           </LinearGradient>
-          <Text style={styles.toolButtonText}>AI助手</Text>
+          <Text style={styles.toolButtonText}>{t('homeLayoutEditor.aiAssistant')}</Text>
         </TouchableOpacity>
 
         <View style={styles.toolDivider} />
@@ -395,7 +406,7 @@ export function HomeLayoutEditorScreen() {
         >
           <Icon source="undo" size={22} color={canUndo ? '#374151' : '#D1D5DB'} />
           <Text style={[styles.toolButtonText, !canUndo && styles.toolButtonTextDisabled]}>
-            撤销
+            {t('homeLayoutEditor.undo')}
           </Text>
         </TouchableOpacity>
 
@@ -406,7 +417,7 @@ export function HomeLayoutEditorScreen() {
         >
           <Icon source="redo" size={22} color={canRedo ? '#374151' : '#D1D5DB'} />
           <Text style={[styles.toolButtonText, !canRedo && styles.toolButtonTextDisabled]}>
-            重做
+            {t('homeLayoutEditor.redo')}
           </Text>
         </TouchableOpacity>
 
@@ -414,7 +425,7 @@ export function HomeLayoutEditorScreen() {
 
         <TouchableOpacity style={styles.toolButton} onPress={handleReset}>
           <Icon source="refresh" size={22} color="#374151" />
-          <Text style={styles.toolButtonText}>重置</Text>
+          <Text style={styles.toolButtonText}>{t('homeLayoutEditor.alerts.reset')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -430,7 +441,7 @@ export function HomeLayoutEditorScreen() {
           ) : (
             <>
               <Icon source="content-save-outline" size={20} color="#667eea" />
-              <Text style={styles.draftButtonText}>保存草稿</Text>
+              <Text style={styles.draftButtonText}>{t('homeLayoutEditor.saveDraft')}</Text>
             </>
           )}
         </TouchableOpacity>
@@ -449,7 +460,7 @@ export function HomeLayoutEditorScreen() {
             ) : (
               <>
                 <Icon source="rocket-launch" size={20} color="#fff" />
-                <Text style={styles.publishButtonText}>发布布局</Text>
+                <Text style={styles.publishButtonText}>{t('homeLayoutEditor.publishLayout')}</Text>
               </>
             )}
           </LinearGradient>

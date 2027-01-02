@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
 import { Icon } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import Slider from '@react-native-community/slider';
 import isapiApiClient, {
   SmartCapabilities,
@@ -41,6 +42,7 @@ type RouteType = RouteProp<RouteParams, 'IsapiSmartConfig'>;
 type TabType = 'LINE_DETECTION' | 'FIELD_DETECTION' | 'FACE_DETECTION';
 
 export function IsapiSmartConfigScreen() {
+  const { t } = useTranslation('management');
   const route = useRoute<RouteType>();
   const navigation = useNavigation();
   const { deviceId, channelId = 1 } = route.params;
@@ -83,12 +85,12 @@ export function IsapiSmartConfigScreen() {
       }
     } catch (err) {
       console.error('加载智能分析配置失败:', err);
-      Alert.alert('错误', '加载智能分析配置失败');
+      Alert.alert(t('isapiSmartConfig.errorTitle'), t('isapiSmartConfig.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [deviceId, channelId]);
+  }, [deviceId, channelId, t]);
 
   useEffect(() => {
     loadData();
@@ -115,10 +117,15 @@ export function IsapiSmartConfigScreen() {
         await isapiApiClient.saveFaceDetectionConfig(deviceId, channelId, newConfig);
         setFaceConfig(newConfig);
       }
-      Alert.alert('成功', `${getDetectionTypeName(type)}已${enabled ? '启用' : '禁用'}`);
+      Alert.alert(
+        t('isapiSmartConfig.successTitle'),
+        t(enabled ? 'isapiSmartConfig.toggleEnabled' : 'isapiSmartConfig.toggleDisabled', {
+          name: getDetectionTypeName(type),
+        }),
+      );
     } catch (err) {
       console.error('保存配置失败:', err);
-      Alert.alert('错误', '保存配置失败');
+      Alert.alert(t('isapiSmartConfig.errorTitle'), t('isapiSmartConfig.saveFailed'));
       // Reload to restore original state
       loadData();
     } finally {
@@ -144,7 +151,7 @@ export function IsapiSmartConfigScreen() {
       }
     } catch (err) {
       console.error('保存灵敏度失败:', err);
-      Alert.alert('错误', '保存灵敏度失败');
+      Alert.alert(t('isapiSmartConfig.errorTitle'), t('isapiSmartConfig.saveSensitivityFailed'));
       loadData();
     } finally {
       setSaving(false);
@@ -171,7 +178,7 @@ export function IsapiSmartConfigScreen() {
       }
     } catch (err) {
       console.error('保存规则失败:', err);
-      Alert.alert('错误', '保存规则失败');
+      Alert.alert(t('isapiSmartConfig.errorTitle'), t('isapiSmartConfig.saveRuleFailed'));
       loadData();
     } finally {
       setSaving(false);
@@ -180,7 +187,7 @@ export function IsapiSmartConfigScreen() {
 
   const handleAddRule = async (type: TabType) => {
     if (type === 'FACE_DETECTION') {
-      Alert.alert('提示', '人脸检测不支持添加规则');
+      Alert.alert(t('isapiSmartConfig.tipTitle'), t('isapiSmartConfig.faceNoRules'));
       return;
     }
 
@@ -193,12 +200,12 @@ export function IsapiSmartConfigScreen() {
       : fieldConfig?.rules?.length || 0;
 
     if (currentRules >= maxRules) {
-      Alert.alert('提示', `最多支持 ${maxRules} 条规则`);
+      Alert.alert(t('isapiSmartConfig.tipTitle'), t('isapiSmartConfig.maxRules', { max: maxRules }));
       return;
     }
 
     const newRule = createDefaultRule(type);
-    newRule.ruleName = `规则 ${currentRules + 1}`;
+    newRule.ruleName = t('isapiSmartConfig.defaultRuleName', { num: currentRules + 1 });
 
     setSaving(true);
     try {
@@ -207,17 +214,17 @@ export function IsapiSmartConfigScreen() {
         const newConfig = { ...lineConfig, rules: newRules };
         await isapiApiClient.saveLineDetectionConfig(deviceId, channelId, newConfig);
         setLineConfig(newConfig);
-        Alert.alert('成功', '新规则已添加');
+        Alert.alert(t('isapiSmartConfig.successTitle'), t('isapiSmartConfig.ruleAdded'));
       } else if (type === 'FIELD_DETECTION' && fieldConfig) {
         const newRules = [...(fieldConfig.rules || []), newRule];
         const newConfig = { ...fieldConfig, rules: newRules };
         await isapiApiClient.saveFieldDetectionConfig(deviceId, channelId, newConfig);
         setFieldConfig(newConfig);
-        Alert.alert('成功', '新规则已添加');
+        Alert.alert(t('isapiSmartConfig.successTitle'), t('isapiSmartConfig.ruleAdded'));
       }
     } catch (err) {
       console.error('添加规则失败:', err);
-      Alert.alert('错误', '添加规则失败');
+      Alert.alert(t('isapiSmartConfig.errorTitle'), t('isapiSmartConfig.addRuleFailed'));
       loadData();
     } finally {
       setSaving(false);
@@ -226,12 +233,12 @@ export function IsapiSmartConfigScreen() {
 
   const handleDeleteRule = (type: TabType, ruleId: string, ruleName: string) => {
     Alert.alert(
-      '确认删除',
-      `确定要删除规则 "${ruleName}" 吗?`,
+      t('isapiSmartConfig.confirmDeleteTitle'),
+      t('isapiSmartConfig.confirmDeleteMessage', { name: ruleName }),
       [
-        { text: '取消', style: 'cancel' },
+        { text: t('isapiSmartConfig.cancel'), style: 'cancel' },
         {
-          text: '删除',
+          text: t('isapiSmartConfig.delete'),
           style: 'destructive',
           onPress: async () => {
             setSaving(true);
@@ -247,10 +254,10 @@ export function IsapiSmartConfigScreen() {
                 await isapiApiClient.saveFieldDetectionConfig(deviceId, channelId, newConfig);
                 setFieldConfig(newConfig);
               }
-              Alert.alert('成功', '规则已删除');
+              Alert.alert(t('isapiSmartConfig.successTitle'), t('isapiSmartConfig.ruleDeleted'));
             } catch (err) {
               console.error('删除规则失败:', err);
-              Alert.alert('错误', '删除规则失败');
+              Alert.alert(t('isapiSmartConfig.errorTitle'), t('isapiSmartConfig.deleteRuleFailed'));
               loadData();
             } finally {
               setSaving(false);
@@ -263,9 +270,9 @@ export function IsapiSmartConfigScreen() {
 
   const getDirectionText = (direction?: string): string => {
     switch (direction) {
-      case 'LEFT_TO_RIGHT': return '从左到右';
-      case 'RIGHT_TO_LEFT': return '从右到左';
-      case 'BOTH': return '双向';
+      case 'LEFT_TO_RIGHT': return t('isapiSmartConfig.direction.LEFT_TO_RIGHT');
+      case 'RIGHT_TO_LEFT': return t('isapiSmartConfig.direction.RIGHT_TO_LEFT');
+      case 'BOTH': return t('isapiSmartConfig.direction.BOTH');
       default: return '-';
     }
   };
@@ -275,7 +282,7 @@ export function IsapiSmartConfigScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#3182ce" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('isapiSmartConfig.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -286,7 +293,7 @@ export function IsapiSmartConfigScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.errorContainer}>
           <Icon source="alert-circle" size={48} color="#e53e3e" />
-          <Text style={styles.errorText}>无法加载设备能力</Text>
+          <Text style={styles.errorText}>{t('isapiSmartConfig.capabilitiesFailed')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -297,7 +304,7 @@ export function IsapiSmartConfigScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.errorContainer}>
           <Icon source="brain" size={48} color="#a0aec0" />
-          <Text style={styles.errorText}>此设备不支持智能分析</Text>
+          <Text style={styles.errorText}>{t('isapiSmartConfig.smartUnsupported')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -340,7 +347,7 @@ export function IsapiSmartConfigScreen() {
           {getDetectionTypeName(type)}
         </Text>
         {!isSupported && (
-          <Text style={styles.tabUnsupported}>不支持</Text>
+          <Text style={styles.tabUnsupported}>{t('isapiSmartConfig.unsupported')}</Text>
         )}
       </TouchableOpacity>
     );
@@ -359,7 +366,7 @@ export function IsapiSmartConfigScreen() {
     if (!lineConfig) {
       return (
         <View style={styles.emptySection}>
-          <Text style={styles.emptySectionText}>无配置数据</Text>
+          <Text style={styles.emptySectionText}>{t('isapiSmartConfig.noConfigData')}</Text>
         </View>
       );
     }
@@ -370,7 +377,7 @@ export function IsapiSmartConfigScreen() {
         <View style={styles.switchRow}>
           <View style={styles.switchLabel}>
             <Icon source="toggle-switch" size={20} color="#3182ce" />
-            <Text style={styles.switchLabelText}>启用越界检测</Text>
+            <Text style={styles.switchLabelText}>{t('isapiSmartConfig.enableLineDetection')}</Text>
           </View>
           <Switch
             value={lineConfig.enabled}
@@ -384,7 +391,7 @@ export function IsapiSmartConfigScreen() {
         {/* 灵敏度 */}
         <View style={styles.sliderSection}>
           <View style={styles.sliderHeader}>
-            <Text style={styles.sliderLabel}>灵敏度</Text>
+            <Text style={styles.sliderLabel}>{t('isapiSmartConfig.sensitivity')}</Text>
             <Text style={styles.sliderValue}>{lineConfig.sensitivity || 50}</Text>
           </View>
           <Slider
@@ -400,22 +407,22 @@ export function IsapiSmartConfigScreen() {
             disabled={saving || !lineConfig.enabled}
           />
           <View style={styles.sliderLabels}>
-            <Text style={styles.sliderMinMax}>低</Text>
-            <Text style={styles.sliderMinMax}>高</Text>
+            <Text style={styles.sliderMinMax}>{t('isapiSmartConfig.low')}</Text>
+            <Text style={styles.sliderMinMax}>{t('isapiSmartConfig.high')}</Text>
           </View>
         </View>
 
         {/* 规则列表 */}
         <View style={styles.rulesSection}>
           <View style={styles.rulesSectionHeader}>
-            <Text style={styles.rulesSectionTitle}>检测规则</Text>
+            <Text style={styles.rulesSectionTitle}>{t('isapiSmartConfig.detectionRules')}</Text>
             <TouchableOpacity
               style={[styles.addRuleBtn, saving && styles.addRuleBtnDisabled]}
               onPress={() => handleAddRule('LINE_DETECTION')}
               disabled={saving}
             >
               <Icon source="plus" size={16} color="#ffffff" />
-              <Text style={styles.addRuleBtnText}>添加规则</Text>
+              <Text style={styles.addRuleBtnText}>{t('isapiSmartConfig.addRule')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -443,16 +450,16 @@ export function IsapiSmartConfigScreen() {
                 </View>
                 <View style={styles.ruleDetails}>
                   <View style={styles.ruleDetailItem}>
-                    <Text style={styles.ruleDetailLabel}>方向:</Text>
+                    <Text style={styles.ruleDetailLabel}>{t('isapiSmartConfig.labelDirection')}</Text>
                     <Text style={styles.ruleDetailValue}>{getDirectionText(rule.direction)}</Text>
                   </View>
                   <View style={styles.ruleDetailItem}>
-                    <Text style={styles.ruleDetailLabel}>灵敏度:</Text>
+                    <Text style={styles.ruleDetailLabel}>{t('isapiSmartConfig.labelSensitivity')}</Text>
                     <Text style={styles.ruleDetailValue}>{rule.sensitivity}</Text>
                   </View>
                   <View style={styles.ruleDetailItem}>
-                    <Text style={styles.ruleDetailLabel}>坐标点:</Text>
-                    <Text style={styles.ruleDetailValue}>{rule.coordinates?.length || 0} 个</Text>
+                    <Text style={styles.ruleDetailLabel}>{t('isapiSmartConfig.labelCoords')}</Text>
+                    <Text style={styles.ruleDetailValue}>{t('isapiSmartConfig.countUnit', { count: rule.coordinates?.length || 0 })}</Text>
                   </View>
                 </View>
               </View>
@@ -460,7 +467,7 @@ export function IsapiSmartConfigScreen() {
           ) : (
             <View style={styles.noRules}>
               <Icon source="border-horizontal" size={32} color="#a0aec0" />
-              <Text style={styles.noRulesText}>暂无检测规则</Text>
+              <Text style={styles.noRulesText}>{t('isapiSmartConfig.noRules')}</Text>
             </View>
           )}
         </View>
@@ -481,7 +488,7 @@ export function IsapiSmartConfigScreen() {
     if (!fieldConfig) {
       return (
         <View style={styles.emptySection}>
-          <Text style={styles.emptySectionText}>无配置数据</Text>
+          <Text style={styles.emptySectionText}>{t('isapiSmartConfig.noConfigData')}</Text>
         </View>
       );
     }
@@ -492,7 +499,7 @@ export function IsapiSmartConfigScreen() {
         <View style={styles.switchRow}>
           <View style={styles.switchLabel}>
             <Icon source="toggle-switch" size={20} color="#38a169" />
-            <Text style={styles.switchLabelText}>启用区域入侵检测</Text>
+            <Text style={styles.switchLabelText}>{t('isapiSmartConfig.enableFieldDetection')}</Text>
           </View>
           <Switch
             value={fieldConfig.enabled}
@@ -506,7 +513,7 @@ export function IsapiSmartConfigScreen() {
         {/* 灵敏度 */}
         <View style={styles.sliderSection}>
           <View style={styles.sliderHeader}>
-            <Text style={styles.sliderLabel}>灵敏度</Text>
+            <Text style={styles.sliderLabel}>{t('isapiSmartConfig.sensitivity')}</Text>
             <Text style={styles.sliderValue}>{fieldConfig.sensitivity || 50}</Text>
           </View>
           <Slider
@@ -522,22 +529,22 @@ export function IsapiSmartConfigScreen() {
             disabled={saving || !fieldConfig.enabled}
           />
           <View style={styles.sliderLabels}>
-            <Text style={styles.sliderMinMax}>低</Text>
-            <Text style={styles.sliderMinMax}>高</Text>
+            <Text style={styles.sliderMinMax}>{t('isapiSmartConfig.low')}</Text>
+            <Text style={styles.sliderMinMax}>{t('isapiSmartConfig.high')}</Text>
           </View>
         </View>
 
         {/* 规则列表 */}
         <View style={styles.rulesSection}>
           <View style={styles.rulesSectionHeader}>
-            <Text style={styles.rulesSectionTitle}>检测规则</Text>
+            <Text style={styles.rulesSectionTitle}>{t('isapiSmartConfig.detectionRules')}</Text>
             <TouchableOpacity
               style={[styles.addRuleBtn, styles.addRuleBtnGreen, saving && styles.addRuleBtnDisabled]}
               onPress={() => handleAddRule('FIELD_DETECTION')}
               disabled={saving}
             >
               <Icon source="plus" size={16} color="#ffffff" />
-              <Text style={styles.addRuleBtnText}>添加规则</Text>
+              <Text style={styles.addRuleBtnText}>{t('isapiSmartConfig.addRule')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -565,16 +572,16 @@ export function IsapiSmartConfigScreen() {
                 </View>
                 <View style={styles.ruleDetails}>
                   <View style={styles.ruleDetailItem}>
-                    <Text style={styles.ruleDetailLabel}>灵敏度:</Text>
+                    <Text style={styles.ruleDetailLabel}>{t('isapiSmartConfig.labelSensitivity')}</Text>
                     <Text style={styles.ruleDetailValue}>{rule.sensitivity}</Text>
                   </View>
                   <View style={styles.ruleDetailItem}>
-                    <Text style={styles.ruleDetailLabel}>停留时间:</Text>
-                    <Text style={styles.ruleDetailValue}>{rule.timeThresholdSeconds || 0} 秒</Text>
+                    <Text style={styles.ruleDetailLabel}>{t('isapiSmartConfig.labelStayTime')}</Text>
+                    <Text style={styles.ruleDetailValue}>{t('isapiSmartConfig.secondsUnit', { seconds: rule.timeThresholdSeconds || 0 })}</Text>
                   </View>
                   <View style={styles.ruleDetailItem}>
-                    <Text style={styles.ruleDetailLabel}>区域顶点:</Text>
-                    <Text style={styles.ruleDetailValue}>{rule.coordinates?.length || 0} 个</Text>
+                    <Text style={styles.ruleDetailLabel}>{t('isapiSmartConfig.labelVertices')}</Text>
+                    <Text style={styles.ruleDetailValue}>{t('isapiSmartConfig.countUnit', { count: rule.coordinates?.length || 0 })}</Text>
                   </View>
                 </View>
               </View>
@@ -582,7 +589,7 @@ export function IsapiSmartConfigScreen() {
           ) : (
             <View style={styles.noRules}>
               <Icon source="shape-polygon-plus" size={32} color="#a0aec0" />
-              <Text style={styles.noRulesText}>暂无检测规则</Text>
+              <Text style={styles.noRulesText}>{t('isapiSmartConfig.noRules')}</Text>
             </View>
           )}
         </View>
@@ -603,7 +610,7 @@ export function IsapiSmartConfigScreen() {
     if (!faceConfig) {
       return (
         <View style={styles.emptySection}>
-          <Text style={styles.emptySectionText}>无配置数据</Text>
+          <Text style={styles.emptySectionText}>{t('isapiSmartConfig.noConfigData')}</Text>
         </View>
       );
     }
@@ -614,7 +621,7 @@ export function IsapiSmartConfigScreen() {
         <View style={styles.switchRow}>
           <View style={styles.switchLabel}>
             <Icon source="toggle-switch" size={20} color="#805ad5" />
-            <Text style={styles.switchLabelText}>启用人脸检测</Text>
+            <Text style={styles.switchLabelText}>{t('isapiSmartConfig.enableFaceDetection')}</Text>
           </View>
           <Switch
             value={faceConfig.enabled}
@@ -628,7 +635,7 @@ export function IsapiSmartConfigScreen() {
         {/* 灵敏度 */}
         <View style={styles.sliderSection}>
           <View style={styles.sliderHeader}>
-            <Text style={styles.sliderLabel}>灵敏度</Text>
+            <Text style={styles.sliderLabel}>{t('isapiSmartConfig.sensitivity')}</Text>
             <Text style={styles.sliderValue}>{faceConfig.sensitivity || 50}</Text>
           </View>
           <Slider
@@ -644,8 +651,8 @@ export function IsapiSmartConfigScreen() {
             disabled={saving || !faceConfig.enabled}
           />
           <View style={styles.sliderLabels}>
-            <Text style={styles.sliderMinMax}>低</Text>
-            <Text style={styles.sliderMinMax}>高</Text>
+            <Text style={styles.sliderMinMax}>{t('isapiSmartConfig.low')}</Text>
+            <Text style={styles.sliderMinMax}>{t('isapiSmartConfig.high')}</Text>
           </View>
         </View>
 
@@ -653,9 +660,9 @@ export function IsapiSmartConfigScreen() {
         <View style={styles.infoCard}>
           <Icon source="information" size={20} color="#805ad5" />
           <View style={styles.infoContent}>
-            <Text style={styles.infoTitle}>人脸检测说明</Text>
+            <Text style={styles.infoTitle}>{t('isapiSmartConfig.faceInfoTitle')}</Text>
             <Text style={styles.infoText}>
-              人脸检测会自动识别画面中的人脸，并触发告警。灵敏度越高，检测越敏感但可能增加误报。
+              {t('isapiSmartConfig.faceInfoText')}
             </Text>
           </View>
         </View>
@@ -682,7 +689,7 @@ export function IsapiSmartConfigScreen() {
       {saving && (
         <View style={styles.savingOverlay}>
           <ActivityIndicator size="small" color="#3182ce" />
-          <Text style={styles.savingText}>保存中...</Text>
+          <Text style={styles.savingText}>{t('isapiSmartConfig.saving')}</Text>
         </View>
       )}
 
@@ -702,20 +709,20 @@ export function IsapiSmartConfigScreen() {
       >
         {/* Capability Summary */}
         <View style={styles.capabilitySummary}>
-          <Text style={styles.capabilitySummaryTitle}>设备能力</Text>
+          <Text style={styles.capabilitySummaryTitle}>{t('isapiSmartConfig.capabilitiesTitle')}</Text>
           <View style={styles.capabilityRow}>
             <CapabilityBadge
-              label="越界检测"
+              label={t('isapiSmartConfig.capLine')}
               supported={capabilities.lineDetectionSupported}
               maxRules={capabilities.maxLineDetectionRules}
             />
             <CapabilityBadge
-              label="区域入侵"
+              label={t('isapiSmartConfig.capField')}
               supported={capabilities.fieldDetectionSupported}
               maxRules={capabilities.maxFieldDetectionRules}
             />
             <CapabilityBadge
-              label="人脸检测"
+              label={t('isapiSmartConfig.capFace')}
               supported={capabilities.faceDetectionSupported}
             />
           </View>

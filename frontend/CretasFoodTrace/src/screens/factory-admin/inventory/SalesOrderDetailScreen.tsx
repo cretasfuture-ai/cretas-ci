@@ -3,6 +3,7 @@ import { View, StyleSheet, ScrollView, Alert } from 'react-native';
 import { Text, Appbar, Card, Chip, Button, ActivityIndicator, DataTable, Divider, RadioButton, Checkbox, TextInput } from 'react-native-paper';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { FAManagementStackParamList } from '../../../types/navigation';
 import { salesApiClient, SalesOrder } from '../../../services/api/salesApiClient';
 import { formatVisibleOrderAmount } from '../../../utils/visibleOrderAmount';
@@ -22,22 +23,23 @@ import {
 
 type Nav = NativeStackNavigationProp<FAManagementStackParamList>;
 
-const STATUS_MAP: Record<string, { label: string; color: string }> = {
-  DRAFT: { label: '草稿', color: '#909399' },
-  CONFIRMED: { label: '已确认', color: '#409eff' },
-  PENDING_FINANCE_REVIEW: { label: '待财务审核', color: '#e6a23c' },
-  FINANCE_APPROVED: { label: '财务已批准', color: '#67c23a' },
-  FINANCE_REJECTED: { label: '财务已驳回', color: '#f56c6c' },
-  PROCESSING: { label: '处理中', color: '#e6a23c' },
-  PARTIAL_DELIVERED: { label: '部分发货', color: '#f56c6c' },
-  COMPLETED: { label: '已完成', color: '#67c23a' },
-  CANCELLED: { label: '已取消', color: '#909399' },
+const STATUS_MAP: Record<string, { labelKey: string; color: string }> = {
+  DRAFT: { labelKey: 'salesOrderDetail.status.DRAFT', color: '#909399' },
+  CONFIRMED: { labelKey: 'salesOrderDetail.status.CONFIRMED', color: '#409eff' },
+  PENDING_FINANCE_REVIEW: { labelKey: 'salesOrderDetail.status.PENDING_FINANCE_REVIEW', color: '#e6a23c' },
+  FINANCE_APPROVED: { labelKey: 'salesOrderDetail.status.FINANCE_APPROVED', color: '#67c23a' },
+  FINANCE_REJECTED: { labelKey: 'salesOrderDetail.status.FINANCE_REJECTED', color: '#f56c6c' },
+  PROCESSING: { labelKey: 'salesOrderDetail.status.PROCESSING', color: '#e6a23c' },
+  PARTIAL_DELIVERED: { labelKey: 'salesOrderDetail.status.PARTIAL_DELIVERED', color: '#f56c6c' },
+  COMPLETED: { labelKey: 'salesOrderDetail.status.COMPLETED', color: '#67c23a' },
+  CANCELLED: { labelKey: 'salesOrderDetail.status.CANCELLED', color: '#909399' },
   // T-SHORT-SHIP (2026-09-04): 缺此条会落到下面 `|| { label: order.status, ... }` 兜底,
   // 把英文码原样显示给用户 —— 与后端 SalesOrderStatus.SHORT_CLOSED.getDisplayName() 同文案。
-  SHORT_CLOSED: { label: '短交结案', color: '#909399' },
+  SHORT_CLOSED: { labelKey: 'salesOrderDetail.status.SHORT_CLOSED', color: '#909399' },
 };
 
 export default function SalesOrderDetailScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((state) => state.user);
   const isOperationsReadOnly = isMobileBusinessObserver(user);
@@ -68,8 +70,8 @@ export default function SalesOrderDetailScreen() {
   if (!orderId) {
     return (
       <MissingRouteParams
-        title="销售单详情"
-        hint="请从销售单列表点开一张单子进入。"
+        title={t('salesOrderDetail.title')}
+        hint={t('salesOrderDetail.missingParamsHint')}
         onBack={() => navigation.goBack()}
       />
     );
@@ -80,17 +82,21 @@ export default function SalesOrderDetailScreen() {
       setLoading(true);
       const res = await salesApiClient.getOrder(orderId);
       if (res.success) setOrder(res.data);
-    } catch { Alert.alert('错误', '加载失败'); }
+    } catch { Alert.alert(t('salesOrderDetail.errorTitle'), t('salesOrderDetail.loadFailed')); }
     finally { setLoading(false); }
   };
 
   const handleAction = async (action: string) => {
     const currentUser = useAuthStore.getState().user;
     if (!currentUser || isMobileBusinessObserver(currentUser)) return;
-    const labels: Record<string, string> = { confirm: '确认订单', cancel: '取消订单' };
-    Alert.alert('确认', `确认${labels[action]}？`, [
-      { text: '取消', style: 'cancel' },
-      { text: '确定', onPress: async () => {
+    const labelKeys: Record<string, string> = {
+      confirm: 'salesOrderDetail.actions.confirm',
+      cancel: 'salesOrderDetail.actions.cancel',
+    };
+    const actionLabel = labelKeys[action] ? t(labelKeys[action]) : action;
+    Alert.alert(t('salesOrderDetail.confirmTitle'), t('salesOrderDetail.confirmAction', { action: actionLabel }), [
+      { text: t('salesOrderDetail.cancel'), style: 'cancel' },
+      { text: t('salesOrderDetail.ok'), onPress: async () => {
         const currentUser = useAuthStore.getState().user;
         if (!currentUser || isMobileBusinessObserver(currentUser)) return;
         try {
@@ -100,14 +106,14 @@ export default function SalesOrderDetailScreen() {
           if (res?.success) {
             const status = res.data?.status;
             const message = action === 'confirm' && status === 'FINANCE_APPROVED'
-              ? '订单未触发审批阈值，已免审通过'
+              ? t('salesOrderDetail.confirmAutoApproved')
               : action === 'confirm' && status === 'PENDING_FINANCE_REVIEW'
-                ? '订单已进入财务审核'
-                : '操作成功';
-            Alert.alert('成功', message);
+                ? t('salesOrderDetail.confirmPendingFinance')
+                : t('salesOrderDetail.actionSuccess');
+            Alert.alert(t('salesOrderDetail.successTitle'), message);
             loadOrder();
           }
-        } catch { Alert.alert('错误', '操作失败'); }
+        } catch { Alert.alert(t('salesOrderDetail.errorTitle'), t('salesOrderDetail.actionFailed')); }
       }},
     ]);
   };
@@ -125,7 +131,7 @@ export default function SalesOrderDetailScreen() {
     if (!order || shortCloseSubmitting) return;
     // 本地拦一道 (少一次往返), 后端 SalesServiceImpl 仍会自己再判一遍。
     const blocked = shortCloseSubmitReason;
-    if (blocked) { Alert.alert('还差一步', blocked); return; }
+    if (blocked) { Alert.alert(t('salesOrderDetail.oneStepLeft'), blocked); return; }
     setShortCloseSubmitting(true);
     try {
       const res = await salesApiClient.closeShortShipment(orderId, {
@@ -136,16 +142,20 @@ export default function SalesOrderDetailScreen() {
         setShortCloseVisible(false);
         // ⚠️ 状态文案从**后端返回的 status** 走 STATUS_MAP 取, ⛔ 不在这里写死「短交结案」——
         // 后端要是没真的改状态, 这句话就得跟着变 (measurement-and-wiring 形态 B)。
-        const nextLabel = STATUS_MAP[res.data?.status ?? '']?.label ?? res.data?.status ?? '';
-        Alert.alert('成功', `${res.message || '订单已按短交结案'}${nextLabel ? `\n当前状态：${nextLabel}` : ''}`);
+        const nextEntry = STATUS_MAP[res.data?.status ?? ''];
+        const nextLabel = nextEntry ? t(nextEntry.labelKey) : (res.data?.status ?? '');
+        Alert.alert(
+          t('salesOrderDetail.successTitle'),
+          `${res.message || t('salesOrderDetail.shortCloseSuccessFallback')}${nextLabel ? t('salesOrderDetail.currentStatusLine', { status: nextLabel }) : ''}`,
+        );
         loadOrder();
       } else {
         // 后端返回 success=false 时不能当成功 (核心原则 1: 禁止降级处理)。
-        Alert.alert('短交结案失败', res?.message || '后端未确认结案结果，请刷新订单查看最新状态');
+        Alert.alert(t('salesOrderDetail.shortCloseFailedTitle'), res?.message || t('salesOrderDetail.shortCloseUnconfirmed'));
       }
     } catch (e) {
       // 403 / 409 / 400 一律把**后端那句话**原样给用户 (getErrorMsg 会带上 actionHint)。
-      Alert.alert('短交结案失败', getErrorMsg(e));
+      Alert.alert(t('salesOrderDetail.shortCloseFailedTitle'), getErrorMsg(e));
     } finally {
       setShortCloseSubmitting(false);
     }
@@ -159,25 +169,26 @@ export default function SalesOrderDetailScreen() {
 
   if (loading) return (
     <View style={styles.container}>
-      <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title="销售单详情" /></Appbar.Header>
+      <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title={String(t('salesOrderDetail.title'))} /></Appbar.Header>
       <ActivityIndicator style={styles.loader} size="large" />
     </View>
   );
 
   if (!order) return (
     <View style={styles.container}>
-      <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title="销售单详情" /></Appbar.Header>
-      <Text style={styles.empty}>订单不存在</Text>
+      <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title={String(t('salesOrderDetail.title'))} /></Appbar.Header>
+      <Text style={styles.empty}>{t('salesOrderDetail.notFound')}</Text>
     </View>
   );
 
-  const status = STATUS_MAP[order.status] || { label: order.status, color: '#909399' };
+  const statusEntry = STATUS_MAP[order.status];
+  const status = { label: statusEntry ? t(statusEntry.labelKey) : order.status, color: statusEntry?.color || '#909399' };
 
   return (
     <View style={styles.container}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="销售单详情" />
+        <Appbar.Content title={String(t('salesOrderDetail.title'))} />
         <Appbar.Action icon="refresh" onPress={loadOrder} />
       </Appbar.Header>
 
@@ -186,27 +197,27 @@ export default function SalesOrderDetailScreen() {
           <Card.Content>
             <View style={styles.row}>
               <Text variant="titleMedium" style={styles.bold}>{order.orderNumber}</Text>
-              <Chip style={{ backgroundColor: status.color + '20' }} textStyle={{ color: status.color, fontSize: 12 }}>{status.label}</Chip>
+              <Chip style={{ backgroundColor: status.color + '20' }} textStyle={{ color: status.color, fontSize: 12 }}>{String(status.label)}</Chip>
             </View>
             <Divider style={styles.divider} />
-            <InfoRow label="客户" value={order.customerName || order.customerId} />
-            <InfoRow label="总金额" value={formatVisibleOrderAmount(order.totalAmount)} valueStyle={styles.amountText} />
-            <InfoRow label="下单日期" value={order.orderDate} />
-            <InfoRow label="要求交付" value={order.requiredDeliveryDate || '-'} />
-            {order.expectedDeliveryDate && <InfoRow label="预计交付" value={order.expectedDeliveryDate} />}
-            {order.remark ? <InfoRow label="备注" value={order.remark} /> : null}
+            <InfoRow label={t('salesOrderDetail.labelCustomer')} value={order.customerName || order.customerId} />
+            <InfoRow label={t('salesOrderDetail.labelAmount')} value={formatVisibleOrderAmount(order.totalAmount)} valueStyle={styles.amountText} />
+            <InfoRow label={t('salesOrderDetail.labelOrderDate')} value={order.orderDate} />
+            <InfoRow label={t('salesOrderDetail.labelRequiredDelivery')} value={order.requiredDeliveryDate || '-'} />
+            {order.expectedDeliveryDate && <InfoRow label={t('salesOrderDetail.labelExpectedDelivery')} value={order.expectedDeliveryDate} />}
+            {order.remark ? <InfoRow label={t('salesOrderDetail.labelRemark')} value={order.remark} /> : null}
           </Card.Content>
         </Card>
 
         <Card style={styles.card}>
-          <Card.Title title="订单明细" titleVariant="titleSmall" />
+          <Card.Title title={String(t('salesOrderDetail.detailTitle'))} titleVariant="titleSmall" />
           <Card.Content>
             <DataTable>
               <DataTable.Header>
-                <DataTable.Title>产品</DataTable.Title>
-                <DataTable.Title numeric>数量</DataTable.Title>
-                <DataTable.Title numeric>已发</DataTable.Title>
-                <DataTable.Title numeric>单价</DataTable.Title>
+                <DataTable.Title>{t('salesOrderDetail.colProduct')}</DataTable.Title>
+                <DataTable.Title numeric>{t('salesOrderDetail.colQty')}</DataTable.Title>
+                <DataTable.Title numeric>{t('salesOrderDetail.colDelivered')}</DataTable.Title>
+                <DataTable.Title numeric>{t('salesOrderDetail.colUnitPrice')}</DataTable.Title>
               </DataTable.Header>
               {(order.items || []).map((item, idx) => (
                 <DataTable.Row key={idx}>
@@ -225,7 +236,7 @@ export default function SalesOrderDetailScreen() {
 
         {(order.deliveryRecords || []).length > 0 && (
           <Card style={styles.card}>
-            <Card.Title title="发货记录" titleVariant="titleSmall" />
+            <Card.Title title={String(t('salesOrderDetail.deliveryRecordsTitle'))} titleVariant="titleSmall" />
             <Card.Content>
               {order.deliveryRecords!.map((rec, idx) => (
                 <View key={idx} style={styles.recordItem}>
@@ -247,8 +258,8 @@ export default function SalesOrderDetailScreen() {
         {!isOperationsReadOnly && <View style={styles.actionBar}>
           {order.status === 'DRAFT' && (
             <>
-              <Button mode="contained" onPress={() => handleAction('confirm')} style={styles.actionBtn}>确认订单</Button>
-              <Button mode="outlined" onPress={() => handleAction('cancel')} style={styles.actionBtn}>取消</Button>
+              <Button mode="contained" onPress={() => handleAction('confirm')} style={styles.actionBtn}>{t('salesOrderDetail.confirmOrder')}</Button>
+              <Button mode="outlined" onPress={() => handleAction('cancel')} style={styles.actionBtn}>{t('salesOrderDetail.cancel')}</Button>
             </>
           )}
           {/* T-SHORT-SHIP: 短交结案。可见性判定在 utils/salesOrderShortClose.ts
@@ -261,7 +272,7 @@ export default function SalesOrderDetailScreen() {
               style={styles.actionBtn}
               buttonColor="#e6a23c"
               testID="sales-order-short-close-button"
-            >短交结案</Button>
+            >{t('salesOrderDetail.shortClose')}</Button>
           )}
         </View>}
 
@@ -272,24 +283,24 @@ export default function SalesOrderDetailScreen() {
         <View style={styles.dialogOverlay}>
           <ScrollView style={styles.dialogScroll} contentContainerStyle={styles.dialogScrollContent}>
             <View style={styles.dialogBox}>
-              <Text variant="titleMedium" style={styles.dialogTitle}>短交结案 — {order.orderNumber}</Text>
+              <Text variant="titleMedium" style={styles.dialogTitle}>{t('salesOrderDetail.shortCloseTitle', { orderNumber: order.orderNumber })}</Text>
 
               {/* 后果说明 —— 文案取自后端 SalesOrderStatus.SHORT_CLOSED.description。 */}
               <View style={styles.dialogWarnBlock}>
                 <Text variant="bodySmall" style={styles.dialogWarnText}>{SHORT_CLOSE_CONSEQUENCE_TEXT}</Text>
                 <Text variant="bodySmall" style={styles.dialogWarnText}>
-                  结案后订单进入终态，剩余数量不会再安排发货。若还要补发，请先取消本操作。
+                  {t('salesOrderDetail.shortCloseWarn2')}
                 </Text>
               </View>
 
               {/* 逐行 订购/已发/短交 —— 数字全部来自订单明细, ⛔ 没有任何写死的示例数。 */}
-              <Text variant="labelLarge" style={styles.dialogSectionLabel}>本次结案锁定的缺口</Text>
+              <Text variant="labelLarge" style={styles.dialogSectionLabel}>{t('salesOrderDetail.shortCloseLockedTitle')}</Text>
               <DataTable>
                 <DataTable.Header>
-                  <DataTable.Title style={styles.dialogProductCol}>产品</DataTable.Title>
-                  <DataTable.Title numeric>订购</DataTable.Title>
-                  <DataTable.Title numeric>已发</DataTable.Title>
-                  <DataTable.Title numeric>短交</DataTable.Title>
+                  <DataTable.Title style={styles.dialogProductCol}>{t('salesOrderDetail.colProduct')}</DataTable.Title>
+                  <DataTable.Title numeric>{t('salesOrderDetail.colOrdered')}</DataTable.Title>
+                  <DataTable.Title numeric>{t('salesOrderDetail.colDelivered')}</DataTable.Title>
+                  <DataTable.Title numeric>{t('salesOrderDetail.colShortfall')}</DataTable.Title>
                 </DataTable.Header>
                 {shortClose.shortLines.map((line, idx) => (
                   <DataTable.Row key={idx} testID={`sales-order-short-close-line-${idx}`} style={styles.dialogLineRow}>
@@ -305,12 +316,15 @@ export default function SalesOrderDetailScreen() {
                 ))}
               </DataTable>
               <Text variant="bodyMedium" style={styles.dialogTotal} testID="sales-order-short-close-total">
-                合计短交 {formatShortCloseQty(shortClose.outstanding)}{shortClose.unit ? ` ${shortClose.unit}` : ''}
+                {t('salesOrderDetail.shortCloseTotal', {
+                  qty: formatShortCloseQty(shortClose.outstanding),
+                  unit: shortClose.unit ? ` ${shortClose.unit}` : '',
+                })}
               </Text>
 
               <Divider style={styles.divider} />
 
-              <Text variant="labelLarge" style={styles.dialogSectionLabel}>短交结案原因</Text>
+              <Text variant="labelLarge" style={styles.dialogSectionLabel}>{t('salesOrderDetail.shortCloseReasonTitle')}</Text>
               <RadioButton.Group
                 onValueChange={(v) => setShortCloseForm((f) => ({ ...f, reasonCode: v as ShortCloseForm['reasonCode'] }))}
                 value={shortCloseForm.reasonCode}
@@ -325,7 +339,7 @@ export default function SalesOrderDetailScreen() {
 
               <TextInput
                 mode="outlined"
-                label={shortCloseForm.reasonCode === 'OTHER' ? '补充说明（必填）' : '补充说明（选填，≤500字）'}
+                label={String(shortCloseForm.reasonCode === 'OTHER' ? t('salesOrderDetail.notesRequired') : t('salesOrderDetail.notesOptional'))}
                 value={shortCloseForm.notes}
                 onChangeText={(t) => setShortCloseForm((f) => ({ ...f, notes: t }))}
                 multiline
@@ -341,7 +355,7 @@ export default function SalesOrderDetailScreen() {
                   testID="sales-order-short-close-ack"
                 />
                 <Text variant="bodySmall" style={styles.radioLabel}>
-                  我已与客户核对，确认剩余数量不再发货
+                  {t('salesOrderDetail.shortCloseAck')}
                 </Text>
               </View>
 
@@ -352,7 +366,7 @@ export default function SalesOrderDetailScreen() {
                   disabled={shortCloseSubmitting}
                   style={styles.dialogBtn}
                   testID="sales-order-short-close-cancel"
-                >取消</Button>
+                >{t('salesOrderDetail.cancel')}</Button>
                 <Button
                   mode="contained"
                   onPress={submitShortClose}
@@ -361,7 +375,7 @@ export default function SalesOrderDetailScreen() {
                   disabled={shortCloseSubmitting || shortCloseSubmitReason !== null}
                   style={styles.dialogBtn}
                   testID="sales-order-short-close-confirm"
-                >确认短交结案</Button>
+                >{t('salesOrderDetail.confirmShortClose')}</Button>
               </View>
             </View>
           </ScrollView>

@@ -12,6 +12,29 @@ jest.mock('../../../services/api/transferApiClient', () => ({ transferApiClient:
 jest.mock('../../../store/authStore', () => ({ useAuthStore: () => ({ user: { id: 7, factoryId: 'F1', factoryUser: { factoryId: 'F1' } } }) }));
 jest.mock('../../../utils/permissionHelper', () => ({ hasModulePermission: () => mockCanWriteWarehouse }));
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: jest.fn() }), useRoute: () => ({ params: { transferId: 'T1' } }) }));
+jest.mock('react-i18next', () => {
+  const zhManagement = require('../../../i18n/locales/zh-CN/management.json');
+  const lookup = (obj: Record<string, unknown>, key: string): string => {
+    const val = key.split('.').reduce<unknown>(
+      (acc, part) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[part] : undefined),
+      obj,
+    );
+    return typeof val === 'string' ? val : key;
+  };
+  const t = (key: string, opts?: Record<string, unknown>): string => {
+    let text = lookup(zhManagement, key);
+    if (opts) {
+      for (const [k, v] of Object.entries(opts)) {
+        if (k !== 'defaultValue') {
+          text = text.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), String(v));
+        }
+      }
+    }
+    return text;
+  };
+  const value = { t, i18n: { language: 'zh-CN' } };
+  return { useTranslation: () => value };
+});
 const TransferDetailScreen = require('../../../screens/factory-admin/inventory/TransferDetailScreen').default;
 
 // 挂载后会读两次交付状态: 首次一次, 恢复请求号后 (requestKey/pending 变化) 再一次; 第二次开始时录入行会先消失再出现。

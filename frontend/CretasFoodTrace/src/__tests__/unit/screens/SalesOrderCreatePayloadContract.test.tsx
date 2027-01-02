@@ -102,6 +102,30 @@ jest.mock('../../../store/authStore', () => ({
   useAuthStore: () => ({ user: { id: 42, username: 'zhaosi', fullName: '赵四', factoryId: 'F001' } }),
 }));
 
+jest.mock('react-i18next', () => {
+  const zhManagement = require('../../../i18n/locales/zh-CN/management.json');
+  const lookup = (obj: Record<string, unknown>, key: string): string => {
+    const val = key.split('.').reduce<unknown>(
+      (acc, part) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[part] : undefined),
+      obj,
+    );
+    return typeof val === 'string' ? val : key;
+  };
+  const t = (key: string, opts?: Record<string, unknown>): string => {
+    let text = lookup(zhManagement, key);
+    if (opts) {
+      for (const [k, v] of Object.entries(opts)) {
+        if (k !== 'defaultValue') {
+          text = text.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), String(v));
+        }
+      }
+    }
+    return text;
+  };
+  const value = { t, i18n: { language: 'zh-CN' } };
+  return { useTranslation: () => value };
+});
+
 import { Alert } from 'react-native';
 import SalesOrderCreateScreen from '../../../screens/factory-admin/inventory/SalesOrderCreateScreen';
 

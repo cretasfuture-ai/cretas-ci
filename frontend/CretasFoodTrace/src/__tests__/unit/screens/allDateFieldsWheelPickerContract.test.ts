@@ -96,12 +96,12 @@ const SCREENS: ScreenSpec[] = [
   {
     name: '新建销售订单 — 要求交付日期',
     file: 'screens/factory-admin/inventory/SalesOrderCreateScreen.tsx',
-    fingerprints: ['salesApiClient', '要求交付日期', 'sales-create-submit'],
+    fingerprints: ['salesApiClient', 'salesOrderCreate.requiredDeliveryDate', 'sales-create-submit'],
     fields: [
       {
         anchor: 'testID="sales-create-required-date-picker"',
         marker: 'testID="sales-create-required-date"',
-        a11yLabel: 'accessibilityLabel="选择要求交付日期"',
+        a11yLabel: "accessibilityLabel={t('salesOrderCreate.selectRequiredDeliveryDate')}",
         locksWhileSubmitting: false,
       },
     ],

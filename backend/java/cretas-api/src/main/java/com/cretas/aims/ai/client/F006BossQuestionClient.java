@@ -118,14 +118,18 @@ public class F006BossQuestionClient {
                     switch (event.path("type").asText()) {
                         case "error" -> throw streamError(event.path("code").asText());
                         case "meta" -> {
-                            if (metadata != null || !"mac-mini".equals(event.path("provider").asText())
-                                    || !event.path("model").isTextual()
+                            String provider = event.path("provider").textValue();
+                            String model = event.path("model").textValue();
+                            boolean routed = "chat".equals(event.path("slot").textValue());
+                            if (metadata != null || provider == null || model == null
+                                    || !(routed ? provider.matches("[a-z][a-z0-9_]{0,63}") : "mac-mini".equals(provider))
+                                    || !model.matches("[a-zA-Z0-9_./:-]{1,128}")
                                     || !event.path("thinking").isBoolean()
-                                    || event.path("thinking").booleanValue() != thinking
+                                    || event.path("thinking").booleanValue() != (!routed && thinking)
                                     || !event.path("correlationId").asText().matches("[a-f0-9]{32}")) {
                                 throw invalidStream();
                             }
-                            metadata = new Metadata("mac-mini", event.path("model").asText(), thinking,
+                            metadata = new Metadata(provider, model, event.path("thinking").booleanValue(),
                                     event.path("correlationId").asText());
                             onMeta.accept(metadata);
                         }

@@ -96,6 +96,24 @@ class F006BossQuestionClientContractTest {
     }
 
     @Test
+    void chatFallbackKeepsRealSourceAndRejectsAnUnmarkedSwitch() throws Exception {
+        var terminal = done();
+        terminal.put("provider", "local_aurora_27b");
+        terminal.put("model", "gemma4-26b-a4b-iq3s:latest");
+        Map<String, Object> source = new java.util.LinkedHashMap<>(Map.of(
+                "type", "meta", "provider", terminal.get("provider"), "model", terminal.get("model"),
+                "thinking", false, "correlationId", CORRELATION));
+        server.enqueue(new MockResponse().setBody(event(source) + delta() + event(terminal)));
+        assertThatThrownBy(this::execute).isInstanceOf(IOException.class);
+        source.put("slot", "chat");
+        server.enqueue(new MockResponse().setBody(event(source) + delta() + event(terminal)));
+        var answer = client.stream("F006", 7L, "factory_super_admin", "问题", true,
+                metadata -> assertThat(metadata.thinking()).isFalse(), ignored -> { });
+        assertThat(answer.provider()).isEqualTo("local_aurora_27b");
+        assertThat(answer.model()).isEqualTo("gemma4-26b-a4b-iq3s:latest");
+    }
+
+    @Test
     void missingUsageIsNullRatherThanInventedZero() throws Exception {
         var done = done();
         done.put("usageAvailable", false);
@@ -176,7 +194,7 @@ class F006BossQuestionClientContractTest {
 
     @Test
     void terminalModelCorrelationContentAndTokenCountsMustMatch() throws Exception {
-        for (String field : List.of("model", "correlationId", "content", "usage")) {
+        for (String field : List.of("provider", "model", "correlationId", "content", "usage")) {
             var done = done();
             done.put(field, "usage".equals(field)
                     ? Map.of("inputTokens", 10, "outputTokens", 4, "totalTokens", 99) : "wrong");

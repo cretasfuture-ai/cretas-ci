@@ -1128,6 +1128,9 @@ app.include_router(
     tags=["Factory Production Gold"],
 )
 
+from smartbi.api import factory_chart_explorer  # noqa: E402
+app.include_router(factory_chart_explorer.router, prefix="/api/smartbi")
+
 # Phase A A-3 Data quality queue admin (餐饮 Phase A Task 3.2 — list endpoint)
 # Tasks 3.3/3.4/3.6 will add resolve/reject/batch/history to the same module.
 from smartbi.api import data_quality_queue_admin  # noqa: E402

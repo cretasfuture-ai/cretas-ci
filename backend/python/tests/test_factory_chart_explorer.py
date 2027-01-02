@@ -1,0 +1,557 @@
+"""Exercise explorer contracts with isolated facts, authority, and model transport."""
+import json
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from smartbi.api import factory_chart_explorer as api
+from smartbi.services.external_production import ExternalCost, ExternalProduction
+from smartbi.services.factory_charts import cost_scope, explorer_ai as ai, explorer_engine as engine
+from smartbi.services.factory_charts.explorer_catalog import (
+    COST,
+    NATIVE,
+    PRICE,
+    REPORT,
+    deep_merge_patch,
+    label,
+    semantic_catalog,
+    validate_spec,
+)
+
+FINANCE = "finance_manager"
+VIEW = "viewer"
+DAY = "2026-10-07"
+BASE = "/api/smartbi/factory/explorer"
+FACTS = [
+    dict(
+        stat_date=DAY,
+        product_type_id="A",
+        product_name="Pie",
+        batch_number="1",
+        unit="kg",
+        planned_qty=20,
+        actual_qty=10,
+        good_qty=5,
+        total_cost=Decimal("30"),
+        material_cost=15,
+        labor_cost=8,
+        equipment_cost=2,
+        other_cost=5,
+        yield_rate=12345,
+    ),
+    dict(
+        stat_date=DAY,
+        product_type_id="B",
+        product_name="Pie",
+        batch_number="2",
+        unit="kg",
+        planned_qty=100,
+        actual_qty=90,
+        good_qty=90,
+        total_cost=Decimal("90"),
+        material_cost=70,
+    ),
+]
+REPORTS = [
+    dict(
+        report_date=DAY, product_code="P1", process_name="Mix", good_qty=1, defect_qty=1, unit="g", report_count=2
+    ),
+    dict(
+        report_date=DAY, product_code="P2", process_name="Pack", good_qty=8, defect_qty=0, unit="g", report_count=3
+    ),
+]
+ORDERS = [
+    dict(cost_date=DAY, product_code="P1", work_order_code="W1", output_unit="box", output_qty=10, total_cost=40),
+    dict(cost_date=DAY, product_code="P2", work_order_code="W2", output_unit="box", output_qty=90, total_cost=90),
+    dict(
+        cost_date=DAY,
+        product_code="P3",
+        work_order_code="W3",
+        output_unit="box",
+        output_qty=70,
+        cost_unreliable=True,
+        total_cost=999,
+        other_cost=998,
+        raw_total_cost=999,
+        unreliable_lines=[{"price": 999}],
+    ),
+]
+
+
+@pytest.fixture(autouse=True)
+def deps(monkeypatch):
+    mocks = SimpleNamespace(
+        scope=AsyncMock(return_value=cost_scope.CostScope(cost_scope.FULL)),
+        external=AsyncMock(return_value=False),
+        native=AsyncMock(return_value=FACTS),
+        production=AsyncMock(return_value=ExternalProduction(None, REPORTS)),
+        cost=AsyncMock(return_value=ExternalCost({}, ORDERS, [])),
+        llm=AsyncMock(return_value=""),
+        role=VIEW,
+    )
+    monkeypatch.setattr(cost_scope, "resolve_cost_scope", mocks.scope)
+    monkeypatch.setattr(engine, "has_configured_blacklake", mocks.external)
+    monkeypatch.setattr(engine, "load_external_production", mocks.production)
+    monkeypatch.setattr(engine, "load_external_cost", mocks.cost)
+    monkeypatch.setattr(ai.llm_client, "call_llm", mocks.llm)
+    return mocks
+
+
+def spec(*metrics, dataset=NATIVE, x="date", **opts):
+    return dict(dataset=dataset, x={"dimension": x}, y=[{"metric": m} for m in metrics], **opts)
+
+
+async def query(s, rows=FACTS, role=FINANCE, locale="en-US"):
+    return await engine.execute_explorer_query("F", None, s, role, locale, rows_override=rows)
+
+
+async def drill(s, key, series=None, rows=FACTS, role=FINANCE, limit=100):
+    return await engine.execute_explorer_drilldown(
+        "F", None, s, key, series, role, "en-US", rows_override=rows, limit=limit
+    )
+
+
+def values(result):
+    return [s["data"] for s in result["echartsOption"]["series"]]
+
+
+async def catalog(deps, dataset=NATIVE, role=FINANCE, locale="en-US"):
+    deps.external.return_value = dataset != NATIVE
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(engine, "_native", deps.native)
+        return await engine.build_catalog_payload("F", None, None, dataset, role, locale, None)
+
+
+@pytest.mark.parametrize("dataset", [NATIVE, REPORT, COST])
+@pytest.mark.parametrize("locale", ["zh-CN", "en-US", "it-IT"])
+async def test_catalog_presets_and_source(deps, dataset, locale):
+    c = await catalog(deps, dataset, locale=locale)
+    assert [d["id"] for d in c["datasets"]] == ([NATIVE] if dataset == NATIVE else [REPORT, COST])
+    assert len(c["presets"]) == 4 and c["defaultSpec"] == c["presets"][0]["spec"]
+    assert all(m["label"] for m in c["metrics"])
+    if dataset == REPORT:
+        assert c["processes"] == ["Mix", "Pack"]
+        assert c["units"] == [{"unit": "g", "rowCount": 2}]
+        assert c["products"][0]["code"] == "P1"
+    for preset in c["presets"]:
+        result = await query(preset["spec"], {NATIVE: FACTS, REPORT: REPORTS, COST: ORDERS}[dataset])
+        assert result["status"] == "ok"
+        assert result["echartsOption"]["grid"]["containLabel"]
+    if dataset != NATIVE:
+        (deps.cost if dataset == COST else deps.production).assert_awaited_once_with(
+            "F", None, None, configured_source=True
+        )
+        deps.native.assert_not_awaited()
+
+
+async def test_no_cross_mode_read(deps):
+    deps.external.return_value = True
+    assert (await query(spec("actual_qty"), None))["status"] == "invalid"
+    deps.external.return_value = False
+    assert (await query(spec("good_qty", dataset=REPORT), None))["status"] == "invalid"
+    deps.production.assert_not_awaited()
+
+
+async def test_native_transaction_and_rls(monkeypatch):
+    from smartbi import config
+
+    pool, conn = MagicMock(), MagicMock()
+    pool.acquire.return_value.__aenter__.return_value = conn
+    conn.execute = AsyncMock()
+    conn.fetch = AsyncMock(return_value=FACTS)
+    monkeypatch.setattr(config, "get_pg_pool", AsyncMock(return_value=pool))
+    assert values(await query(spec("actual_qty", filters={"startDate": DAY}), None)) == [[100]]
+    conn.transaction.assert_called_once_with(readonly=True)
+    conn.execute.assert_awaited_once_with("SELECT set_config('app.factory_id', $1, true)", "F")
+    sql, tenant, start, end = conn.fetch.await_args.args
+    assert "fact_production_batch" in sql and "yield_rate" not in sql and "factory_id = $1" in sql
+    assert (tenant, start, end) == ("F", date.fromisoformat(DAY), None)
+
+
+async def test_native_weighted_pairs_and_zero_denominator():
+    rows = FACTS + [dict(FACTS[0], actual_qty=None, good_qty=999, planned_qty=100)]
+    assert values(await query(spec("weighted_yield_rate", "plan_achievement_rate"), rows)) == [[95], [83.3333]]
+    assert values(await query(spec("weighted_yield_rate", "unit_cost"), [dict(FACTS[0], actual_qty=0)])) == [
+        [None],
+        [None],
+    ]
+
+
+async def test_external_weighted_ratios():
+    result = await query(spec("weighted_yield_rate", "defect_rate", "total_output_qty", dataset=REPORT), REPORTS)
+    assert values(result) == [[90], [10], [10]]
+    assert values(await query(spec("report_count", dataset=REPORT), REPORTS)) == [[5]]
+
+
+async def test_nulls_preserved():
+    rows = [dict(FACTS[0], total_cost=None, good_qty=None), FACTS[1]]
+    assert values(await query(spec("unit_cost", "total_cost", "good_qty", x="product"), rows)) == [
+        [None, 1],
+        [None, 90],
+        [None, 90],
+    ]
+    assert values(await query(spec("unit_cost"), rows)) == [[1]]
+    assert values(await query(spec("total_cost", "unit_cost"), [dict(FACTS[1], total_cost=0)])) == [[0], [0]]
+    assert values(await query(spec("unit_cost"), FACTS)) == [[1.2]]
+
+
+async def test_unreliable_excluded_but_output_preserved():
+    result = await query(spec("unit_cost", "other_cost", "output_qty", dataset=COST), ORDERS)
+    assert values(result) == [[1.3], [None], [170]]
+    result = await query(
+        spec("total_cost", "work_order_count", dataset=COST, filters={"onlyCosted": True}), ORDERS
+    )
+    assert values(result) == [[130], [2]]
+    details = await drill(spec("output_qty", dataset=COST), DAY, rows=ORDERS)
+    last = details["rows"][-1]
+    assert last["costUnreliable"] is True and last["otherCost"] is None
+    assert "999" not in json.dumps(details) and "unreliableLines" not in last
+
+
+@pytest.mark.parametrize("locale", ["zh-CN", "en-US", "it-IT"])
+async def test_unit_actions_are_executable(locale):
+    rows = [*FACTS, dict(FACTS[0], unit="盒"), dict(FACTS[1], unit=" ")]
+    s = spec("actual_qty")
+    result = await query(s, rows, locale=locale)
+    assert result["status"] == "needs_action" and result["code"] == "MIXED_UNITS"
+    assert result["message"] == label("mixed", locale)
+    actions = result["suggestedActions"]
+    assert actions[0]["patch"] == {"filters": {"unit": "kg"}}
+    assert actions[-1]["id"] == "split-unit"
+    for action in actions:
+        assert (await query(deep_merge_patch(s, action["patch"]), rows))["status"] == "ok"
+    assert values(await query(spec("actual_qty", x="unit"), rows)) == [[90, 100, 10]]
+    assert values(await query(spec("batch_count"), rows)) == [[4]]
+
+
+async def test_blank_unit_and_action_bound():
+    assert (await query(spec("good_qty"), [dict(FACTS[0], unit=None)]))["code"] == "MIXED_UNITS"
+    rows = [dict(FACTS[0], unit=str(i)) for i in range(10)]
+    assert len((await query(spec("good_qty"), rows))["suggestedActions"]) == 6
+    warning = await query(spec("good_qty", "actual_qty", chartType="scatter"), rows[:2])
+    assert len(warning["suggestedActions"]) == 2
+
+
+@pytest.mark.parametrize("chart,days,products", [("line", 1, 9), ("bar", 11, 10), ("heatmap", 10, 11)])
+async def test_visual_guard(chart, days, products):
+    rows = [dict(FACTS[0], stat_date=f"2026-01-{i+1:02}", product_type_id=str(i % products)) for i in range(days)]
+    rows += [dict(rows[0], product_type_id=str(p)) for p in range(products)]
+    s = spec("actual_qty", seriesBy="product", chartType=chart)
+    result = await query(s, rows)
+    assert result["code"] == "TOO_MANY_SERIES" and result["suggestedActions"]
+    assert (await query(deep_merge_patch(s, result["suggestedActions"][-1]["patch"]), rows))["status"] == "ok"
+
+
+async def test_sparse_heatmap_boundary_and_raw_keys():
+    rows = [dict(FACTS[0], stat_date=f"2026-01-{i+1:02}", product_type_id=str(i)) for i in range(10)]
+    result = await query(spec("actual_qty", seriesBy="product", chartType="heatmap"), rows)
+    assert len(values(result)[0]) == 10 and result["echartsOption"]["visualMap"]["min"] == 10
+    assert result["seriesKeys"] == [str(i) for i in range(10)]
+    assert result["xKeys"][0] == "2026-01-01"
+
+
+async def test_combo_axes():
+    option = (await query(spec("actual_qty", "weighted_yield_rate", chartType="combo")))["echartsOption"]
+    assert option["yAxis"][1]["name"] == "%"
+    bar, line = option["series"]
+    assert bar["type"] == "bar" and bar["yAxisIndex"] == 0
+    assert line["type"] == "line" and line["yAxisIndex"] == 1 and line["connectNulls"] is False
+
+
+async def test_scatter_sort_top_and_drill():
+    result = await query(
+        spec(
+            "actual_qty",
+            "good_qty",
+            "batch_count",
+            x="product",
+            chartType="scatter",
+            sort={"by": "actual_qty", "order": "desc"},
+            topN=1,
+        )
+    )
+    (point,) = values(result)[0]
+    assert result["xKeys"] == ["B"] and point["xValue"] == "B"
+    assert point["value"] == [90, 90, 1] and point["symbolSize"] > 0 and point["name"] == "Pie"
+
+
+async def test_cost_components():
+    s = spec("total_cost", seriesBy="cost_component", chartType="stacked_bar")
+    result = await query(s)
+    assert values(result) == [[85], [8], [2], [5]]
+    assert len({s["itemStyle"]["color"] for s in result["echartsOption"]["series"]}) == 4
+    assert {s["stack"] for s in result["echartsOption"]["series"]} == {"total_cost"}
+    assert (await drill(s, DAY, "labor_cost"))["totalCount"] == 1
+
+
+async def test_drill_matches_grain_series_and_recomputes_yield():
+    s = spec("good_qty", seriesBy="product")
+    s["x"]["timeGrain"] = "month"
+    result = await drill(s, "2026-10", "A", FACTS * 120, limit=200)
+    assert result["truncated"] and result["totalCount"] == 120 and len(result["rows"]) == 100
+    assert {r["yieldRate"] for r in result["rows"]} == {50}
+    assert {r["batchNumber"] for r in result["rows"]} == {"1"}
+    assert len((await drill(s, "2026-10", "A", FACTS * 3, limit=2))["rows"]) == 2
+
+
+async def test_process_filter_and_drill():
+    s = spec(
+        "report_count",
+        dataset=REPORT,
+        x="process",
+        seriesBy="product",
+        filters={"productTypeIds": ["P2"], "processNames": ["Pack"], "endDate": DAY},
+    )
+    assert values(await query(s, REPORTS)) == [[3]]
+    assert (await drill(s, "Pack", "P2", REPORTS))["rows"][0]["reportCount"] == 3
+    assert not (await drill(s, "Mix", "P1", REPORTS))["rows"]
+
+
+async def test_denied_catalog_and_details(deps):
+    c = await catalog(deps, role=VIEW)
+    assert not c["canViewPrice"] and len(c["presets"]) == 3
+    assert all(not m["requiresPrice"] for m in c["metrics"])
+    assert not any(k in json.dumps(c) for k in PRICE)
+    ext = await catalog(deps, REPORT, VIEW)
+    assert [d["id"] for d in ext["datasets"]] == [REPORT]
+    result = await drill(spec("actual_qty"), DAY, role=VIEW)
+    assert all("cost" not in k.lower() for row in result["rows"] for k in row)
+    assert not any("cost" in col["key"].lower() for col in result["columns"])
+    deps.scope.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "s",
+    [
+        spec("total_cost"),
+        spec("output_qty", dataset=COST),
+        spec("actual_qty", filters={"onlyCosted": True}),
+        spec("good_qty", seriesBy="cost_component"),
+    ],
+)
+async def test_forbidden_before_load(s, deps):
+    assert (await query(s, None, VIEW))["status"] == "forbidden"
+    assert (await drill(s, DAY, role=VIEW))["status"] == "forbidden"
+    deps.external.assert_not_awaited()
+
+
+async def test_scoped_costs_rebuilt_from_raw_allowed_ids(deps):
+    deps.scope.return_value = cost_scope.CostScope(cost_scope.SCOPED, frozenset({"A"}))
+    rows = [*FACTS, dict(FACTS[0], product_type_id="A ", total_cost=8000)]
+    result = await query(spec("total_cost", "unit_cost", "actual_qty"), rows)
+    assert values(result) == [[30], [3], [110]]
+    assert result["costScope"]["excludedProtectedProductCount"] == 2
+    details = await drill(spec("actual_qty"), DAY, rows=rows)
+    assert details["rows"][0]["totalCost"] == 30
+    assert all("totalCost" not in r for r in details["rows"][1:])
+    assert values(await query(spec("actual_qty", filters={"onlyCosted": True}), rows)) == [[10]]
+    assert values(await query(spec("total_cost", filters={"productTypeIds": ["B"]}), rows)) == [[None]]
+
+
+async def test_scope_failure_closed(deps):
+    deps.scope.return_value = cost_scope.unavailable()
+    assert (await query(spec("unit_cost")))["status"] == "forbidden"
+    assert (await query(spec("good_qty")))["costScope"]["status"] == "UNAVAILABLE"
+    assert not (await catalog(deps))["canViewPrice"]
+    assert "totalCost" not in (await drill(spec("good_qty"), DAY))["rows"][0]
+
+
+@pytest.mark.parametrize("status", [cost_scope.SCOPED, cost_scope.UNAVAILABLE])
+async def test_external_cost_requires_full_scope(deps, status):
+    deps.scope.return_value = cost_scope.CostScope(status, frozenset({"P1"}))
+    assert (await query(spec("total_cost", dataset=COST), ORDERS))["status"] == "forbidden"
+    assert (await drill(spec("output_qty", dataset=COST), DAY, rows=ORDERS))["status"] == "forbidden"
+    assert len((await catalog(deps, REPORT))["datasets"]) == 1
+    assert (await query(spec("output_qty", dataset=COST), []))["status"] == "forbidden"
+
+
+@pytest.mark.parametrize(
+    "metrics,split",
+    [
+        (["actual_qty", "total_cost"], "none"),
+        (["total_cost", "material_cost"], "none"),
+        (["weighted_yield_rate"], "product"),
+        (["unit_cost"], "product"),
+    ],
+)
+async def test_manual_and_ai_cannot_stack_incompatible_measures(deps, metrics, split):
+    s = spec(*metrics, seriesBy=split)
+    patch = {"chartType": "stacked_bar"}
+    assert (await query(dict(s, **patch)))["status"] == "invalid"
+    deps.llm.return_value = json.dumps(dict(patch=patch, summary="", unsupportedReason=None))
+    edit = await ai.ai_edit_chart_spec(s, "edit", await catalog(deps), "en-US")
+    assert edit["patch"] == {} and edit["unsupportedReason"]
+
+
+async def test_disjoint_measures_and_same_metric_per_product_can_stack():
+    output = await query(spec("good_qty", "defect_qty", dataset=REPORT, chartType="stacked_bar"), REPORTS)
+    assert values(output) == [[9], [1]]
+    assert len({s["stack"] for s in output["echartsOption"]["series"]}) == 1
+    split = await query(spec("actual_qty", "total_cost", seriesBy="product", chartType="stacked_bar"))
+    assert [s["stack"] for s in split["echartsOption"]["series"]] == ["actual_qty", "total_cost"] * 2
+
+
+async def test_mixed_quantity_sort_can_split_without_stacking_units():
+    rows = [FACTS[0], dict(FACTS[1], unit="case")]
+    s = spec("actual_qty", sort={"by": "y", "order": "desc"}, chartType="stacked_bar")
+    warning = await query(s, rows)
+    split = deep_merge_patch(s, warning["suggestedActions"][-1]["patch"])
+    result = await query(split, rows)
+    assert values(result) == [[90], [10]]
+    assert all("stack" not in series for series in result["echartsOption"]["series"])
+
+
+async def test_selected_series_boundaries_and_null_line():
+    rows = [dict(FACTS[0], product_type_id=str(i)) for i in range(8)]
+    rows.append(dict(FACTS[0], stat_date="2026-10-08", product_type_id="1"))
+    result = await query(spec("actual_qty", seriesBy="product", chartType="line"), rows)
+    assert len(result["seriesKeys"]) == 8 and values(result)[0] == [10, None]
+    assert values(result)[1] == [10, 10]
+
+
+async def test_drill_and_chart_share_calendar_boundaries():
+    rows = [dict(FACTS[0], stat_date="2026-01-01"), dict(FACTS[1], stat_date="2026-01-04")]
+    s = spec("actual_qty")
+    s["x"]["timeGrain"] = "week"
+    result = await query(s, rows)
+    assert result["xKeys"] == ["2025-12-29"]
+    assert (await drill(s, result["xKeys"][0], rows=rows))["totalCount"] == 2
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"x": {"dimension": "process"}},
+        {"x": {"timeGrain": "hour"}},
+        {"topN": 0},
+        {"y": []},
+        {"y": [{"metric": "actual_qty"}] * 4},
+        {"filters": {"processNames": ["x"]}},
+        {"filters": {"endDate": DAY, "startDate": "2027-01-01"}},
+        {"sql": "select 1"},
+        {"chartType": "scatter"},
+        {"chartType": "heatmap"},
+        {"version": 2},
+        {"filters": {"startDate": 0}},
+    ],
+)
+def test_invalid_specs(patch):
+    _, error = validate_spec(deep_merge_patch(spec("actual_qty"), patch), semantic_catalog(NATIVE, True, "it-IT"))
+    assert error == label("invalid", "it-IT")
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "",
+        "not json",
+        "[]",
+        "null",
+        '{"patch":[]}',
+        '{"patch":{}}',
+        '{"patch":{"sql":"bad"}}',
+        '{"patch":{"y":[{"metric":"total_cost"}]}}',
+        '{"patch":{"filters":{"unit":"lb"}}}',
+        '{"patch":{"dataset":"external_cost"}}',
+    ],
+)
+async def test_model_rejected(deps, reply):
+    deps.llm.return_value = reply
+    result = await ai.ai_edit_chart_spec(spec("good_qty"), "edit", await catalog(deps, role=VIEW), "en-US")
+    assert result["patch"] == {} and result["summary"] == "" and result["unsupportedReason"]
+
+
+@pytest.mark.parametrize("locale", ["zh-CN", "en-US", "it-IT"])
+async def test_model_failure_and_authorized_prompt(deps, locale):
+    deps.llm.side_effect = TimeoutError()
+    c = await catalog(deps, role=VIEW, locale=locale)
+    result = await ai.ai_edit_chart_spec(spec("actual_qty"), "edit", c, locale)
+    assert result["unsupportedReason"] == label("ai", locale)
+    args, kwargs = deps.llm.await_args
+    assert kwargs["enable_thinking"] is False and kwargs["max_tokens"] == 800
+    prompt = args[0] + kwargs["system_role"]
+    assert locale in prompt and "actual_qty" in prompt and "kg" in prompt
+    assert not any(key in prompt for key in (*PRICE, COST, "cost_component"))
+    await ai.ai_edit_chart_spec(spec("total_cost"), "edit", c, locale)
+    assert deps.llm.await_count == 1
+
+
+@pytest.fixture
+def client(deps, monkeypatch):
+    monkeypatch.setattr(engine, "_native", deps.native)
+    app = FastAPI()
+
+    @app.middleware("http")
+    async def identity(request, call_next):
+        request.state.factory_id = "F"
+        request.state.role = deps.role
+        return await call_next(request)
+
+    app.include_router(api.router, prefix="/api/smartbi")
+    return TestClient(app)
+
+
+@pytest.mark.parametrize(
+    "path,body",
+    [
+        ("catalog", None),
+        ("query", {"spec": spec("actual_qty")}),
+        ("drilldown", {"spec": spec("actual_qty"), "xValue": DAY}),
+        ("ai-edit", {"currentSpec": spec("actual_qty"), "instruction": "edit"}),
+    ],
+)
+def test_routes_enforce_identity_before_read(client, deps, path, body):
+    url = f"{BASE}/{path}"
+
+    def send(factory):
+        if body is None:
+            return client.get(url, params={"factory_id": factory})
+        return client.post(url, json=dict(body, factoryId=factory))
+
+    assert send("foreign").status_code == 403
+    deps.role = "unauthorized"
+    assert send("F").status_code == 403
+    deps.external.assert_not_awaited()
+    deps.llm.assert_not_awaited()
+
+
+def test_route_wiring_and_merged_ai_query(client, deps):
+    main = (Path(__file__).parents[1] / "main.py").read_text(encoding="utf-8")
+    assert 'app.include_router(factory_chart_explorer.router, prefix="/api/smartbi")' in main
+    c = client.get(BASE + "/catalog", headers={"Accept-Language": "it-IT"}).json()["data"]
+    assert c["datasets"][0]["label"] == "Lotti di produzione"
+    original = spec("actual_qty", filters={"productTypeIds": ["A"]})
+    patch = {"chartType": "line", "filters": {"unit": "kg"}}
+    deps.llm.return_value = (
+        "```json\n" + json.dumps(dict(patch=patch, summary="OK", unsupportedReason=None)) + "\n```"
+    )
+    response = client.post(
+        BASE + "/ai-edit", json=dict(currentSpec=original, instruction="edit", locale="en-US")
+    ).json()
+    assert response["success"] and response["message"] == ""
+    data = response["data"]
+    assert data["patch"] == patch and data["summary"] == "OK" and values(data["result"]) == [[10]]
+    assert data["result"]["resolvedSpec"]["filters"]["productTypeIds"] == ["A"]
+    assert data["result"]["echartsOption"]["series"][0]["type"] == "line"
+    q = client.post(BASE + "/query", json={"spec": original}).json()["data"]
+    details = client.post(BASE + "/drilldown", json=dict(spec=original, xValue=q["xKeys"][0])).json()["data"]
+    assert details["totalCount"] == 1 and details["rows"][0]["actualQty"] == 10
+
+
+def test_unsupported_skips_execution(client, deps):
+    deps.llm.return_value = json.dumps(dict(patch={}, summary="", unsupportedReason="Unavailable"))
+    result = client.post(BASE + "/ai-edit", json=dict(currentSpec=spec("actual_qty"), instruction="edit")).json()
+    assert result["data"]["unsupportedReason"] == "Unavailable" and result["data"]["result"] is None
+    deps.native.assert_awaited_once()
+
+
+def test_no_fake_data_on_database_failure(client, deps):
+    deps.native.side_effect = RuntimeError("private")
+    result = client.post(BASE + "/query", json={"spec": spec("actual_qty")}).json()
+    assert not result["success"] and result["data"] is None and "private" not in result["message"]

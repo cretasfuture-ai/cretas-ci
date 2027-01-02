@@ -89,10 +89,10 @@ export function AIAnalysisCenterScreen() {
   const askRestaurantAI = (message: string) => navigation.navigate('AIChat', { initialMessage: message });
 
   const quickItems = isRestaurantMode ? [
-    { icon: 'cash-register', color: '#E85D04', label: t('aiAnalysis.restaurantToday'), onPress: () => askRestaurantAI('对比今天与昨天的营收、订单量和客单价，说明变化、数据依据和需要关注的问题') },
-    { icon: 'store-search', color: '#2563EB', label: t('aiAnalysis.restaurantStores'), onPress: () => askRestaurantAI('比较最近7天各门店的营收、订单量和客单价，找出异常门店并说明依据') },
-    { icon: 'food', color: '#16A34A', label: t('aiAnalysis.restaurantDishes'), onPress: () => askRestaurantAI('分析最近7天菜品销量和毛利表现，指出最值得关注的菜品并给出可执行建议') },
-    { icon: 'chart-donut', color: '#DC2626', label: t('aiAnalysis.restaurantWastage'), onPress: () => askRestaurantAI('分析本月食材损耗，按食材和门店定位主要问题，并给出今天可以执行的改进动作') },
+    { icon: 'cash-register', color: '#E85D04', label: t('aiAnalysis.restaurantToday'), onPress: () => askRestaurantAI(t('aiAnalysis.restaurantPrompts.today')) },
+    { icon: 'store-search', color: '#2563EB', label: t('aiAnalysis.restaurantStores'), onPress: () => askRestaurantAI(t('aiAnalysis.restaurantPrompts.stores')) },
+    { icon: 'food', color: '#16A34A', label: t('aiAnalysis.restaurantDishes'), onPress: () => askRestaurantAI(t('aiAnalysis.restaurantPrompts.dishes')) },
+    { icon: 'chart-donut', color: '#DC2626', label: t('aiAnalysis.restaurantWastage'), onPress: () => askRestaurantAI(t('aiAnalysis.restaurantPrompts.wastage')) },
   ] : [
     { icon: 'chart-line', color: '#667eea', label: t('aiAnalysis.costTrend'), onPress: () => navigation.navigate('AICostAnalysis') },
     { icon: 'clipboard-check-outline', color: '#1890ff', label: t('aiAnalysis.qualityAnalysis'), onPress: () => navigation.navigate('QualityAnalysis') },
@@ -102,16 +102,16 @@ export function AIAnalysisCenterScreen() {
 
   const featureItems: MenuItemProps[] = isRestaurantMode ? [
     { icon: 'robot', title: t('aiAnalysis.restaurantChat'), subtitle: t('aiAnalysis.restaurantChatDesc'), color: '#E85D04', onPress: () => navigation.navigate('AIChat') },
-    { icon: 'store-marker', title: t('aiAnalysis.restaurantStoreFeature'), subtitle: t('aiAnalysis.restaurantStoreFeatureDesc'), color: '#2563EB', onPress: () => askRestaurantAI('比较最近7天各门店经营表现，列出异常门店、数据依据和建议动作') },
-    { icon: 'food-variant', title: t('aiAnalysis.restaurantDishFeature'), subtitle: t('aiAnalysis.restaurantDishFeatureDesc'), color: '#16A34A', onPress: () => askRestaurantAI('分析最近7天菜品销量、营收和毛利，指出机会菜品与风险菜品') },
-    { icon: 'package-variant', title: t('aiAnalysis.restaurantInventoryFeature'), subtitle: t('aiAnalysis.restaurantInventoryFeatureDesc'), color: '#7C3AED', onPress: () => askRestaurantAI('分析当前食材库存风险，列出可能缺货或积压的食材、影响和处理建议') },
+    { icon: 'store-marker', title: t('aiAnalysis.restaurantStoreFeature'), subtitle: t('aiAnalysis.restaurantStoreFeatureDesc'), color: '#2563EB', onPress: () => askRestaurantAI(t('aiAnalysis.restaurantPrompts.storeFeature')) },
+    { icon: 'food-variant', title: t('aiAnalysis.restaurantDishFeature'), subtitle: t('aiAnalysis.restaurantDishFeatureDesc'), color: '#16A34A', onPress: () => askRestaurantAI(t('aiAnalysis.restaurantPrompts.dishFeature')) },
+    { icon: 'package-variant', title: t('aiAnalysis.restaurantInventoryFeature'), subtitle: t('aiAnalysis.restaurantInventoryFeatureDesc'), color: '#7C3AED', onPress: () => askRestaurantAI(t('aiAnalysis.restaurantPrompts.inventoryFeature')) },
   ] : [
     { icon: 'chart-line', title: t('aiAnalysis.costAnalysis'), subtitle: t('aiAnalysis.costAnalysisDesc'), color: '#667eea', onPress: () => navigation.navigate('AICostAnalysis') },
     { icon: 'file-document-outline', title: t('aiAnalysis.dataReport'), subtitle: t('aiAnalysis.dataReportDesc'), color: '#52c41a', onPress: () => navigation.navigate('AIReport') },
     { icon: 'robot', title: t('aiAnalysis.aiChat'), subtitle: t('aiAnalysis.aiChatDesc'), color: '#fa8c16', onPress: () => navigation.navigate('AIChat') },
     { icon: 'clipboard-check-outline', title: t('aiAnalysis.qualityAnalysis'), subtitle: t('aiAnalysis.qualityAnalysisDesc'), color: '#1890ff', onPress: () => navigation.navigate('QualityAnalysis') },
     { icon: 'calendar-plus', title: t('aiAnalysis.createPlan'), subtitle: t('aiAnalysis.createPlanDesc'), color: '#eb2f96', onPress: () => navigation.navigate('CreatePlan') },
-    { icon: 'lightbulb-on-outline', title: t('aiAnalysis.intentSuggestions') || '意图优化建议', subtitle: t('aiAnalysis.intentSuggestionsDesc') || '审批AI学习的新意图和关键词', color: '#13c2c2', onPress: () => navigation.navigate('IntentSuggestionsList') },
+    { icon: 'lightbulb-on-outline', title: t('aiAnalysis.intentSuggestions'), subtitle: t('aiAnalysis.intentSuggestionsDesc'), color: '#13c2c2', onPress: () => navigation.navigate('IntentSuggestionsList') },
   ];
 
   return (

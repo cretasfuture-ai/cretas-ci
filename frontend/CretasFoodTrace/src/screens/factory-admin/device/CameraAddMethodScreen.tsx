@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Icon } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 
 type DeviceStackParamList = {
   CameraAddMethod: undefined;
@@ -26,9 +27,9 @@ type NavigationProp = NativeStackNavigationProp<DeviceStackParamList, 'CameraAdd
 
 interface AddMethodOption {
   id: 'auto' | 'ai';
-  title: string;
-  subtitle: string;
-  description: string;
+  titleKey: string;
+  subtitleKey: string;
+  descriptionKey: string;
   icon: string;
   color: string;
   bgColor: string;
@@ -38,9 +39,9 @@ interface AddMethodOption {
 const ADD_METHODS: AddMethodOption[] = [
   {
     id: 'auto',
-    title: '自动发现',
-    subtitle: '推荐 · 同局域网设备',
-    description: '扫描局域网内的海康威视、大华等品牌设备，自动发现、激活并配置',
+    titleKey: 'cameraAddMethod.autoTitle',
+    subtitleKey: 'cameraAddMethod.autoSubtitle',
+    descriptionKey: 'cameraAddMethod.autoDesc',
     icon: 'radar',
     color: '#3182ce',
     bgColor: '#ebf8ff',
@@ -48,9 +49,9 @@ const ADD_METHODS: AddMethodOption[] = [
   },
   {
     id: 'ai',
-    title: 'AI 识别',
-    subtitle: '拍照/语音 · 远程设备',
-    description: '拍摄设备标签或语音描述设备信息，适用于远程或已知参数的设备',
+    titleKey: 'cameraAddMethod.aiTitle',
+    subtitleKey: 'cameraAddMethod.aiSubtitle',
+    descriptionKey: 'cameraAddMethod.aiDesc',
     icon: 'camera-iris',
     color: '#805ad5',
     bgColor: '#faf5ff',
@@ -59,6 +60,7 @@ const ADD_METHODS: AddMethodOption[] = [
 
 export function CameraAddMethodScreen() {
   const navigation = useNavigation<NavigationProp>();
+  const { t } = useTranslation('management');
 
   const handleSelectMethod = (method: 'auto' | 'ai') => {
     if (method === 'auto') {
@@ -82,15 +84,15 @@ export function CameraAddMethodScreen() {
         >
           <Icon source="arrow-left" size={24} color="#2d3748" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>添加摄像头</Text>
+        <Text style={styles.headerTitle}>{t('cameraAddMethod.headerTitle')}</Text>
         <View style={styles.headerRight} />
       </View>
 
       {/* Content */}
       <View style={styles.content}>
-        <Text style={styles.title}>选择添加方式</Text>
+        <Text style={styles.title}>{t('cameraAddMethod.title')}</Text>
         <Text style={styles.subtitle}>
-          根据您的设备位置和已知信息，选择合适的添加方式
+          {t('cameraAddMethod.subtitle')}
         </Text>
 
         {/* Method Options */}
@@ -108,7 +110,7 @@ export function CameraAddMethodScreen() {
               {method.recommended && (
                 <View style={styles.recommendedBadge}>
                   <Icon source="star" size={12} color="#ffffff" />
-                  <Text style={styles.recommendedText}>推荐</Text>
+                  <Text style={styles.recommendedText}>{t('cameraAddMethod.recommended')}</Text>
                 </View>
               )}
 
@@ -117,16 +119,16 @@ export function CameraAddMethodScreen() {
                   <Icon source={method.icon} size={32} color={method.color} />
                 </View>
                 <View style={styles.optionTitleContainer}>
-                  <Text style={styles.optionTitle}>{method.title}</Text>
-                  <Text style={styles.optionSubtitle}>{method.subtitle}</Text>
+                  <Text style={styles.optionTitle}>{t(method.titleKey)}</Text>
+                  <Text style={styles.optionSubtitle}>{t(method.subtitleKey)}</Text>
                 </View>
               </View>
 
-              <Text style={styles.optionDescription}>{method.description}</Text>
+              <Text style={styles.optionDescription}>{t(method.descriptionKey)}</Text>
 
               <View style={styles.optionFooter}>
                 <Text style={[styles.selectText, { color: method.color }]}>
-                  选择此方式
+                  {t('cameraAddMethod.selectMethod')}
                 </Text>
                 <Icon source="arrow-right" size={18} color={method.color} />
               </View>
@@ -136,20 +138,20 @@ export function CameraAddMethodScreen() {
 
         {/* Comparison */}
         <View style={styles.comparisonContainer}>
-          <Text style={styles.comparisonTitle}>方式对比</Text>
+          <Text style={styles.comparisonTitle}>{t('cameraAddMethod.comparisonTitle')}</Text>
           <View style={styles.comparisonTable}>
             <View style={styles.comparisonRow}>
-              <Text style={styles.comparisonLabel}>适用场景</Text>
-              <Text style={styles.comparisonValue}>同局域网</Text>
-              <Text style={styles.comparisonValue}>任意位置</Text>
+              <Text style={styles.comparisonLabel}>{t('cameraAddMethod.comparisonScenario')}</Text>
+              <Text style={styles.comparisonValue}>{t('cameraAddMethod.comparisonSameLan')}</Text>
+              <Text style={styles.comparisonValue}>{t('cameraAddMethod.comparisonAnyLocation')}</Text>
             </View>
             <View style={styles.comparisonRow}>
-              <Text style={styles.comparisonLabel}>需要信息</Text>
-              <Text style={styles.comparisonValue}>无需输入</Text>
-              <Text style={styles.comparisonValue}>IP+密码</Text>
+              <Text style={styles.comparisonLabel}>{t('cameraAddMethod.comparisonRequiredInfo')}</Text>
+              <Text style={styles.comparisonValue}>{t('cameraAddMethod.comparisonNoInput')}</Text>
+              <Text style={styles.comparisonValue}>{t('cameraAddMethod.comparisonIpPassword')}</Text>
             </View>
             <View style={styles.comparisonRow}>
-              <Text style={styles.comparisonLabel}>可激活设备</Text>
+              <Text style={styles.comparisonLabel}>{t('cameraAddMethod.comparisonCanActivate')}</Text>
               <Text style={styles.comparisonValue}>✓</Text>
               <Text style={styles.comparisonValue}>✗</Text>
             </View>

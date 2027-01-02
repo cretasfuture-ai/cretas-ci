@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, RouteProp } from '@react-navigation/native';
 import { Icon } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import scaleApiClient, {
   ScaleProtocol,
   ScaleDataParseResult,
@@ -30,6 +31,7 @@ type RouteParams = {
 
 export function ScaleTestScreen() {
   const route = useRoute<RouteProp<RouteParams, 'ScaleTest'>>();
+  const { t } = useTranslation('management');
   const { equipmentId, protocolId: initialProtocolId } = route.params || {};
 
   const [loading, setLoading] = useState(false);
@@ -63,11 +65,11 @@ export function ScaleTestScreen() {
   // 测试解析
   const handleTestParse = useCallback(async () => {
     if (!selectedProtocolId) {
-      Alert.alert('提示', '请选择协议');
+      Alert.alert(t('scaleTest.tip'), t('scaleTest.selectProtocolFirst'));
       return;
     }
     if (!rawDataHex.trim()) {
-      Alert.alert('提示', '请输入测试数据');
+      Alert.alert(t('scaleTest.tip'), t('scaleTest.enterTestData'));
       return;
     }
 
@@ -82,21 +84,21 @@ export function ScaleTestScreen() {
           result: response.parseResult!,
         }, ...prev.slice(0, 9)]);
       } else {
-        Alert.alert('解析失败', response.errorMessage || '未知错误');
+        Alert.alert(t('scaleTest.parseFailed'), response.errorMessage || t('scaleTest.unknownError'));
       }
     } catch (err) {
       console.error('测试解析失败:', err);
-      Alert.alert('错误', '测试请求失败');
+      Alert.alert(t('scaleTest.error'), t('scaleTest.requestFailed'));
     } finally {
       setLoading(false);
     }
-  }, [selectedProtocolId, rawDataHex]);
+  }, [selectedProtocolId, rawDataHex, t]);
 
   // 预设测试数据
   const presetTestData = [
-    { label: '柯力 10.50kg', hex: '30 31 30 2E 35 30 0D 0A' },
-    { label: '耀华 25.00kg', hex: '02 2B 30 30 30 32 35 2E 30 30 6B 67 03' },
-    { label: '矽策 100.5kg', hex: 'AA 31 30 30 2E 35 6B 67 BB' },
+    { label: t('scaleTest.presetKeli'), hex: '30 31 30 2E 35 30 0D 0A' },
+    { label: t('scaleTest.presetYaohua'), hex: '02 2B 30 30 30 32 35 2E 30 30 6B 67 03' },
+    { label: t('scaleTest.presetXice'), hex: 'AA 31 30 30 2E 35 6B 67 BB' },
   ];
 
   const selectedProtocol = protocols.find(p => p.id === selectedProtocolId);
@@ -106,7 +108,7 @@ export function ScaleTestScreen() {
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         {/* 协议选择 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>选择协议</Text>
+          <Text style={styles.sectionTitle}>{t('scaleTest.selectProtocol')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.protocolScroll}>
             {protocols.map(protocol => (
               <TouchableOpacity
@@ -131,10 +133,10 @@ export function ScaleTestScreen() {
           {selectedProtocol && (
             <View style={styles.protocolInfo}>
               <Text style={styles.protocolInfoLabel}>
-                连接类型: {selectedProtocol.connectionType}
+                {t('scaleTest.connectionType', { value: selectedProtocol.connectionType })}
               </Text>
               <Text style={styles.protocolInfoLabel}>
-                帧格式: {selectedProtocol.frameFormat || '-'}
+                {t('scaleTest.frameFormat', { value: selectedProtocol.frameFormat || '-' })}
               </Text>
             </View>
           )}
@@ -142,19 +144,19 @@ export function ScaleTestScreen() {
 
         {/* 测试数据输入 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>测试数据 (Hex)</Text>
+          <Text style={styles.sectionTitle}>{t('scaleTest.testDataHex')}</Text>
           <TextInput
             style={styles.dataInput}
             value={rawDataHex}
             onChangeText={setRawDataHex}
-            placeholder="输入十六进制数据，如: 30 31 30 2E 35 30 0D 0A"
+            placeholder={t('scaleTest.hexPlaceholder')}
             placeholderTextColor="#a0aec0"
             multiline
             numberOfLines={3}
             autoCapitalize="characters"
           />
           <View style={styles.presetContainer}>
-            <Text style={styles.presetLabel}>预设数据:</Text>
+            <Text style={styles.presetLabel}>{t('scaleTest.presetLabel')}</Text>
             {presetTestData.map((preset, idx) => (
               <TouchableOpacity
                 key={idx}
@@ -178,7 +180,7 @@ export function ScaleTestScreen() {
           ) : (
             <>
               <Icon source="play" size={20} color="#fff" />
-              <Text style={styles.testButtonText}>测试解析</Text>
+              <Text style={styles.testButtonText}>{t('scaleTest.testParse')}</Text>
             </>
           )}
         </TouchableOpacity>
@@ -186,7 +188,7 @@ export function ScaleTestScreen() {
         {/* 解析结果 */}
         {parseResult && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>解析结果</Text>
+            <Text style={styles.sectionTitle}>{t('scaleTest.parseResult')}</Text>
             <View style={styles.resultCard}>
               <View style={styles.resultMain}>
                 <Icon
@@ -201,15 +203,15 @@ export function ScaleTestScreen() {
                       : '-'}
                   </Text>
                   <Text style={styles.resultStatus}>
-                    {parseResult.isStable ? '稳定' : '不稳定'}
-                    {parseResult.isZero ? ' | 零位' : ''}
-                    {parseResult.isOverload ? ' | 超载' : ''}
+                    {parseResult.isStable ? t('scaleTest.stable') : t('scaleTest.unstable')}
+                    {parseResult.isZero ? t('scaleTest.zero') : ''}
+                    {parseResult.isOverload ? t('scaleTest.overload') : ''}
                   </Text>
                 </View>
               </View>
               {parseResult.rawValue && (
                 <View style={styles.resultDetail}>
-                  <Text style={styles.resultDetailLabel}>原始值:</Text>
+                  <Text style={styles.resultDetailLabel}>{t('scaleTest.rawValue')}</Text>
                   <Text style={styles.resultDetailValue}>{parseResult.rawValue}</Text>
                 </View>
               )}
@@ -226,7 +228,7 @@ export function ScaleTestScreen() {
         {/* 历史记录 */}
         {parseHistory.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>测试历史</Text>
+            <Text style={styles.sectionTitle}>{t('scaleTest.testHistory')}</Text>
             {parseHistory.map((item, idx) => (
               <View key={idx} style={styles.historyItem}>
                 <View style={styles.historyHeader}>

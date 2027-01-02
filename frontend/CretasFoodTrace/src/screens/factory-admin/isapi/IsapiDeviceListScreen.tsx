@@ -18,11 +18,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Icon } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import isapiApiClient, {
   IsapiDevice,
   IsapiDeviceStatus,
-  getDeviceTypeName,
-  getDeviceStatusName,
   getDeviceStatusColor,
 } from '../../../services/api/isapiApiClient';
 
@@ -40,6 +39,30 @@ type NavigationProp = NativeStackNavigationProp<IsapiStackParamList, 'IsapiDevic
 
 export function IsapiDeviceListScreen() {
   const navigation = useNavigation<NavigationProp>();
+  const { t } = useTranslation('management');
+
+  const getLocalizedDeviceTypeName = (type: string): string => {
+    const keyMap: Record<string, string> = {
+      IPC: 'isapiDeviceList.deviceType.IPC',
+      NVR: 'isapiDeviceList.deviceType.NVR',
+      DVR: 'isapiDeviceList.deviceType.DVR',
+      ENCODER: 'isapiDeviceList.deviceType.ENCODER',
+    };
+    const key = keyMap[type];
+    return key ? t(key) : type;
+  };
+
+  const getLocalizedDeviceStatusName = (status: string): string => {
+    const keyMap: Record<string, string> = {
+      ONLINE: 'isapiDeviceList.status.ONLINE',
+      OFFLINE: 'isapiDeviceList.status.OFFLINE',
+      CONNECTING: 'isapiDeviceList.status.CONNECTING',
+      ERROR: 'isapiDeviceList.status.ERROR',
+      UNKNOWN: 'isapiDeviceList.status.UNKNOWN',
+    };
+    const key = keyMap[status];
+    return key ? t(key) : status;
+  };
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -90,16 +113,16 @@ export function IsapiDeviceListScreen() {
 
       // 如果设备列表获取失败，显示错误
       if (!devicesResponse) {
-        setError('无法获取设备列表');
+        setError(t('isapiDeviceList.fetchFailed'));
       }
     } catch (err) {
       console.error('加载设备列表失败:', err);
-      setError('加载设备列表失败');
+      setError(t('isapiDeviceList.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [searchKeyword, selectedStatus]);
+  }, [searchKeyword, selectedStatus, t]);
 
   useEffect(() => {
     loadData();
@@ -113,10 +136,10 @@ export function IsapiDeviceListScreen() {
   const handleSubscribeAll = async () => {
     try {
       await isapiApiClient.subscribeAllDevices();
-      Alert.alert('成功', '已订阅所有在线设备告警');
+      Alert.alert(t('isapiDeviceList.success'), t('isapiDeviceList.subscribeAllSuccess'));
       loadData();
     } catch (err) {
-      Alert.alert('失败', '批量订阅失败');
+      Alert.alert(t('isapiDeviceList.failed'), t('isapiDeviceList.subscribeAllFailed'));
     }
   };
 
@@ -144,11 +167,11 @@ export function IsapiDeviceListScreen() {
             <Icon source={getDeviceIcon(item.deviceType)} size={28} color="#3182ce" />
             <View style={styles.deviceTextInfo}>
               <Text style={styles.deviceName}>{item.deviceName}</Text>
-              <Text style={styles.deviceType}>{getDeviceTypeName(item.deviceType)}</Text>
+              <Text style={styles.deviceType}>{getLocalizedDeviceTypeName(item.deviceType)}</Text>
             </View>
           </View>
           <View style={[styles.statusBadge, { backgroundColor: getDeviceStatusColor(item.status) }]}>
-            <Text style={styles.statusText}>{getDeviceStatusName(item.status)}</Text>
+            <Text style={styles.statusText}>{getLocalizedDeviceStatusName(item.status)}</Text>
           </View>
         </View>
 
@@ -167,7 +190,7 @@ export function IsapiDeviceListScreen() {
 
           <View style={styles.detailRow}>
             <Icon source="video" size={16} color="#718096" />
-            <Text style={styles.detailText}>{item.channelCount} 通道</Text>
+            <Text style={styles.detailText}>{t('isapiDeviceList.channelCount', { count: item.channelCount })}</Text>
           </View>
 
           {item.locationDescription && (
@@ -183,12 +206,12 @@ export function IsapiDeviceListScreen() {
             {isSubscribed && (
               <View style={styles.subscribedBadge}>
                 <Icon source="bell-ring" size={14} color="#48bb78" />
-                <Text style={styles.subscribedText}>已订阅</Text>
+                <Text style={styles.subscribedText}>{t('isapiDeviceList.subscribed')}</Text>
               </View>
             )}
             {item.lastHeartbeatAt && (
               <Text style={styles.heartbeatText}>
-                心跳: {new Date(item.lastHeartbeatAt).toLocaleTimeString()}
+                {t('isapiDeviceList.heartbeat', { time: new Date(item.lastHeartbeatAt).toLocaleTimeString() })}
               </Text>
             )}
           </View>
@@ -218,7 +241,7 @@ export function IsapiDeviceListScreen() {
                 (selectedStatus === status || (status === 'all' && !selectedStatus)) && styles.filterChipTextActive,
               ]}
             >
-              {status === 'all' ? '全部' : getDeviceStatusName(status)}
+              {status === 'all' ? t('isapiDeviceList.all') : getLocalizedDeviceStatusName(status)}
             </Text>
           </TouchableOpacity>
         ))}
@@ -231,7 +254,7 @@ export function IsapiDeviceListScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#3182ce" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('isapiDeviceList.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -244,7 +267,7 @@ export function IsapiDeviceListScreen() {
         <Icon source="magnify" size={20} color="#718096" />
         <TextInput
           style={styles.searchInput}
-          placeholder="搜索设备名称或IP地址..."
+          placeholder={t('isapiDeviceList.searchPlaceholder')}
           value={searchKeyword}
           onChangeText={setSearchKeyword}
           onSubmitEditing={loadData}
@@ -265,11 +288,11 @@ export function IsapiDeviceListScreen() {
         <View style={styles.subscriptionInfo}>
           <Icon source="bell" size={18} color="#3182ce" />
           <Text style={styles.subscriptionText}>
-            已订阅 {subscriptionStatus?.activeCount || 0} 台设备告警
+            {t('isapiDeviceList.subscribedCount', { count: subscriptionStatus?.activeCount || 0 })}
           </Text>
         </View>
         <TouchableOpacity style={styles.subscribeAllBtn} onPress={handleSubscribeAll}>
-          <Text style={styles.subscribeAllText}>全部订阅</Text>
+          <Text style={styles.subscribeAllText}>{t('isapiDeviceList.subscribeAll')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -279,7 +302,7 @@ export function IsapiDeviceListScreen() {
           <Icon source="alert-circle" size={20} color="#e53e3e" />
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity onPress={loadData}>
-            <Text style={styles.retryText}>重试</Text>
+            <Text style={styles.retryText}>{t('isapiDeviceList.retry')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -296,8 +319,8 @@ export function IsapiDeviceListScreen() {
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Icon source="cctv-off" size={60} color="#a0aec0" />
-            <Text style={styles.emptyText}>暂无设备</Text>
-            <Text style={styles.emptySubText}>请在管理中心添加摄像头设备</Text>
+            <Text style={styles.emptyText}>{t('isapiDeviceList.emptyTitle')}</Text>
+            <Text style={styles.emptySubText}>{t('isapiDeviceList.emptySubtitle')}</Text>
           </View>
         }
       />

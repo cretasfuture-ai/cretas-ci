@@ -842,7 +842,13 @@
       "successMessage_other": "Modificati {{count}} campi",
       "failed": "Modifica non riuscita",
       "failedMessage": "L’AI non ha completato la modifica"
-    }
+    },
+    "aiOptimizeSuffix": " (Ottimizzazione AI)",
+    "aiOptimizeDesc": "Ottimizzazione AI: applicati {{count}} suggerimenti",
+    "manualEditFieldDesc": "Modifica manuale campo: {{field}}",
+    "deleteFieldDesc": "Campo eliminato: {{field}}",
+    "aiModifySuffix": " (Modifica AI)",
+    "aiModifyDesc": "Modifica AI: {{instruction}}"
   },
   "aiBusinessInit": {
     "title": "Configurazione iniziale con l’AI",
@@ -1145,7 +1151,16 @@
     "restaurantDishFeature": "Vendite e margine lordo per piatto",
     "restaurantDishFeatureDesc": "Individuare piatti promettenti e piatti a rischio",
     "restaurantInventoryFeature": "Analisi del rischio scorte",
-    "restaurantInventoryFeatureDesc": "Individuare esaurimenti, eccedenze e rischi di approvvigionamento"
+    "restaurantInventoryFeatureDesc": "Individuare esaurimenti, eccedenze e rischi di approvvigionamento",
+    "restaurantPrompts": {
+      "today": "Confronta ricavi, numero ordini e scontrino medio tra oggi e ieri. Spiega variazioni, dati a supporto e criticita da monitorare.",
+      "stores": "Confronta ricavi, numero ordini e scontrino medio tra i punti vendita negli ultimi 7 giorni. Individua i negozi anomali e motiva.",
+      "dishes": "Analizza vendite e margine lordo dei piatti negli ultimi 7 giorni. Evidenzia i piatti principali e fornisci suggerimenti operativi.",
+      "wastage": "Analizza gli scarti di ingredienti di questo mese. Individua i problemi principali per ingrediente e punto vendita e proponi azioni per oggi.",
+      "storeFeature": "Confronta le prestazioni dei punti vendita negli ultimi 7 giorni. Elenca negozi anomali, dati a supporto e azioni consigliate.",
+      "dishFeature": "Analizza vendite, ricavi e margine lordo dei piatti negli ultimi 7 giorni. Indica piatti con opportunita e piatti a rischio.",
+      "inventoryFeature": "Analizza i rischi attuali di giacenza degli ingredienti. Elenca possibili rotture di stock o eccessi, impatto e azioni consigliate."
+    }
   },
   "aiChat": {
     "title": "Chat AI",

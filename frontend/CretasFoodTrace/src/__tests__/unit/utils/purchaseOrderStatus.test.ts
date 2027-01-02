@@ -87,7 +87,9 @@ describe('两块采购屏不许各自再抄一份状态表', () => {
 
   it('采购列表的 COMPLETED 筛选也显示「已收货」', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../../screens/factory-admin/inventory/PurchaseOrderListScreen.tsx'), 'utf8');
-    expect(src).toContain("{ value: 'COMPLETED', label: '已收货' }");
+    expect(src).toContain("{ value: 'COMPLETED', label: t('purchaseOrderList.filterCompleted') }");
     expect(src).not.toContain("{ value: 'COMPLETED', label: '已完成' }");
+    const zhMgmt = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../i18n/locales/zh-CN/management.json'), 'utf8'));
+    expect(zhMgmt.purchaseOrderList.filterCompleted).toBe('已收货');
   });
 });

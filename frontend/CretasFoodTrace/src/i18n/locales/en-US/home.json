@@ -832,7 +832,13 @@
       "successMessage": "Modified {{count}} fields",
       "failed": "Modification Failed",
       "failedMessage": "AI unable to complete modification"
-    }
+    },
+    "aiOptimizeSuffix": " (AI Optimized)",
+    "aiOptimizeDesc": "AI optimization: applied {{count}} suggestions",
+    "manualEditFieldDesc": "Manual field edit: {{field}}",
+    "deleteFieldDesc": "Deleted field: {{field}}",
+    "aiModifySuffix": " (AI Modified)",
+    "aiModifyDesc": "AI modification: {{instruction}}"
   },
   "aiBusinessInit": {
     "title": "AI Business Init",
@@ -1254,7 +1260,16 @@
     "restaurantDishFeature": "Dish Sales and Margin",
     "restaurantDishFeatureDesc": "Identify opportunity and risk dishes",
     "restaurantInventoryFeature": "Inventory Risk",
-    "restaurantInventoryFeatureDesc": "Find stockout, overstock, and replenishment risks"
+    "restaurantInventoryFeatureDesc": "Find stockout, overstock, and replenishment risks",
+    "restaurantPrompts": {
+      "today": "Compare revenue, order count, and average order value between today and yesterday. Explain changes, supporting data, and issues to watch.",
+      "stores": "Compare revenue, order count, and average order value across stores over the past 7 days. Identify outlier stores and explain why.",
+      "dishes": "Analyze dish sales and gross margin over the past 7 days. Highlight the most notable dishes and provide actionable recommendations.",
+      "wastage": "Analyze ingredient wastage this month. Pinpoint top issues by ingredient and store, and suggest corrective actions to take today.",
+      "storeFeature": "Compare store performance over the past 7 days. List outlier stores, supporting data, and recommended actions.",
+      "dishFeature": "Analyze dish sales, revenue, and gross margin over the past 7 days. Identify opportunity dishes and at-risk dishes.",
+      "inventoryFeature": "Analyze current ingredient inventory risks. List ingredients at risk of stockout or overstock, their impact, and recommended actions."
+    }
   },
   "aiChat": {
     "title": "AI Chat",

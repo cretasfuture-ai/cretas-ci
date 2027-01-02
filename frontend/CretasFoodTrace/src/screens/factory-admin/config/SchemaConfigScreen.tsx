@@ -571,9 +571,9 @@ export function SchemaConfigScreen() {
         const optimizedSchema = JSON.parse(aiResult.data.optimizedSchema);
 
         await formTemplateApiClient.createOrUpdateTemplate(previewEntityType, {
-          name: t(getEntityTypeKey(previewEntityType)) + ' (AI优化)',
+          name: t(getEntityTypeKey(previewEntityType)) + t('schemaConfig.aiOptimizeSuffix'),
           schemaJson: aiResult.data.optimizedSchema,
-          description: `AI优化: 应用了 ${selectedSuggestions.length} 条建议`,
+          description: t('schemaConfig.aiOptimizeDesc', { count: selectedSuggestions.length }),
         });
 
         Alert.alert(
@@ -634,7 +634,7 @@ export function SchemaConfigScreen() {
       await formTemplateApiClient.createOrUpdateTemplate(previewEntityType, {
         name: t(getEntityTypeKey(previewEntityType)),
         schemaJson: JSON.stringify(updatedSchema),
-        description: `手动编辑字段: ${fieldName}`,
+        description: t('schemaConfig.manualEditFieldDesc', { field: fieldName }),
       });
 
       Alert.alert(t('common.success'), t('schemaConfig.editField.saveSuccess'));
@@ -683,7 +683,7 @@ export function SchemaConfigScreen() {
               await formTemplateApiClient.createOrUpdateTemplate(previewEntityType, {
                 name: t(getEntityTypeKey(previewEntityType)),
                 schemaJson: JSON.stringify(updatedSchema),
-                description: `删除字段: ${fieldName}`,
+                description: t('schemaConfig.deleteFieldDesc', { field: fieldName }),
               });
 
               Alert.alert(t('common.success'), t('schemaConfig.editField.deleteSuccess'));
@@ -748,9 +748,9 @@ export function SchemaConfigScreen() {
         }
 
         await formTemplateApiClient.createOrUpdateTemplate(previewEntityType, {
-          name: t(getEntityTypeKey(previewEntityType)) + ' (AI修改)',
+          name: t(getEntityTypeKey(previewEntityType)) + t('schemaConfig.aiModifySuffix'),
           schemaJson: JSON.stringify(updatedSchema),
-          description: `AI修改: ${aiModifyInput.trim()}`,
+          description: t('schemaConfig.aiModifyDesc', { instruction: aiModifyInput.trim() }),
         });
 
         Alert.alert(

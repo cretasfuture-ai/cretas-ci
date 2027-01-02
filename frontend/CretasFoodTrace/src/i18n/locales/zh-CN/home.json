@@ -822,7 +822,13 @@
       "successMessage": "已修改 {{count}} 个字段",
       "failed": "修改失败",
       "failedMessage": "AI 无法完成修改"
-    }
+    },
+    "aiOptimizeSuffix": " (AI优化)",
+    "aiOptimizeDesc": "AI优化: 应用了 {{count}} 条建议",
+    "manualEditFieldDesc": "手动编辑字段: {{field}}",
+    "deleteFieldDesc": "删除字段: {{field}}",
+    "aiModifySuffix": " (AI修改)",
+    "aiModifyDesc": "AI修改: {{instruction}}"
   },
   "aiBusinessInit": {
     "title": "AI 智能初始化",
@@ -1115,7 +1121,16 @@
     "restaurantDishFeature": "菜品销量与毛利",
     "restaurantDishFeatureDesc": "识别机会菜品和风险菜品",
     "restaurantInventoryFeature": "库存风险分析",
-    "restaurantInventoryFeatureDesc": "定位缺货、积压与备货风险"
+    "restaurantInventoryFeatureDesc": "定位缺货、积压与备货风险",
+    "restaurantPrompts": {
+      "today": "对比今天与昨天的营收、订单量和客单价，说明变化、数据依据和需要关注的问题",
+      "stores": "比较最近7天各门店的营收、订单量和客单价，找出异常门店并说明依据",
+      "dishes": "分析最近7天菜品销量和毛利表现，指出最值得关注的菜品并给出可执行建议",
+      "wastage": "分析本月食材损耗，按食材和门店定位主要问题，并给出今天可以执行的改进动作",
+      "storeFeature": "比较最近7天各门店经营表现，列出异常门店、数据依据和建议动作",
+      "dishFeature": "分析最近7天菜品销量、营收和毛利，指出机会菜品与风险菜品",
+      "inventoryFeature": "分析当前食材库存风险，列出可能缺货或积压的食材、影响和处理建议"
+    }
   },
   "aiChat": {
     "title": "AI 对话",

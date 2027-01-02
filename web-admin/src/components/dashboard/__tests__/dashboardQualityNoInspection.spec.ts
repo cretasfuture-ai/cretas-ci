@@ -27,12 +27,12 @@ function route(quality: unknown) {
   });
 }
 const stubs = {
-  'el-card': { template: '<div class="el-card"><slot name="header" /><slot /></div>' },
-  'el-row': { template: '<div><slot /></div>' },
-  'el-col': { template: '<div><slot /></div>' },
-  'el-button': { template: '<button><slot /></button>' },
-  'el-icon': { template: '<i><slot /></i>' },
-  'el-tag': { template: '<span><slot /></span>' },
+  UCard: { template: '<div class="el-card"><slot name="header" /><slot /></div>' },
+  CompatRow: { template: '<div><slot /></div>' },
+  CompatCol: { template: '<div><slot /></div>' },
+  CompatButton: { template: '<button><slot /></button>' },
+  CompatIcon: { template: '<i><slot /></i>' },
+  CompatTag: { template: '<span><slot /></span>' },
 };
 async function monthRate(quality: unknown): Promise<string> {
   route(quality);

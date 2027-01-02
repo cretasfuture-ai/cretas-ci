@@ -16,6 +16,9 @@ import type { KPICard } from '@/types/smartbi';
 import {
   TrendCharts
 } from '@element-plus/icons-vue';
+import {
+  CompatButton, CompatCol, CompatIcon, CompatRow, CompatTag,
+} from '@/components/compat';
 
 const { t } = i18n.global;
 const router = useRouter();
@@ -337,34 +340,33 @@ function navigateTo(route: string) {
       <div class="welcome-info">
         <h1>{{ t('common.homeDash.welcome', { name: authStore.user?.fullName || authStore.user?.username }) }}</h1>
         <p>
-          <el-tag type="danger" size="small">{{ t('common.homeDash.superAdmin') }}</el-tag>
+          <CompatTag type="danger" size="small">{{ t('common.homeDash.superAdmin') }}</CompatTag>
           <span class="factory-info">{{ t('common.homeDash.factoryLabel', { id: factoryId }) }}</span>
         </p>
       </div>
       <div class="ai-entry">
-        <el-button type="primary" @click="navigateTo('/finance/costs')">
-          <el-icon><TrendCharts /></el-icon>
+        <CompatButton type="primary" @click="navigateTo('/finance/costs')">
+          <CompatIcon><TrendCharts /></CompatIcon>
           {{ t('common.homeDash.aiCost') }}
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- SmartBI Gold KPI 条 — 展示本月经营核心指标 (来自 executive 端点, 与经营驾驶舱同源) -->
-    <el-card
+    <UCard
       v-if="hasGoldKpi || goldKpiLoading"
       class="gold-kpi-strip"
-      shadow="never"
       v-loading="goldKpiLoading"
     >
       <template #header>
         <div style="display: flex; align-items: center; justify-content: space-between;">
           <span style="font-weight: 600; color: #1B65A8;">{{ t('common.homeDash.monthOverview') }}</span>
-          <el-button
+          <CompatButton
             link
             type="primary"
             size="small"
             @click="navigateTo('/smart-bi/dashboard')"
-          >{{ t('common.homeDash.viewExecutive') }}</el-button>
+          >{{ t('common.homeDash.viewExecutive') }}</CompatButton>
         </div>
       </template>
       <div class="gold-kpi-items">
@@ -386,10 +388,10 @@ function navigateTo(route: string) {
           >{{ card.trend === 'up' ? '↑' : '↓' }}</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- UX Round 5: 新工厂 onboarding 引导卡 (仅当所有 KPI=0 时显示) -->
-    <el-card v-if="shouldShowOnboarding" class="onboarding-card" shadow="always">
+    <UCard v-if="shouldShowOnboarding" class="onboarding-card">
       <div class="onboarding-header">
  <span class="onboarding-icon"></span>
         <div>
@@ -405,19 +407,18 @@ function navigateTo(route: string) {
             <div class="step-title">{{ step.title }}</div>
             <div class="step-desc">{{ step.desc }}</div>
           </div>
-          <el-icon class="step-arrow">→</el-icon>
+          <CompatIcon class="step-arrow">→</CompatIcon>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 统计卡片 -->
-    <el-row :gutter="20" class="stat-cards">
-      <el-col v-for="card in statCards" :key="card.title" :xs="24" :sm="12" :md="6">
-        <el-card
+    <CompatRow :gutter="20" class="stat-cards">
+      <CompatCol v-for="card in statCards" :key="card.title" :xs="24" :sm="12" :md="6">
+        <UCard
           class="stat-card"
           :class="{ 'is-unavailable': card.unavailable }"
           :data-stat="card.title"
-          shadow="hover"
           @click="navigateTo(card.route)"
         >
           <div class="stat-content">
@@ -437,12 +438,12 @@ function navigateTo(route: string) {
             </div>
             <ClayIllustration :name="card.illustration" :width="48" :height="48" eager />
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 快捷操作 -->
-    <el-card class="quick-actions-card">
+    <UCard class="quick-actions-card">
       <template #header>
         <span>{{ t('common.homeDash.quickActions') }}</span>
       </template>
@@ -457,12 +458,12 @@ function navigateTo(route: string) {
           <span>{{ action.title }}</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 数据概览 -->
-    <el-row :gutter="20" class="overview-section">
-      <el-col v-if="showNativeProduction" :xs="24" :lg="12">
-        <el-card>
+    <CompatRow :gutter="20" class="overview-section">
+      <CompatCol v-if="showNativeProduction" :xs="24" :lg="12">
+        <UCard>
           <template #header>
             <span>{{ t('common.homeDash.todayProduction') }}</span>
           </template>
@@ -482,10 +483,10 @@ function navigateTo(route: string) {
               </span>
             </div>
           </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="12">
-        <el-card>
+        </UCard>
+      </CompatCol>
+      <CompatCol :xs="24" :lg="12">
+        <UCard>
           <template #header>
             <span>{{ t('common.homeDash.qualityStats') }}</span>
           </template>
@@ -524,9 +525,9 @@ function navigateTo(route: string) {
               </span>
             </div>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
   </div>
 </template>
 

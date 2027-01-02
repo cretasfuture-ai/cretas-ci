@@ -16,15 +16,15 @@ function openPanel() {
     props: { factoryId: 'QA-F1' },
     global: {
       stubs: {
-        'el-button': {
+        CompatButton: {
           props: ['nativeType'],
           render() { return h('button', { type: this.nativeType || 'button' }, this.$slots.default?.()); },
         },
-        'el-drawer': {
+        CompatDrawer: {
           props: ['modelValue'],
           render() { return this.modelValue ? h('div', this.$slots.default?.()) : null; },
         },
-        'el-input': {
+        CompatInput: {
           props: ['modelValue'],
           emits: ['update:modelValue'],
           render() {

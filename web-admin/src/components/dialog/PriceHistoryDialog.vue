@@ -17,6 +17,7 @@ import { listPriceHistory, type PriceHistoryEntry } from '@/api/priceHistory';
 import type { ChartWithMeta } from '@/views/smart-bi/components/chartInsight';
 import ChartInsight from '@/views/smart-bi/components/ChartInsight.vue';
 import { useChartInsight } from '@/composables/useChartInsight';
+import { CompatButton, CompatDialog, CompatTable, CompatTableColumn } from '@/components/compat';
 
 const props = withDefaults(
   defineProps<{
@@ -225,7 +226,7 @@ const { insight: priceHistoryInsight, loading: priceHistoryInsightLoading } = us
 </script>
 
 <template>
-  <el-dialog
+  <CompatDialog
     :model-value="visible"
     :title="headerTitle"
     width="700px"
@@ -247,7 +248,7 @@ const { insight: priceHistoryInsight, loading: priceHistoryInsightLoading } = us
  当前角色无 <strong>价格查看</strong> 权限, 表格中 单价 / 总额 字段已被隐藏 (仅显示时间 / 订单号).
     </div>
 
-    <el-table
+    <CompatTable
       v-loading="loading"
       :data="rows"
       empty-text="暂无成交记录"
@@ -256,13 +257,13 @@ const { insight: priceHistoryInsight, loading: priceHistoryInsightLoading } = us
       max-height="40vh"
       style="width: 100%; margin-top: 8px"
     >
-      <el-table-column prop="orderDate" label="订单日期" width="120" />
-      <el-table-column label="来源订单" min-width="180" show-overflow-tooltip>
+      <CompatTableColumn prop="orderDate" label="订单日期" width="120" />
+      <CompatTableColumn label="来源订单" min-width="180" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ row.sourceOrderNumber || row.sourceSalesOrderId.slice(0, 8) + '…' }}</span>
         </template>
-      </el-table-column>
-      <el-table-column
+      </CompatTableColumn>
+      <CompatTableColumn
         v-if="canViewPrice"
         prop="unitPrice"
         label="成交单价"
@@ -274,27 +275,27 @@ const { insight: priceHistoryInsight, loading: priceHistoryInsightLoading } = us
             {{ formatAmount(row.unitPrice) }}
           </span>
         </template>
-      </el-table-column>
-      <el-table-column
+      </CompatTableColumn>
+      <CompatTableColumn
         v-if="!props.customerId"
         prop="customerId"
         label="客户 ID"
         min-width="120"
         show-overflow-tooltip
       />
-      <el-table-column label="录入时间" width="160">
+      <CompatTableColumn label="录入时间" width="160">
         <template #default="{ row }">
           <span style="font-size: 12px; color: #606266">
             {{ row.createdAt ? row.createdAt.replace('T', ' ').slice(0, 16) : '-' }}
           </span>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <template #footer>
-      <el-button @click="close">关闭</el-button>
+      <CompatButton @click="close">关闭</CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style scoped>

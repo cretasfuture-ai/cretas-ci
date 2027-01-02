@@ -31,14 +31,14 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
-// Stub out Element Plus components for unit-test isolation
+// Stub out Compat components for unit-test isolation
 const globalStubs = {
-  'el-skeleton': true,
-  'el-empty': {
+  CompatSkeleton: true,
+  CompatEmpty: {
     props: ['description', 'imageSize'],
     template: '<div class="el-empty"><span class="desc">{{ description }}</span><slot /></div>',
   },
-  'el-button': {
+  CompatButton: {
     template: '<button><slot /></button>',
   },
 };

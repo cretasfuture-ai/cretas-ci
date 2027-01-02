@@ -19,6 +19,9 @@ import {
   markAllNotificationsReadForUser,
   type AppNotification,
 } from '@/api/notification';
+import {
+  CompatBadge, CompatButton, CompatIcon, CompatPopover, CompatTooltip,
+} from '@/components/compat';
 
 const authStore = useAuthStore();
 const router = useRouter();
@@ -116,27 +119,27 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <el-popover v-model:visible="popoverVisible" placement="bottom-end" width="360" trigger="click" @show="onPopoverShow">
+  <CompatPopover v-model:visible="popoverVisible" placement="bottom-end" width="360" trigger="click" @show="onPopoverShow">
     <template #reference>
       <button type="button" class="notif-trigger" :aria-label="t('common.notifications.title')">
-        <el-tooltip :content="t('common.notifications.title')" placement="bottom" :disabled="popoverVisible">
-          <el-badge :value="unreadCount" :hidden="unreadCount === 0" :max="99" class="notif-bell">
-            <el-icon class="header-action">
+        <CompatTooltip :content="t('common.notifications.title')" placement="bottom" :disabled="popoverVisible">
+          <CompatBadge :value="unreadCount" :hidden="unreadCount === 0" :max="99" class="notif-bell">
+            <CompatIcon class="header-action">
               <Bell />
-            </el-icon>
-          </el-badge>
-        </el-tooltip>
+            </CompatIcon>
+          </CompatBadge>
+        </CompatTooltip>
       </button>
     </template>
 
     <div class="notif-panel">
       <div class="notif-header">
         <span>{{ t('common.notifications.title') }}</span>
-        <el-button link type="primary" size="small" :disabled="unreadCount === 0" @click="handleMarkAllRead">
+        <CompatButton link type="primary" size="small" :disabled="unreadCount === 0" @click="handleMarkAllRead">
           {{ t('common.notifications.markAllRead') }}
-        </el-button>
+        </CompatButton>
       </div>
-      <el-scrollbar max-height="360px">
+      <div class="notif-scroll">
         <template v-if="loading">
           <div class="notif-empty">{{ t('common.notifications.loading') }}</div>
         </template>
@@ -151,9 +154,9 @@ onBeforeUnmount(() => {
             :class="{ unread: !n.isRead }"
             @click="handleItemClick(n)"
           >
-            <el-icon :size="16" :color="typeColor(n.type)" class="notif-icon">
+            <CompatIcon :size="16" :color="typeColor(n.type)" class="notif-icon">
               <component :is="typeIcon(n.type)" />
-            </el-icon>
+            </CompatIcon>
             <div class="notif-body">
               <div class="notif-title">{{ n.title }}</div>
               <div class="notif-content">{{ n.content }}</div>
@@ -161,17 +164,15 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </template>
-      </el-scrollbar>
+      </div>
     </div>
-  </el-popover>
+  </CompatPopover>
 </template>
 
 <style lang="scss" scoped>
-.notif-bell {
-  :deep(.el-badge__content) {
-    background: #f56c6c;
-    border: 0;
-  }
+.notif-scroll {
+  max-height: 360px;
+  overflow-y: auto;
 }
 
 .notif-trigger {

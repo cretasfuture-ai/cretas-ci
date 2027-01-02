@@ -9,6 +9,7 @@ import com.cretas.aims.ai.tool.impl.workdesk.IncomeStatementQueryTool;
 import com.cretas.aims.dto.ai.IntentExecuteResponse;
 import com.cretas.aims.dto.finance.report.IncomeStatementDTO;
 import com.cretas.aims.entity.ShipmentRecord;
+import com.cretas.aims.i18n.RequestLocaleContext;
 import com.cretas.aims.repository.FactoryTimezoneRepository;
 import com.cretas.aims.service.MaterialBatchService;
 import com.cretas.aims.service.ReportService;
@@ -53,6 +54,42 @@ class Intent2AnswersContractTest {
     private String reply(String category, String code, Map<String, Object> data) {
         return new ResultFormatterServiceImpl().format(IntentExecuteResponse.builder()
                 .intentCode(code).intentCategory(category).status("SUCCESS").resultData(data).build());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"zh-CN", "en-US", "it-IT"})
+    void dashboardLocalizesSnapshotAndRequestedPeriod(String language) throws Exception {
+        var service = mock(ReportService.class);
+        var tool = new ReportDashboardOverviewTool();
+        setField(tool, "reportService", service);
+        when(service.getDashboardOverview("F", "today")).thenReturn(Map.of(
+                "summary", Map.of("totalBatches", 0, "activeBatches", 48),
+                "todayStats", Map.of("todayOutputKg", 0)), Map.of());
+        try (var ignored = RequestLocaleContext.bind(language)) {
+            var result = call(tool, Map.of(TimeRangeFilter.SAID, "2027-01-01~2027-01-31"), "warehouse_keeper");
+            var answer = reply("REPORT", "REPORT_DASHBOARD_OVERVIEW", result);
+            var missing = reply("REPORT", "REPORT_DASHBOARD_OVERVIEW", call(tool, Map.of(), "warehouse_keeper"));
+            String snapshot = (String) result.get("generatedAt");
+            assertThat(answer).contains("2027-01-01", "2027-01-31", snapshot, "48", "0 kg");
+            assertThat(missing).doesNotContain(" kg");
+            if ("zh-CN".equals(language)) {
+                assertThat(answer).isEqualTo("注意：生产仪表盘仅提供当前快照。（你说的是 2027-01-01 至 2027-01-31）。\n"
+                        + "来源：生产仪表盘，当前快照 " + snapshot + "（不含销售收入和订单）\n"
+                        + "今日新建生产批次：0，全部进行中批次：48\n今日产量：0 kg");
+                assertThat(missing).contains("今日新建生产批次：缺失，全部进行中批次：缺失\n今日产量：缺失");
+            } else {
+                assertThat(answer + missing).doesNotContainPattern("[\\p{IsHan}\\p{InCJK_Symbols_and_Punctuation}]");
+                if ("en-US".equals(language)) {
+                    assertThat(answer).contains("current snapshot", "requested period", "Batches created today: 0",
+                            "All batches in progress: 48", "Today's output: 0 kg", "sales revenue and orders");
+                    assertThat(missing).contains("unavailable");
+                } else {
+                    assertThat(answer).contains("situazione attuale", "periodo richiesto", "Lotti creati oggi: 0",
+                            "Lotti totali in corso: 48", "Produzione di oggi: 0 kg", "ricavi delle vendite e ordini");
+                    assertThat(missing).contains("non disponibile");
+                }
+            }
+        }
     }
 
     @Test

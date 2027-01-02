@@ -10,6 +10,7 @@ import com.cretas.aims.ai.workflow.inventory.InventoryAnalysisWorkflowResult;
 import com.cretas.aims.dto.skill.SkillContext;
 import com.cretas.aims.dto.skill.SkillDefinition;
 import com.cretas.aims.dto.skill.SkillResult;
+import com.cretas.aims.i18n.ErrorMessages;
 import com.cretas.aims.service.skill.SkillExecutor;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -1843,8 +1844,10 @@ public class SkillExecutorImpl implements SkillExecutor {
             if (preflight.unavailable()) {
                 return Optional.of("权限预检不可用");
             }
-            return preflight.denied().isEmpty() ? Optional.empty()
-                    : Optional.of("denied tools: " + preflight.denied());
+            if (preflight.denied().isEmpty()) return Optional.empty();
+            log.debug("Skill {} permission preflight denied tools={}", skill.getName(), preflight.denied());
+            return Optional.of(ErrorMessages.text("guard.toolPermissionDenied") + " "
+                    + ErrorMessages.text("guard.contactFactoryAdmin"));
         } catch (RuntimeException e) {
             return Optional.of("权限预检失败");
         }

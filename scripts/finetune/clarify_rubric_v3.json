@@ -2,7 +2,7 @@
  "version": 3,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "9543531069f2329b3b7b5ab7adc22ea8a38f9582",
+ "source_head": "854d5667dccf01c40e2bcbfa384ab4423b6ae3e9",
  "fingerprint": "453fe4358d341e4f8c6c45600d9e241cdbc3326f28057418376ba340cb9471c7",
  "purpose": "v3（Steve 口径）：只有缺了必填且无合理默认、或对象确实指不定时才 NEED_CLARIFY，其余按默认执行；老师一致仍只是银标。",
  "rules": [
@@ -48,7 +48,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空，当前句没有给出其中任何字段的值，也没有换任务或取消：继续追问该字段。",
    "source": [
-    "backend/python/ai/matcher/decision.py:608",
+    "backend/python/ai/matcher/decision.py:618",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空、没回答也没换任务 → 继续追问"
@@ -4271,16 +4271,16 @@
     {
      "param": "dateField",
      "description": "统计日期口径：明确查询完工批次时选 completed（完工时间且状态已完工）；创建批次或未明确时选 created。",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:43",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:46",
      "default": "created"
     }
    ],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:40"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:43"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:71"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:115"
    ]
   },
   "PRODUCTION_DELIVERY_WARN_QUERY": {
@@ -5232,7 +5232,7 @@
     {
      "param": "period",
      "description": "时间周期：today(今日), week(本周), month(本月), quarter(本季度), year(本年)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:65",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:66",
      "default": "today"
     }
    ],
@@ -5240,19 +5240,19 @@
     {
      "param": "endDate",
      "description": "结束日期，格式: yyyy-MM-dd，如指定则覆盖period参数",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:79"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:80"
     },
     {
      "param": "startDate",
      "description": "开始日期，格式: yyyy-MM-dd，如指定则覆盖period参数",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:72"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:73"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:51"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:52"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:88"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/report/ReportDashboardOverviewTool.java:89"
    ]
   },
   "REPORT_EFFICIENCY": {

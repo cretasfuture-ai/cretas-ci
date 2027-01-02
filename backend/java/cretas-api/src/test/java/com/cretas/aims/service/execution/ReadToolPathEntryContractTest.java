@@ -18,10 +18,12 @@ import com.cretas.aims.ai.tool.impl.quality.QualityStatsQueryTool;
 import com.cretas.aims.ai.tool.impl.workprocess.WorkProcessTaskCompleteTool;
 import com.cretas.aims.config.DashScopeConfig;
 import com.cretas.aims.config.IntentKnowledgeBase;
+import com.cretas.aims.config.TimeNormalizationRules;
 import com.cretas.aims.controller.AIIntentConfigController;
 import com.cretas.aims.dto.WorkProcessTaskDTO;
 import com.cretas.aims.dto.ai.IntentExecuteRequest;
 import com.cretas.aims.dto.ai.IntentExecuteResponse;
+import com.cretas.aims.dto.ai.PreprocessedQuery;
 import com.cretas.aims.dto.cache.SemanticCacheHit;
 import com.cretas.aims.dto.common.PageResponse;
 import com.cretas.aims.dto.intent.IntentMatchResult;
@@ -580,6 +582,38 @@ class ReadToolPathEntryContractTest {
         modelAnswers(() -> call("production_batch_count", "{\"period\":\"today\",\"measure\":\"batch_count\"}"));
         httpTurn(endpoint, "production_manager", "今天创建了多少生产批次");
         verify(batches, times(1)).countVisibleCreatedBatches(anyString(), any(), any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "startDate, 11月, true",
+            "startDate, 11月, false",
+            "period, 11月, false",
+            "period, 2026-11, false"
+    })
+    void legacyBatchExtractionKeepsTheRequestedCalendarMonth(String key, String value, boolean preprocessed)
+            throws Exception {
+        wire("off", "");
+        user.setRoleCode("production_manager");
+        var clock = Clock.fixed(Instant.parse("2027-01-02T02:11:23Z"), ZoneId.of("Asia/Shanghai"));
+        ReflectionTestUtils.setField(dispatch, "factoryDateClock", clock);
+        String input = "查一下11月批次";
+        var range = new TimeNormalizationRules().normalize(input, LocalDateTime.now(clock)).orElseThrow();
+        var match = IntentMatchResult.builder().preprocessedQuery(PreprocessedQuery.builder()
+                .originalInput(input).primaryTimeRange(range).build()).build();
+        String arguments = json.writeValueAsString(Map.of(key, value));
+        var reply = call("extract_parameters", arguments);
+        when(legacyExtractionModel.chatWithTools(anyString(), anyString(), anyList())).thenReturn(reply);
+        when(legacyExtractionModel.hasToolCalls(reply)).thenReturn(true);
+        when(legacyExtractionModel.getFirstToolCall(reply)).thenReturn(ToolCall.of("m", "extract_parameters", arguments));
+        var result = dispatch.executeWithTool(tools.get("production_batch_count"), F,
+                IntentExecuteRequest.builder().userInput(input).build(),
+                aiIntentService.getIntentByCode(F, "PRODUCTION_BATCH_COUNT_QUERY").orElseThrow(),
+                USER, "production_manager", preprocessed ? match : null);
+        verify(legacyExtractionModel).getFirstToolCall(reply);
+        assertThat(result.getStatus()).as(result.getMessage()).isEqualTo("SUCCESS");
+        verify(batches).countVisibleCreatedBatches(F,
+                LocalDateTime.of(2026, 11, 1, 0, 0), LocalDateTime.of(2026, 12, 1, 0, 0));
     }
 
     // ------------------------------------------------------------------ helpers

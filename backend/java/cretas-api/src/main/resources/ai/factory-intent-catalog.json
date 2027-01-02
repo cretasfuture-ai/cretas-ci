@@ -2045,7 +2045,7 @@
       "intent_code": "PURCHASE_ORDER_LIST",
       "intent_name": "采购订单查询",
       "intent_category": "PROCUREMENT",
-      "description": "按下单日期 orderDate（含首尾日）和状态查询本厂向供应商下的采购订单明细或单数。单数是筛选后总数；期间下单金额使用采购订单期间汇总。",
+      "description": "列出已有采购单，按下单日期和状态查采购订单明细或单数，可看最近几天的前几条。单数是筛选后总数。orderDate 含首尾日，期间金额用采购订单期间汇总。",
       "tool_name": "purchase_order_list",
       "required_entities": null,
       "is_active": true,

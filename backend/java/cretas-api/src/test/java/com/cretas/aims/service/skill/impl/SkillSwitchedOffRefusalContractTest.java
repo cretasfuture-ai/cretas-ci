@@ -13,10 +13,13 @@ import com.cretas.aims.ai.tool.gateway.ToolRuntimeRegistry;
 import com.cretas.aims.dto.skill.SkillContext;
 import com.cretas.aims.dto.skill.SkillDefinition;
 import com.cretas.aims.dto.skill.SkillResult;
+import com.cretas.aims.i18n.RequestLocaleContext;
 import com.cretas.aims.service.execution.ToolPermissionChain;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -121,6 +124,27 @@ class SkillSwitchedOffRefusalContractTest {
         assertThat(result.isPermissionDenied()).isTrue();
         assertThat(only.calls.get()).isZero();
         assertThat(result.getMessage()).contains(SWITCH_WORDING).contains("1 项").doesNotContain(PERMISSION_WORDING);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "zh-CN, 您没有权限使用此功能。, 请联系工厂管理员开通权限。",
+            "en-US, You don't have access to this feature., Ask your factory administrator for access.",
+            "it-IT, Non hai accesso a questa funzione., Chiedi l'accesso all'amministratore della fabbrica."
+    })
+    void clarificationRefusalNeverExposesToolIds(String language, String denial, String hint) {
+        var names = List.of("period_status_query", "balance_sheet_query", "income_statement_query",
+                "cashflow_statement_query", "wage_cost_summary", "accounts_receivable_aging");
+        names.forEach(name -> register(new CountingTool(name, mapper)));
+        var skill = toolSkill(names);
+        try (var ignored = RequestLocaleContext.bind(language)) {
+            assertThat(executor.permissionRefusal(skill, context())).isEmpty();
+            when(permissions.denyReason(any(), anyString(), anyString(), any(), any()))
+                    .thenReturn(Optional.of("denied"));
+            assertThat(executor.permissionRefusal(skill, context()).orElseThrow())
+                    .isEqualTo(denial + " " + hint)
+                    .doesNotContain("denied tools:", "_");
+        }
     }
 
     @Test

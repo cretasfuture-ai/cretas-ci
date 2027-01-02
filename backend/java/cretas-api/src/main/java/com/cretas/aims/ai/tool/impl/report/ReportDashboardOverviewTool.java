@@ -3,6 +3,7 @@ package com.cretas.aims.ai.tool.impl.report;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.client.BlacklakeMetricClient;
+import com.cretas.aims.i18n.ChatReadMessages;
 import com.cretas.aims.service.ReportService;
 import com.cretas.aims.service.integration.ExternalIntegrationService;
 import lombok.extern.slf4j.Slf4j;
@@ -52,7 +53,7 @@ public class ReportDashboardOverviewTool extends AbstractBusinessTool {
         Map<String, Object> schema = new HashMap<>();
         schema.put("type", "object");
         schema.put(com.cretas.aims.ai.tool.TimeRangeFilter.MODE, "none");
-        schema.put(com.cretas.aims.ai.tool.TimeRangeFilter.NOTICE, "生产仪表盘仅提供当前快照。");
+        schema.put(com.cretas.aims.ai.tool.TimeRangeFilter.NOTICE, ChatReadMessages.text("period.dashboardSnapshot"));
 
         Map<String, Object> properties = new HashMap<>();
 
@@ -108,10 +109,10 @@ public class ReportDashboardOverviewTool extends AbstractBusinessTool {
         String snapshot = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
         Map<String, Object> summary = metrics(overview, "summary", "totalBatches", "activeBatches");
         Map<String, Object> today = metrics(overview, "todayStats", "todayOutputKg");
-        String message = "来源：生产仪表盘，当前快照 " + snapshot + "（不含销售收入和订单）"
-                + "\n今日新建生产批次：" + summary.getOrDefault("totalBatches", "缺失")
-                + "，全部进行中批次：" + summary.getOrDefault("activeBatches", "缺失")
-                + "\n今日产量：" + (today.containsKey("todayOutputKg") ? today.get("todayOutputKg") + " kg" : "缺失");
+        String missing = ChatReadMessages.text("dashboard.missing");
+        String message = ChatReadMessages.text("dashboard.snapshot", snapshot,
+                summary.getOrDefault("totalBatches", missing), summary.getOrDefault("activeBatches", missing),
+                today.containsKey("todayOutputKg") ? today.get("todayOutputKg") + " kg" : missing);
         Map<String, Object> data = Map.of("summary", summary, "todayStats", today, "snapshotMessage", message);
         return Map.of("reportType", "DASHBOARD_OVERVIEW", "period", "today", "generatedAt", snapshot,
                 "data", data, "message", message);

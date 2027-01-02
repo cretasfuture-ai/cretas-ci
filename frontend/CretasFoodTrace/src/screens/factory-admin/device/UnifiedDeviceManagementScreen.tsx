@@ -91,7 +91,7 @@ export function UnifiedDeviceManagementScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <Appbar.Header style={styles.header}>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title={t('deviceCenter.title', '设备中心')} />
+        <Appbar.Content title={t('deviceCenter.title')} />
       </Appbar.Header>
 
       <View style={styles.tabContainer}>
@@ -101,17 +101,17 @@ export function UnifiedDeviceManagementScreen() {
           buttons={[
             {
               value: 'scale',
-              label: t('deviceCenter.tabs.scale', '电子秤'),
+              label: t('deviceCenter.tabs.scale'),
               icon: 'scale',
             },
             {
               value: 'camera',
-              label: t('deviceCenter.tabs.camera', '摄像头'),
+              label: t('deviceCenter.tabs.camera'),
               icon: 'cctv',
             },
             {
               value: 'equipment',
-              label: t('deviceCenter.tabs.equipment', '通用设备'),
+              label: t('deviceCenter.tabs.equipment'),
               icon: 'cog',
             },
           ]}

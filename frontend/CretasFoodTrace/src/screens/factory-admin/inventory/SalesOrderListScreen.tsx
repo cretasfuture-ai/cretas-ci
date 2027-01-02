@@ -260,7 +260,9 @@ export default function SalesOrderListScreen() {
             screen: 'AIChat',
             params: {
               entityType: 'SALES_ORDER',
-              initialMessage: `分析当前销售单列表${formatSummaryForAI(summary, { filter: { status: statusFilter } })}`,
+              initialMessage: t('salesOrderListUi.aiAnalyzePrompt', {
+                summary: formatSummaryForAI(summary, { filter: { status: statusFilter } }),
+              }),
             },
           }))
         }

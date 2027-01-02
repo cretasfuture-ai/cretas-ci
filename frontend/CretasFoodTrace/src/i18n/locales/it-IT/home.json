@@ -610,6 +610,7 @@
     "batchUnit": "lotti",
     "loadFailed": "Caricamento dei dati non riuscito",
     "statusDistribution": "Distribuzione dei lotti per stato",
+    "noStatusData": "Nessun dato sullo stato dei lotti",
     "productTypeStats": "Statistiche per tipo di prodotto",
     "noProductData": "Nessun dato sui prodotti",
     "unknownProduct": "Prodotto sconosciuto",

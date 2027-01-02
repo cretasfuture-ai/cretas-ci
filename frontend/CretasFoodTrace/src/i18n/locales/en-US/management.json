@@ -32,7 +32,8 @@
     "copy": "Copy",
     "copyNotice": "Copying is not yet available for document {{id}}.",
     "unknown": "Not provided",
-    "unavailable": "Amount not provided"
+    "unavailable": "Amount not provided",
+    "aiAnalyzePrompt": "Analyze the current sales order list{{summary}}"
   },
   "title": "Management Center",
   "subtitle": "Factory Configuration & System Management",

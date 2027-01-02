@@ -32,7 +32,8 @@
     "copy": "Copia",
     "copyNotice": "Copia non ancora disponibile per il documento {{id}}.",
     "unknown": "Non indicato",
-    "unavailable": "Importo non indicato"
+    "unavailable": "Importo non indicato",
+    "aiAnalyzePrompt": "Analizza l'elenco attuale degli ordini di vendita{{summary}}"
   },
   "title": "Centro di gestione",
   "subtitle": "Configurazione di stabilimento e gestione del sistema",

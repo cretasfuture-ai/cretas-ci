@@ -125,6 +125,58 @@ describe('explorerChartInsights', () => {
     expect(itSec).toContain('rimane stabile a 0%');
   });
 
+  it('excludes __others__ from peak/low ranking while keeping full-total share', () => {
+    const queryData: ExplorerQueryData = {
+      status: 'ok',
+      resolvedSpec: { ...baseSpec, includeOthers: true },
+      xKeys: ['P1', 'P2', 'P3', '__others__'],
+      echartsOption: {
+        xAxis: { type: 'category', data: ['猪蹄', '牛腱子', '牛肋条', '其他'] },
+        series: [{ name: '良品数', type: 'bar', data: [200, 150, 50, 600] }],
+      },
+    };
+    const res = buildExplorerAnalysis(queryData, { ...baseSpec, includeOthers: true }, catalog, 'zh-CN');
+    expect(res.kpis[0].rawValue).toBe(1000);
+    expect(res.kpis[1].subLabel).toBe('猪蹄');
+    expect(res.kpis[2].subLabel).toBe('牛肋条');
+    expect(res.kpis[3].rawValue).toBeCloseTo(40, 1);
+  });
+
+  it('ignores comparison series in primary totals and emits comparison finding/KPI', () => {
+    const timeSpec: FactoryChartSpec = {
+      ...baseSpec,
+      x: { dimension: 'date', timeGrain: 'day' },
+      y: [{ metric: 'good_qty', axis: 'auto', seriesType: 'auto' }],
+      compareMode: 'previous_period',
+    };
+    const queryData: ExplorerQueryData = {
+      status: 'ok',
+      resolvedSpec: timeSpec,
+      xKeys: ['2026-12-01', '2026-12-02'],
+      comparison: {
+        mode: 'previous_period',
+        startDate: '2026-11-29',
+        endDate: '2026-11-30',
+        hasData: true,
+        currentTotal: 250,
+        previousTotal: 200,
+        deltaPct: 25,
+      },
+      echartsOption: {
+        xAxis: { type: 'category', data: ['12-01', '12-02'] },
+        series: [
+          { name: '良品数', type: 'line', data: [100, 150] },
+          { name: '良品数 (上一周期)', type: 'line', isComparison: true, data: [80, 120] },
+        ],
+      },
+    };
+    const res = buildExplorerAnalysis(queryData, timeSpec, catalog, 'zh-CN');
+    expect(res.kpis[0].rawValue).toBe(250);
+    expect(res.kpis.some(k => k.id === 'comparison' && k.formattedValue === '+25%')).toBe(true);
+    expect(res.findings[0].kind).toBe('comparison');
+    expect(res.findings[0].text).toContain('25%');
+  });
+
   it('describes spec diffs as compact change pills', () => {
     const next: FactoryChartSpec = {
       ...baseSpec,

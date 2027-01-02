@@ -3,6 +3,7 @@ import { pythonFetch, PYTHON_LLM_TIMEOUT_MS } from './common';
 export type ExplorerDatasetKind = 'production' | 'cost';
 export type ExplorerAxis = 'auto' | 'left' | 'right';
 export type ExplorerSeriesType = 'auto' | 'bar' | 'line';
+export type ExplorerCompareMode = 'none' | 'previous_period' | 'yoy';
 export interface ExplorerOption { id: string; label: string }
 export interface ExplorerMetric extends ExplorerOption {
   requiresPrice: boolean;
@@ -21,11 +22,15 @@ export interface FactoryChartSpec {
     endDate?: string | null;
     unit?: string | null;
     productTypeIds: string[];
+    excludeProductTypeIds?: string[];
     processNames: string[];
+    excludeProcessNames?: string[];
     onlyCosted: boolean;
   };
   sort: { by: string; order: 'asc' | 'desc' };
   topN: number | null;
+  includeOthers?: boolean;
+  compareMode?: ExplorerCompareMode;
 }
 
 export type ExplorerPatch = Partial<Omit<FactoryChartSpec, 'x' | 'filters' | 'sort' | 'y'>> & {
@@ -45,11 +50,20 @@ export interface ExplorerCatalogData {
   chartTypes: ExplorerOption[];
   timeGrains: ExplorerOption[];
   units: Array<{ unit: string; rowCount: number }>;
-  products: Array<{ code: string; name: string }>;
+  products: Array<{ code: string; name: string; rowCount?: number }>;
   processes: string[];
   presets: Array<ExplorerOption & { spec: FactoryChartSpec }>;
   defaultSpec: FactoryChartSpec;
   costScope?: ExplorerCostScope | null;
+}
+export interface ExplorerComparisonSummary {
+  mode: ExplorerCompareMode;
+  startDate: string;
+  endDate: string;
+  hasData: boolean;
+  currentTotal: number | null;
+  previousTotal: number | null;
+  deltaPct: number | null;
 }
 export interface ExplorerCoverage {
   totalRows?: number;
@@ -72,6 +86,7 @@ export interface ExplorerQueryData {
   xKeys?: string[];
   seriesKeys?: Array<string | null>;
   costScope?: ExplorerCostScope | null;
+  comparison?: ExplorerComparisonSummary | null;
   suggestedActions?: Array<ExplorerOption & { patch: ExplorerPatch }>;
   columns?: Array<{ key: string; label: string; format?: string }>;
   rows?: Array<Record<string, unknown>>;

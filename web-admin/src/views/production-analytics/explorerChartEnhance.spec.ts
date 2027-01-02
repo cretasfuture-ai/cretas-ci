@@ -117,6 +117,23 @@ describe('chart presentation', () => {
     expect(reduced.animation).toBe(false);
     expect((reduced.series as Array<Record<string, unknown>>)[0].animationDelay).toBeUndefined();
   });
+
+  it('adds mean markLine, dataZoom slider, and preserves comparison dashed series', () => {
+    const enhanced = enhanceExplorerOption({
+      xAxis: category(10),
+      series: [
+        { type: 'bar', name: 'Current', data: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] },
+        { type: 'line', name: 'Prior', isComparison: true, data: [8, 18, 28, 38, 48, 58, 68, 78, 88, 98] },
+      ],
+    }, { ...spec, chartType: 'bar' }, false, false, { showMeanLine: true, enableZoom: true });
+    expect(enhanced.dataZoom).toHaveLength(2);
+    expect((enhanced.grid as { bottom: number }).bottom).toBe(126);
+    const outSeries = enhanced.series as Array<Record<string, unknown>>;
+    expect(outSeries[0].markLine).toBeTruthy();
+    expect(outSeries[1].markLine).toBeUndefined();
+    expect(outSeries[1].lineStyle).toMatchObject({ type: 'dashed' });
+    expect(outSeries[1].cursor).toBe('default');
+  });
 });
 
 describe('table and drill keys', () => {

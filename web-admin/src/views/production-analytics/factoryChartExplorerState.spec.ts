@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExplorerCatalogData, FactoryChartSpec } from '@/api/smartbi/factoryExplorer';
-import { applySpecPatch, diffChangedControls, pushSpecHistory, sanitizeSpecForCatalog } from './factoryChartExplorerState';
+import { applySpecPatch, diffChangedControls, pushSpecHistory, sanitizeSpecForCatalog, smartChartTypePatch } from './factoryChartExplorerState';
 
 const base: FactoryChartSpec = {
   version: 1,
@@ -27,12 +27,15 @@ describe('explorer state', () => {
     expect(next).toEqual({
       ...base, topN: null, x: { dimension: 'date', timeGrain: 'day' }, sort: { by: 'x', order: 'desc' },
       y: [{ metric: 'rate', axis: 'right', seriesType: 'line' }], filters: {
-        startDate: '2026-11-01', unit: null, onlyCosted: false, productTypeIds: ['A'], processNames: [],
+        startDate: '2026-11-01', unit: null, onlyCosted: false, productTypeIds: ['A'], excludeProductTypeIds: [],
+        processNames: [], excludeProcessNames: [],
       },
+      includeOthers: false,
+      compareMode: 'none',
     });
     expect(base.filters.unit).toBe('kg');
     expect(applySpecPatch(base, { y: [] }).y).toEqual([]);
-    expect(applySpecPatch(base, {})).toEqual(base);
+    expect(applySpecPatch(base, {})).toMatchObject(base);
   });
 
   it('snapshots nested values and deduplicates only consecutive canonical matches', () => {
@@ -65,14 +68,14 @@ describe('explorer state', () => {
   });
 
   it('retains valid selections and removes unavailable filters, dimensions and metrics', () => {
-    expect(sanitizeSpecForCatalog(base, catalog)).toEqual(base);
+    expect(sanitizeSpecForCatalog(base, catalog)).toMatchObject(base);
     const previous = applySpecPatch(base, {
       dataset: 'external_cost', x: { dimension: 'line', timeGrain: 'month' },
       y: [{ metric: 'cost', axis: 'right', seriesType: 'auto' }, ...base.y], seriesBy: 'line', chartType: 'pie',
       filters: { productTypeIds: ['A', 'B'], unit: 'box', processNames: ['old', 'cut'], onlyCosted: true },
       sort: { by: 'cost' },
     });
-    expect(sanitizeSpecForCatalog(previous, catalog)).toEqual({ ...base, filters: { ...base.filters, unit: null } });
+    expect(sanitizeSpecForCatalog(previous, catalog)).toMatchObject({ ...base, filters: { ...base.filters, unit: null } });
     expect(previous.y).toHaveLength(2);
   });
 
@@ -80,5 +83,41 @@ describe('explorer state', () => {
     const stale = applySpecPatch(base, { y: [{ metric: 'cost', axis: 'right', seriesType: 'auto' }] });
     expect(sanitizeSpecForCatalog(stale, { ...catalog, defaultSpec: stale }).y).toEqual([{ metric: 'output', axis: 'auto', seriesType: 'auto' }]);
     expect(sanitizeSpecForCatalog(stale, { ...catalog, metrics: [] }).y).toEqual([]);
+  });
+
+  it('auto-completes valid fields when switching to scatter, heatmap, or stacked_bar (Show Me)', () => {
+    const richCatalog: ExplorerCatalogData = {
+      ...catalog,
+      dimensions: [option('date'), option('product')],
+      seriesBy: [option('none'), option('month'), option('product'), option('cost_component')],
+      metrics: [
+        { ...option('good_qty'), requiresPrice: false, unitSensitive: true, unit: '' },
+        { ...option('defect_rate'), requiresPrice: false, unitSensitive: true, unit: '%' },
+        { ...option('total_cost'), requiresPrice: true, unitSensitive: false, unit: '¥' },
+      ],
+      chartTypes: [option('bar'), option('scatter'), option('heatmap'), option('stacked_bar')],
+    };
+    const singleMetricSpec = applySpecPatch(base, {
+      x: { dimension: 'date', timeGrain: 'day' },
+      y: [{ metric: 'good_qty', axis: 'auto', seriesType: 'auto' }],
+      seriesBy: 'none',
+      includeOthers: true,
+      compareMode: 'previous_period',
+    });
+    const toScatter = smartChartTypePatch(singleMetricSpec, 'scatter', richCatalog);
+    expect(toScatter.chartType).toBe('scatter');
+    expect(toScatter.y?.map(m => m.metric)).toEqual(['good_qty', 'defect_rate']);
+    expect(toScatter.x?.dimension).toBe('product');
+    expect(toScatter.includeOthers).toBe(false);
+    expect(toScatter.compareMode).toBe('none');
+
+    const toHeatmap = smartChartTypePatch(singleMetricSpec, 'heatmap', richCatalog);
+    expect(toHeatmap.chartType).toBe('heatmap');
+    expect(toHeatmap.seriesBy).toBe('product');
+
+    const rateOnly = applySpecPatch(singleMetricSpec, { y: [{ metric: 'defect_rate', axis: 'auto', seriesType: 'auto' }] });
+    const toStacked = smartChartTypePatch(rateOnly, 'stacked_bar', richCatalog);
+    expect(toStacked.seriesBy).toBe('cost_component');
+    expect(toStacked.y?.[0].metric).toBe('total_cost');
   });
 });

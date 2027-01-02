@@ -12,10 +12,15 @@ import {
 import { i18n } from '@/i18n';
 import echarts from '@/utils/echarts';
 import {
-  applySpecPatch, diffChangedControls, pushSpecHistory, sanitizeSpecForCatalog, type ExplorerControl,
+  applySpecPatch, diffChangedControls, OTHERS_KEY, pushSpecHistory, sanitizeSpecForCatalog,
+  smartChartTypePatch, type ExplorerControl,
 } from './factoryChartExplorerState';
 import { deriveExplorerTable, enhanceExplorerOption, formatExplorerCell, matchesPresetSpec } from './explorerChartEnhance';
 import { buildExplorerAnalysis, describeSpecDiff, type ExplorerDiffPill, type ExplorerFinding, type ExplorerKpiCard } from './explorerChartInsights';
+import {
+  buildExplorerCsv, deleteSavedView, loadSavedViews, readSpecFromLocation, saveNamedView,
+  triggerDownload, writeSpecToLocation, type ExplorerSavedView,
+} from './explorerSavedViews';
 
 interface ChatTurn {
   id: number;
@@ -57,8 +62,31 @@ const retryDataset = ref<string>();
 const failure = ref('');
 const showTable = ref(false);
 const showFilters = ref(false);
+const showMeanLine = ref(false);
+const enableZoom = ref(false);
 const tableEl = ref<HTMLElement>();
+const chartCardEl = ref<HTMLElement>();
 const isFullscreen = ref(false);
+
+const savedViews = ref<ExplorerSavedView[]>([]);
+const savePopoverOpen = ref(false);
+const saveViewName = ref('');
+const copiedLink = ref(false);
+let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+const showMeNotice = ref('');
+let showMeTimer: ReturnType<typeof setTimeout> | undefined;
+let restoredFromUrl = false;
+
+interface PendingPointAction {
+  x: number;
+  y: number;
+  title: string;
+  xValue: string;
+  seriesValue?: string;
+  seriesName?: string;
+  params: Parameters<typeof drill>[0];
+}
+const pointAction = ref<PendingPointAction | null>(null);
 
 const instruction = ref('');
 const editing = ref(false);
@@ -95,13 +123,136 @@ const kind = computed<ExplorerDatasetKind>(() =>
 const metricIds = computed(() => spec.value?.y.map(y => y.metric) ?? []);
 const examples = computed(() => [1, 2, 3].map(n => t(kind.value + 'Example' + n)));
 
+const resolvedChartType = computed(() => {
+  const s = spec.value;
+  if (!s) return 'bar';
+  if (s.chartType !== 'auto') return s.chartType;
+  if (s.seriesBy === 'cost_component') return 'stacked_bar';
+  return s.x.dimension === 'date' ? 'line' : 'bar';
+});
+
+const categoryCount = computed(() => {
+  const opt = queryData.value?.echartsOption as { xAxis?: { data?: unknown[] } | Array<{ data?: unknown[] }> } | undefined;
+  const xAxis = Array.isArray(opt?.xAxis) ? opt?.xAxis[0] : opt?.xAxis;
+  return Array.isArray(xAxis?.data) ? xAxis.data.length : 0;
+});
+
+const canShowOthers = computed(() => Boolean(
+  spec.value?.topN && spec.value.x.dimension !== 'date'
+  && resolvedChartType.value !== 'scatter' && resolvedChartType.value !== 'heatmap',
+));
+const canShowCompare = computed(() => Boolean(
+  spec.value?.x.dimension === 'date' && spec.value.seriesBy === 'none'
+  && ['bar', 'line', 'combo'].includes(resolvedChartType.value),
+));
+const canShowMeanLine = computed(() => ['bar', 'stacked_bar', 'line', 'combo'].includes(resolvedChartType.value));
+const canShowZoom = computed(() =>
+  ['bar', 'stacked_bar', 'line', 'combo'].includes(resolvedChartType.value) && categoryCount.value > 8,
+);
+
 const activeFilterCount = computed(() => {
   const f = spec.value?.filters;
   if (!f) return 0;
   return (f.productTypeIds?.length ? 1 : 0)
+    + (f.excludeProductTypeIds?.length ? 1 : 0)
     + (f.processNames?.length ? 1 : 0)
+    + (f.excludeProcessNames?.length ? 1 : 0)
     + (f.onlyCosted ? 1 : 0);
 });
+
+interface FilterChip {
+  key: string;
+  label: string;
+  exclude?: boolean;
+  onRemove: () => void;
+}
+
+const activeFilterChips = computed<FilterChip[]>(() => {
+  const s = spec.value;
+  const c = catalog.value;
+  if (!s || !c) return [];
+  const f = s.filters;
+  const pNames = Object.fromEntries(c.products.map(p => [p.code, p.name]));
+  const chips: FilterChip[] = [];
+  if (f.unit != null) {
+    chips.push({
+      key: `unit:${f.unit}`,
+      label: `${t('unit')}: ${f.unit || t('unknownUnit')}`,
+      onRemove: () => { void change({ filters: { unit: null } }); },
+    });
+  }
+  for (const code of f.productTypeIds ?? []) {
+    chips.push({
+      key: `prod:${code}`,
+      label: pNames[code] || code,
+      onRemove: () => { void change({ filters: { productTypeIds: (f.productTypeIds ?? []).filter(id => id !== code) } }); },
+    });
+  }
+  for (const code of f.excludeProductTypeIds ?? []) {
+    chips.push({
+      key: `exprod:${code}`,
+      label: `${t('excludePrefix')}: ${pNames[code] || code}`,
+      exclude: true,
+      onRemove: () => {
+        void change({ filters: { excludeProductTypeIds: (f.excludeProductTypeIds ?? []).filter(id => id !== code) } });
+      },
+    });
+  }
+  for (const name of f.processNames ?? []) {
+    chips.push({
+      key: `proc:${name}`,
+      label: name,
+      onRemove: () => { void change({ filters: { processNames: (f.processNames ?? []).filter(n => n !== name) } }); },
+    });
+  }
+  for (const name of f.excludeProcessNames ?? []) {
+    chips.push({
+      key: `exproc:${name}`,
+      label: `${t('excludePrefix')}: ${name}`,
+      exclude: true,
+      onRemove: () => {
+        void change({ filters: { excludeProcessNames: (f.excludeProcessNames ?? []).filter(n => n !== name) } });
+      },
+    });
+  }
+  if (f.onlyCosted) {
+    chips.push({
+      key: 'onlyCosted',
+      label: t('onlyCosted'),
+      onRemove: () => { void change({ filters: { onlyCosted: false } }); },
+    });
+  }
+  if (s.includeOthers && s.topN) {
+    chips.push({
+      key: 'includeOthers',
+      label: t('includeOthers'),
+      onRemove: () => { void change({ includeOthers: false }); },
+    });
+  }
+  if (s.compareMode && s.compareMode !== 'none') {
+    chips.push({
+      key: `compare:${s.compareMode}`,
+      label: `${t('compare')}: ${t(s.compareMode === 'yoy' ? 'compareYoy' : 'comparePrev')}`,
+      onRemove: () => { void change({ compareMode: 'none' }); },
+    });
+  }
+  return chips;
+});
+
+function clearAllFilters() {
+  void change({
+    includeOthers: false,
+    compareMode: 'none',
+    filters: {
+      unit: null,
+      productTypeIds: [],
+      excludeProductTypeIds: [],
+      processNames: [],
+      excludeProcessNames: [],
+      onlyCosted: false,
+    },
+  });
+}
 
 const derivedTable = computed(() => {
   const data = queryData.value;
@@ -283,6 +434,7 @@ function invalidate() {
   clearEditTimers();
   failure.value = '';
   drawer.value = false;
+  pointAction.value = null;
   detailRevision++;
   detail.value = undefined;
   queryData.value = undefined;
@@ -293,12 +445,16 @@ function invalidate() {
 async function runQuery(next: FactoryChartSpec, result?: ExplorerQueryData | null) {
   const id = invalidate();
   spec.value = next;
+  writeSpecToLocation(next);
   try {
     if (!next.y.length) throw new Error(t('noMetrics'));
     const data = result ?? unwrap(await queryFactoryExplorer({ factoryId: props.factoryId, spec: next }));
     if (id !== revision) return;
     queryData.value = data;
-    if (data.status === 'ok' && data.resolvedSpec) spec.value = data.resolvedSpec;
+    if (data.status === 'ok' && data.resolvedSpec) {
+      spec.value = data.resolvedSpec;
+      writeSpecToLocation(data.resolvedSpec);
+    }
   } catch (error) {
     if (id === revision) failure.value = errorMessage(error);
   } finally {
@@ -312,17 +468,23 @@ async function loadCatalog(dataset?: string, restore?: FactoryChartSpec) {
   catalog.value = undefined;
   spec.value = undefined;
   showTable.value = false;
+  savePopoverOpen.value = false;
   instruction.value = '';
   lastDiffs.value = [];
   const [startDate, endDate] = props.dateRange;
   try {
     if (!props.factoryId || !startDate || !endDate) throw new Error(t('missingRange'));
-    const data = unwrap(await getFactoryExplorerCatalog({ factoryId: props.factoryId, startDate, endDate, dataset }));
+    const urlSpec = !restore && !dataset && !restoredFromUrl ? readSpecFromLocation() : null;
+    if (!restore && !dataset && !restoredFromUrl) restoredFromUrl = true;
+    const requestedDataset = dataset ?? urlSpec?.dataset;
+    const data = unwrap(await getFactoryExplorerCatalog({
+      factoryId: props.factoryId, startDate, endDate, dataset: requestedDataset,
+    }));
     if (id !== revision) return;
     const preferred = props.defaultDatasetKind === 'cost'
       ? data.datasets.find(d => d.id === 'external_cost')
       : data.datasets.find(d => d.id !== 'external_cost');
-    if (!dataset && preferred && preferred.id !== data.dataset) return loadCatalog(preferred.id);
+    if (!requestedDataset && preferred && preferred.id !== data.dataset) return loadCatalog(preferred.id);
     const metrics = data.metrics.filter(m => !m.requiresPrice || props.canViewPrice);
     const available = {
       ...data,
@@ -330,7 +492,9 @@ async function loadCatalog(dataset?: string, restore?: FactoryChartSpec) {
       presets: data.presets.filter(p => p.spec.y.every(y => metrics.some(m => m.id === y.metric))),
     };
     catalog.value = available;
-    await runQuery(sanitizeSpecForCatalog(restore ?? data.defaultSpec, available));
+    savedViews.value = loadSavedViews(props.factoryId, available.dataset);
+    const candidate = restore ?? (urlSpec && urlSpec.dataset === available.dataset ? urlSpec : data.defaultSpec);
+    await runQuery(sanitizeSpecForCatalog(candidate, available));
   } catch (error) {
     if (id === revision) failure.value = errorMessage(error);
   } finally {
@@ -391,6 +555,110 @@ function changeMetrics(ids: string[]) {
     metric, axis: 'auto' as const, seriesType: 'auto' as const,
   });
   void change({ y });
+}
+
+function applyChartType(nextType: string) {
+  const current = spec.value;
+  const available = catalog.value;
+  if (!current || !available) return;
+  const patch = smartChartTypePatch(current, nextType, available);
+  const autoAdjusted = Boolean(patch.y || patch.seriesBy || patch.x || patch.sort);
+  if (autoAdjusted) {
+    clearTimeout(showMeTimer);
+    showMeNotice.value = t('showMeHint');
+    showMeTimer = setTimeout(() => { showMeNotice.value = ''; }, 3600);
+  }
+  void change(patch);
+}
+
+function commitSaveView() {
+  const current = spec.value;
+  if (!current || !catalog.value || !saveViewName.value.trim()) return;
+  savedViews.value = saveNamedView(props.factoryId, catalog.value.dataset, saveViewName.value, current);
+  saveViewName.value = '';
+  savePopoverOpen.value = false;
+}
+
+function removeSavedView(id: string) {
+  if (!catalog.value) return;
+  savedViews.value = deleteSavedView(props.factoryId, catalog.value.dataset, id);
+}
+
+function exportPng() {
+  if (!activeChart || activeChart.isDisposed?.()) return;
+  const url = activeChart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' });
+  const name = `${spec.value?.dataset ?? 'chart'}_${Date.now()}.png`;
+  triggerDownload(name, url);
+}
+
+function exportCsv() {
+  if (!derivedTable.value.rows.length) return;
+  const csv = buildExplorerCsv(derivedTable.value);
+  const name = `${spec.value?.dataset ?? 'chart'}_${Date.now()}.csv`;
+  triggerDownload(name, new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+}
+
+async function copyShareLink() {
+  if (spec.value) writeSpecToLocation(spec.value);
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    clearTimeout(copiedTimer);
+    copiedLink.value = true;
+    copiedTimer = setTimeout(() => { copiedLink.value = false; }, 2200);
+  } catch {
+    // Fallback silent ignore when clipboard API unavailable
+  }
+}
+
+const canKeepOnlyPoint = computed(() => {
+  const pa = pointAction.value;
+  const dim = spec.value?.x.dimension;
+  if (!pa || pa.xValue === OTHERS_KEY) return false;
+  return dim === 'product' || dim === 'process' || dim === 'unit';
+});
+
+const canExcludePoint = computed(() => {
+  const pa = pointAction.value;
+  const dim = spec.value?.x.dimension;
+  if (!pa || pa.xValue === OTHERS_KEY) return false;
+  return dim === 'product' || dim === 'process';
+});
+
+function keepOnlyPoint() {
+  const pa = pointAction.value;
+  const current = spec.value;
+  if (!pa || !current) return;
+  const dim = current.x.dimension;
+  pointAction.value = null;
+  if (dim === 'product') {
+    void change({ filters: { productTypeIds: [pa.xValue], excludeProductTypeIds: (current.filters.excludeProductTypeIds ?? []).filter(id => id !== pa.xValue) } });
+  } else if (dim === 'process') {
+    void change({ filters: { processNames: [pa.xValue], excludeProcessNames: (current.filters.excludeProcessNames ?? []).filter(n => n !== pa.xValue) } });
+  } else if (dim === 'unit') {
+    void change({ filters: { unit: pa.xValue } });
+  }
+}
+
+function excludePoint() {
+  const pa = pointAction.value;
+  const current = spec.value;
+  if (!pa || !current) return;
+  const dim = current.x.dimension;
+  pointAction.value = null;
+  if (dim === 'product') {
+    const next = Array.from(new Set([...(current.filters.excludeProductTypeIds ?? []), pa.xValue]));
+    void change({ filters: { excludeProductTypeIds: next, productTypeIds: (current.filters.productTypeIds ?? []).filter(id => id !== pa.xValue) } });
+  } else if (dim === 'process') {
+    const next = Array.from(new Set([...(current.filters.excludeProcessNames ?? []), pa.xValue]));
+    void change({ filters: { excludeProcessNames: next, processNames: (current.filters.processNames ?? []).filter(n => n !== pa.xValue) } });
+  }
+}
+
+function drillPendingPoint() {
+  const pa = pointAction.value;
+  if (!pa) return;
+  pointAction.value = null;
+  void drill(pa.params);
 }
 
 async function edit(presetPrompt?: string) {
@@ -520,7 +788,7 @@ async function drill(params: {
   }
 }
 
-watch([chartEl, queryData], ([el, data], _, cleanup) => {
+watch([chartEl, queryData, showMeanLine, enableZoom], ([el, data, meanLine, zoom], _, cleanup) => {
   if (!el || data?.status !== 'ok' || !data.echartsOption) {
     activeChart = null;
     return;
@@ -531,13 +799,49 @@ watch([chartEl, queryData], ([el, data], _, cleanup) => {
   const option = data.echartsOption;
   let narrow = el.clientWidth <= 720;
   const reduced = prefersReducedMotion();
-  chart.setOption(enhanceExplorerOption(option, current, narrow, reduced), true);
-  chart.on('click', params => { void drill(params); });
+  chart.setOption(enhanceExplorerOption(option, current, narrow, reduced, { showMeanLine: meanLine, enableZoom: zoom }), true);
+  chart.on('click', (params: Record<string, unknown>) => {
+    const xKeys = data.xKeys ?? [];
+    const seriesKeys = data.seriesKeys ?? [];
+    const dataIndex = typeof params.dataIndex === 'number' ? params.dataIndex : undefined;
+    const seriesIndex = typeof params.seriesIndex === 'number' ? params.seriesIndex : undefined;
+    const pSeries = seriesIndex != null ? (data.echartsOption?.series as Array<{ isComparison?: boolean; seriesValue?: string | null }> | undefined)?.[seriesIndex] : undefined;
+    if (pSeries?.isComparison) return;
+    let xValue = dataIndex != null ? xKeys[dataIndex] : undefined;
+    let seriesValue: string | undefined;
+    if (current.chartType === 'heatmap' && Array.isArray(params.data)) {
+      const [xi, si] = params.data as [number, number];
+      xValue = xKeys[xi];
+      seriesValue = seriesKeys[si] ?? undefined;
+    } else if (current.chartType === 'scatter' && params.data && typeof params.data === 'object') {
+      const pt = params.data as { xValue?: string; seriesValue?: string | null };
+      xValue = pt.xValue ?? xValue;
+      seriesValue = pt.seriesValue ?? undefined;
+    } else if (current.seriesBy !== 'none') {
+      seriesValue = pSeries?.seriesValue ?? undefined;
+    }
+    xValue = xValue ?? (typeof params.name === 'string' ? params.name : '');
+    if (!xValue) return;
+    const evt = params.event as { offsetX?: number; offsetY?: number } | undefined;
+    const cardW = chartCardEl.value?.clientWidth ?? el.clientWidth;
+    const cardH = chartCardEl.value?.clientHeight ?? el.clientHeight;
+    const rawX = (evt?.offsetX ?? el.clientWidth / 2) + 16;
+    const rawY = (evt?.offsetY ?? 120) + 16;
+    pointAction.value = {
+      x: Math.max(12, Math.min(rawX, cardW - 220)),
+      y: Math.max(12, Math.min(rawY, cardH - 132)),
+      title: [typeof params.name === 'string' ? params.name : xValue, typeof params.seriesName === 'string' ? params.seriesName : ''].filter(Boolean).join(' · '),
+      xValue,
+      seriesValue,
+      seriesName: typeof params.seriesName === 'string' ? params.seriesName : undefined,
+      params: params as Parameters<typeof drill>[0],
+    };
+  });
   const observer = new ResizeObserver(() => {
     const next = el.clientWidth <= 720;
     if (narrow !== next) {
       narrow = next;
-      chart.setOption(enhanceExplorerOption(option, current, narrow, reduced), true);
+      chart.setOption(enhanceExplorerOption(option, current, narrow, reduced, { showMeanLine: meanLine, enableZoom: zoom }), true);
     }
     chart.resize();
   });
@@ -551,7 +855,11 @@ watch([chartEl, queryData], ([el, data], _, cleanup) => {
 }, { flush: 'post' });
 
 function exitOnEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape' && !event.defaultPrevented && !drawer.value) isFullscreen.value = false;
+  if (event.key === 'Escape' && !event.defaultPrevented) {
+    if (pointAction.value) { pointAction.value = null; return; }
+    if (savePopoverOpen.value) { savePopoverOpen.value = false; return; }
+    if (!drawer.value) isFullscreen.value = false;
+  }
 }
 
 watch(isFullscreen, (open, _, cleanup) => {
@@ -565,6 +873,8 @@ onBeforeUnmount(() => {
   detailRevision++;
   clearTimeout(pulseTimer);
   clearTimeout(diffTimer);
+  clearTimeout(copiedTimer);
+  clearTimeout(showMeTimer);
   stopHeadlineTyping();
   stopDraftStages();
   if (kpiRaf) cancelAnimationFrame(kpiRaf);
@@ -606,15 +916,34 @@ const draftStageLabel = computed(() =>
               >{{ d.label }}</button>
             </div>
             <span v-if="catalog.datasets.length > 1 && catalog.presets.length" class="header-divider" aria-hidden="true" />
-            <div v-if="catalog.presets.length" class="preset-strip">
+            <div v-if="catalog.presets.length || savedViews.length" class="preset-strip">
               <button
                 v-for="p in catalog.presets" :key="p.id" type="button"
                 class="preset-pill" :class="{ 'preset-pill--active': matchesPresetSpec(spec, p.spec) }"
                 :aria-pressed="matchesPresetSpec(spec, p.spec)" @click="replaceSpec(p.spec)"
               >{{ p.label }}</button>
+              <span v-for="sv in savedViews" :key="sv.id" class="saved-pill">
+                <button type="button" class="saved-pill-main" @click="replaceSpec(sanitizeSpecForCatalog(sv.spec, catalog))">
+                  <span aria-hidden="true">★</span> {{ sv.name }}
+                </button>
+                <button type="button" class="saved-pill-del" :aria-label="t('removeView')" @click.stop="removeSavedView(sv.id)">×</button>
+              </span>
             </div>
           </div>
           <div class="header-actions">
+            <div class="save-view-wrap">
+              <CompatButton size="small" :type="savePopoverOpen ? 'primary' : 'default'" :plain="savePopoverOpen"
+                @click="savePopoverOpen = !savePopoverOpen">★ {{ t('saveView') }}</CompatButton>
+              <div v-if="savePopoverOpen" class="save-popover">
+                <CompatInput v-model="saveViewName" size="small" :placeholder="t('saveViewPlaceholder')" @keyup.enter="commitSaveView" />
+                <CompatButton size="small" type="primary" :disabled="!saveViewName.trim()" @click="commitSaveView">{{ t('save') }}</CompatButton>
+              </div>
+            </div>
+            <CompatButton v-if="queryData?.status === 'ok'" size="small" @click="exportPng">{{ t('exportPng') }}</CompatButton>
+            <CompatButton v-if="derivedTable.rows.length" size="small" @click="exportCsv">{{ t('exportCsv') }}</CompatButton>
+            <CompatButton size="small" :type="copiedLink ? 'success' : 'default'" :plain="copiedLink" @click="copyShareLink">
+              {{ t(copiedLink ? 'copied' : 'copyLink') }}
+            </CompatButton>
             <CompatButton v-if="derivedTable.rows.length" size="small" :aria-expanded="showTable"
               @click="showTable = !showTable">
               {{ t(showTable ? 'hideTable' : 'showTable') }}
@@ -669,21 +998,41 @@ const draftStageLabel = computed(() =>
                 </label>
                 <label class="field-compact" :class="{ pulse: highlightedControls.includes('topN') }">{{ t('topN') }}
                   <CompatSelect :teleported="!isFullscreen" :model-value="spec.topN ?? 0" @update:model-value="change({ topN: $event || null })">
-                    <CompatOption v-for="n in [5, 10, 15, 20, 0]" :key="n" :value="n" :label="n ? String(n) : t('all')" />
+                    <CompatOption v-for="n in [5, 8, 10, 15, 20, 0]" :key="n" :value="n" :label="n ? String(n) : t('all')" />
                   </CompatSelect>
                 </label>
+                <button v-if="canShowOthers" type="button" class="ribbon-toggle"
+                  :class="{ 'ribbon-toggle--active': spec.includeOthers, pulse: highlightedControls.includes('includeOthers') }"
+                  :aria-pressed="Boolean(spec.includeOthers)"
+                  @click="change({ includeOthers: !spec.includeOthers })">{{ t('includeOthers') }}</button>
+                <label v-if="canShowCompare" class="field-std" :class="{ pulse: highlightedControls.includes('compareMode') }">{{ t('compare') }}
+                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.compareMode ?? 'none'" @update:model-value="change({ compareMode: $event })">
+                    <CompatOption value="none" :label="t('compareNone')" />
+                    <CompatOption value="previous_period" :label="t('comparePrev')" />
+                    <CompatOption value="yoy" :label="t('compareYoy')" />
+                  </CompatSelect>
+                </label>
+              </div>
+              <div v-if="activeFilterChips.length" class="active-chips-bar">
+                <span v-for="chip in activeFilterChips" :key="chip.key" class="filter-chip"
+                  :class="{ 'filter-chip--exclude': chip.exclude }">
+                  <span>{{ chip.label }}</span>
+                  <button type="button" class="filter-chip-x" :aria-label="chip.label" @click="chip.onRemove()">×</button>
+                </span>
+                <button v-if="activeFilterChips.length >= 2" type="button" class="clear-chips-btn" @click="clearAllFilters">{{ t('clearFilters') }}</button>
               </div>
               <div class="ribbon-bar">
                 <div class="chart-type-strip" :class="{ pulse: highlightedControls.includes('chartType') }" :aria-label="t('chartType')">
                   <button
                     v-for="o in catalog.chartTypes" :key="o.id" type="button"
                     class="type-pill" :class="{ 'type-pill--active': spec.chartType === o.id }"
-                    :aria-pressed="spec.chartType === o.id" @click="change({ chartType: o.id })"
+                    :aria-pressed="spec.chartType === o.id" @click="applyChartType(o.id)"
                   >
                     <span class="type-glyph" aria-hidden="true">{{ CHART_GLYPHS[o.id] || '●' }}</span>{{ o.label }}
                   </button>
                 </div>
                 <div class="ribbon-bar-right">
+                  <span v-if="showMeNotice" class="showme-pill" role="status">{{ showMeNotice }}</span>
                   <Transition name="explorer-reveal">
                     <div v-if="lastDiffs.length" class="diff-inline" role="status">
                       <span class="diff-label">{{ t('changed') }}</span>
@@ -691,6 +1040,12 @@ const draftStageLabel = computed(() =>
                       <button type="button" class="diff-undo" @click="undo">↶ {{ t('undo') }}</button>
                     </div>
                   </Transition>
+                  <button v-if="canShowMeanLine" type="button" class="mini-toggle"
+                    :class="{ 'mini-toggle--active': showMeanLine }" :aria-pressed="showMeanLine"
+                    @click="showMeanLine = !showMeanLine">{{ t('meanLine') }}</button>
+                  <button v-if="canShowZoom" type="button" class="mini-toggle"
+                    :class="{ 'mini-toggle--active': enableZoom }" :aria-pressed="enableZoom"
+                    @click="enableZoom = !enableZoom">{{ t('zoom') }}</button>
                   <CompatButton size="small" :type="showFilters || activeFilterCount ? 'primary' : 'default'"
                     :plain="showFilters || activeFilterCount > 0" :aria-expanded="showFilters"
                     @click="showFilters = !showFilters">
@@ -723,7 +1078,18 @@ const draftStageLabel = computed(() =>
             </Transition>
 
             <!-- Chart Stage -->
-            <div class="chart-card build-step" style="--build-delay: 115ms">
+            <div ref="chartCardEl" class="chart-card build-step" style="--build-delay: 115ms" @click.self="pointAction = null">
+              <div v-if="pointAction" class="point-popover" :style="{ left: pointAction.x + 'px', top: pointAction.y + 'px' }" role="menu">
+                <div class="point-popover-head">
+                  <span class="point-popover-title">{{ pointAction.title }}</span>
+                  <button type="button" class="point-popover-close" @click="pointAction = null">×</button>
+                </div>
+                <div class="point-popover-actions">
+                  <button type="button" class="pop-btn pop-btn--primary" @click="drillPendingPoint">{{ t('viewDetails') }}</button>
+                  <button v-if="canKeepOnlyPoint" type="button" class="pop-btn" @click="keepOnlyPoint">{{ t('keepOnly') }}</button>
+                  <button v-if="canExcludePoint" type="button" class="pop-btn pop-btn--danger" @click="excludePoint">{{ t('excludeItem') }}</button>
+                </div>
+              </div>
               <div v-if="editing" class="draft-overlay" role="status">
                 <div class="draft-progress" aria-hidden="true" />
                 <div class="draft-pill">
@@ -1281,6 +1647,149 @@ const draftStageLabel = computed(() =>
 .badge--cost { background: #dbeafe; color: #1e40af; }
 .badge--trend { background: #ede9fe; color: #5b21b6; }
 .badge--secondary { background: #fce7f3; color: #9d174d; }
+.badge--comparison { background: #e0f2fe; color: #0369a1; }
+
+.save-view-wrap { position: relative; }
+.save-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  width: 240px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+.saved-pill {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+  border-radius: 999px;
+  overflow: hidden;
+  font-size: 12px;
+}
+.saved-pill-main {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 4px 8px 4px 10px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.saved-pill-del {
+  border: 0;
+  border-left: 1px solid #fde68a;
+  background: transparent;
+  color: #b45309;
+  padding: 4px 7px;
+  cursor: pointer;
+  line-height: 1;
+}
+.ribbon-toggle, .mini-toggle {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 150ms ease;
+}
+.mini-toggle { padding: 3px 9px; border-radius: 999px; }
+.ribbon-toggle--active, .mini-toggle--active {
+  background: #e8f2ff;
+  border-color: #60a5fa;
+  color: #155794;
+  font-weight: 600;
+}
+.active-chips-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding-top: 4px;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 11.5px;
+}
+.filter-chip--exclude { background: #fff1f2; border-color: #fecdd3; color: #be123c; }
+.filter-chip-x {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0.78;
+}
+.clear-chips-btn {
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.clear-chips-btn:hover { color: #0f172a; text-decoration: underline; }
+.showme-pill {
+  font-size: 11.5px;
+  color: #0369a1;
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.point-popover {
+  position: absolute;
+  z-index: 15;
+  width: 208px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+  display: grid;
+  gap: 8px;
+}
+.point-popover-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.point-popover-title { font-size: 12px; font-weight: 700; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.point-popover-close { border: 0; background: transparent; color: #64748b; cursor: pointer; font-size: 15px; line-height: 1; }
+.point-popover-actions { display: grid; gap: 5px; }
+.pop-btn {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.pop-btn:hover { background: #eff6ff; border-color: #93c5fd; }
+.pop-btn--primary { background: #1b65a8; border-color: #1b65a8; color: #fff; }
+.pop-btn--primary:hover { background: #155794; border-color: #155794; }
+.pop-btn--danger { color: #be123c; background: #fff1f2; border-color: #fecdd3; }
+.pop-btn--danger:hover { background: #ffe4e6; border-color: #fda4af; }
 
 /* ── Chat Card ── */
 .chat-card { grid-template-rows: auto minmax(140px, 270px) auto; }

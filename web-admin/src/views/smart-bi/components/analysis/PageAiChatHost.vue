@@ -112,6 +112,12 @@ function toggle() {
     bottom: max(84px, calc(64px + env(safe-area-inset-bottom)));
   }
 }
+/* FactoryChartExplorer embeds its own right-hand AI copilot rail (.fce-studio);
+ * suppress the global floating Ask AI pill while the studio is mounted so there are
+ * never two overlapping AI entry points on the same screen. */
+.page-ai-host:has(.fce-studio) > .page-ai-fab {
+  display: none;
+}
 /* 抽屉挂在 body 上, scoped 样式够不着; 面板自己有边框和标题, 抽屉只给高度 */
 .page-ai-drawer-inner {
   position: relative;

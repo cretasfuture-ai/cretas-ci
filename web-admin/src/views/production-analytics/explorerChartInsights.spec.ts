@@ -103,6 +103,28 @@ describe('explorerChartInsights', () => {
     expect(itRes.headline).toContain('Su 4 periodi');
   });
 
+  it('simplifies secondary metric copy when all visible points are flat', () => {
+    const queryData: ExplorerQueryData = {
+      status: 'ok',
+      resolvedSpec: baseSpec,
+      xKeys: ['P1', 'P2', 'P3'],
+      echartsOption: {
+        xAxis: { type: 'category', data: ['猪蹄', '牛腱子', '猪舌'] },
+        series: [
+          { name: '良品数', type: 'bar', data: [500, 300, 100] },
+          { name: '不良率', type: 'line', data: [0, 0, 0] },
+        ],
+      },
+    };
+    const zhSec = buildExplorerAnalysis(queryData, baseSpec, catalog, 'zh-CN').findings.find(f => f.kind === 'secondary')?.text ?? '';
+    expect(zhSec).toContain('全部保持在 0%');
+    expect(zhSec).not.toContain('至 0%');
+    const enSec = buildExplorerAnalysis(queryData, baseSpec, catalog, 'en-US').findings.find(f => f.kind === 'secondary')?.text ?? '';
+    expect(enSec).toContain('remains steady at 0%');
+    const itSec = buildExplorerAnalysis(queryData, baseSpec, catalog, 'it-IT').findings.find(f => f.kind === 'secondary')?.text ?? '';
+    expect(itSec).toContain('rimane stabile a 0%');
+  });
+
   it('describes spec diffs as compact change pills', () => {
     const next: FactoryChartSpec = {
       ...baseSpec,

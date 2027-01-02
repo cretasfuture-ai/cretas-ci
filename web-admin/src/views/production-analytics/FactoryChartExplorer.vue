@@ -580,7 +580,7 @@ const draftStageLabel = computed(() =>
 
 <template>
   <Teleport to="body" :disabled="!isFullscreen">
-    <section class="studio" :class="{ 'studio--fullscreen': isFullscreen }" :aria-busy="loading">
+    <section class="studio fce-studio" :class="{ 'studio--fullscreen': isFullscreen }" :aria-busy="loading">
       <div v-if="failure" class="row">
         <CompatAlert type="error" :closable="false" :title="failure" />
         <CompatButton @click="spec ? runQuery(spec) : loadCatalog(retryDataset)">{{ t('retry') }}</CompatButton>

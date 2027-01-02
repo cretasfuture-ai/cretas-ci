@@ -1,13 +1,13 @@
 <template>
   <div v-if="visible" class="mat-panel">
     <div class="mat-panel__header">
-      <el-icon><DataAnalysis /></el-icon>
+      <CompatIcon><DataAnalysis /></CompatIcon>
       <span class="mat-panel__title">预设分析 ({{ results.length }})</span>
-      <el-tag v-if="loading" size="small" type="info">正在加载</el-tag>
-      <el-tag v-else-if="cached" size="small" type="success">已缓存</el-tag>
-      <el-tag v-else size="small" type="warning">未计算</el-tag>
+      <CompatTag v-if="loading" size="small" type="info">正在加载</CompatTag>
+      <CompatTag v-else-if="cached" size="small" type="success">已缓存</CompatTag>
+      <CompatTag v-else size="small" type="warning">未计算</CompatTag>
       <div class="mat-panel__spacer"></div>
-      <el-button
+      <CompatButton
         v-if="!cached && !loading && uploadId"
         size="small"
         type="primary"
@@ -15,23 +15,23 @@
         @click="handleTrigger"
       >
         立即生成
-      </el-button>
-      <el-button
+      </CompatButton>
+      <CompatButton
         v-if="cached && !loading"
         size="small"
         :loading="triggering"
         @click="handleTrigger"
       >
         重新计算
-      </el-button>
+      </CompatButton>
     </div>
 
     <div v-if="loading" class="mat-panel__empty">
-      <el-skeleton :rows="3" animated />
+      <CompatSkeleton :rows="3" animated />
     </div>
 
     <div v-else-if="!cached && !triggering" class="mat-panel__empty">
-      <el-empty description="此数据源尚未预计算，点击「立即生成」触发" />
+      <CompatEmpty description="此数据源尚未预计算，点击「立即生成」触发" />
     </div>
 
     <div v-else class="mat-panel__grid">
@@ -49,6 +49,11 @@ import { computed, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { DataAnalysis } from '@element-plus/icons-vue';
 import MaterializedAnalysisCard from './MaterializedAnalysisCard.vue';
+import CompatButton from '@/components/compat/CompatButton.vue';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
+import CompatIcon from '@/components/compat/CompatIcon.vue';
+import CompatSkeleton from '@/components/compat/CompatSkeleton.vue';
+import CompatTag from '@/components/compat/CompatTag.vue';
 import {
   fetchCachedAnalytics,
   triggerMaterialization,

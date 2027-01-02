@@ -6,6 +6,7 @@ import {
   MARKER_COLOR_HEX,
   MARKER_COLOR_LABELS,
 } from '@/types/rowMarker';
+import CompatPopover from '@/components/compat/CompatPopover.vue';
 
 /**
  * U-MARKER-1 — 5-color row marker cell + popover picker.
@@ -33,7 +34,7 @@ function pick(color: RowMarkerColor | null): void {
 </script>
 
 <template>
-  <el-popover
+  <CompatPopover
     v-model:visible="popoverVisible"
     :disabled="readonly"
     placement="bottom"
@@ -71,7 +72,7 @@ function pick(color: RowMarkerColor | null): void {
  
       </button>
     </div>
-  </el-popover>
+  </CompatPopover>
 </template>
 
 <style scoped>

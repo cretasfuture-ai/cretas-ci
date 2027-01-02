@@ -12,7 +12,7 @@ it('translates a retained production tab in the reference pane on language chang
   const title = menuTitle('production_plans');
   const pane = mount(WorkspaceReferencePane, {
     props: { tab: { key: path, path, fullPath: path, title, dirty: false, openedAt: 1 } },
-    global: { stubs: { ElButton: { template: '<button><slot /></button>' } } },
+    global: { stubs: { UButton: { template: '<button><slot name="leading" /><slot /></button>' }, UIcon: true } },
   });
   for (const locale of ['en-US', 'it-IT', 'zh-CN'] as const) {
     setExplicitLocale(locale);

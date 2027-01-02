@@ -15,7 +15,7 @@ function render(title: string, base?: string) {
   if (base) query._taskBaseTitle = base;
   const store = useWorkspaceStore();
   store.openRoute({ path: '/sales/orders', fullPath: '/sales/orders?' + new URLSearchParams(query), query, title: '销售订单' });
-  wrapper = mount(WorkspaceTabs, { global: { stubs: { ElTooltip: { template: '<span><slot /></span>' }, ElButton: true } } });
+  wrapper = mount(WorkspaceTabs, { global: { stubs: { UTooltip: { template: '<span><slot /></span>' }, UButton: true, UIcon: true } } });
 }
 
 it('keeps the generated ordinal separate from ellipsized text without changing the complete label', () => {
@@ -36,7 +36,7 @@ it('numbers the original only while its own copies exist without changing its ro
   store.openRoute({ path: '/sales/orders', fullPath: '/sales/orders', title: '产线 2' });
   store.markDirty('/sales/orders', true);
   const before = { ...store.tabs[0] };
-  wrapper = mount(WorkspaceTabs, { global: { stubs: { ElTooltip: { template: '<span><slot /></span>' }, ElButton: true } } });
+  wrapper = mount(WorkspaceTabs, { global: { stubs: { UTooltip: { template: '<span><slot /></span>' }, UButton: true, UIcon: true } } });
   expect(wrapper.get('.workspace-tab-title').text()).toBe('产线 2');
   const target = store.duplicateRoute()!;
   store.openRoute({ path: target.path, fullPath: target.path + '?' + new URLSearchParams(target.query), query: target.query });

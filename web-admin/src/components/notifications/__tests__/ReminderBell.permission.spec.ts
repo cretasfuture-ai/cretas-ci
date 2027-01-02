@@ -14,9 +14,9 @@ vi.mock('@/store/modules/permission', () => ({
 import ReminderBell from '../ReminderBell.vue';
 
 const stubs = {
-  'el-tooltip': { template: '<div data-testid="bell"><slot /></div>' },
-  'el-badge': { template: '<div><slot /></div>' },
-  'el-icon': { template: '<i><slot /></i>' },
+  UTooltip: { template: '<div data-testid="bell"><slot /></div>' },
+  UChip: { template: '<div><slot /></div>' },
+  UIcon: true,
 };
 function create() { return mount(ReminderBell, { global: { stubs } }); }
 

@@ -10,6 +10,10 @@
  */
 import { ref, onMounted, computed } from 'vue';
 import request from '@/api/request';
+import CompatAlert from '@/components/compat/CompatAlert.vue';
+import CompatButton from '@/components/compat/CompatButton.vue';
+import CompatIcon from '@/components/compat/CompatIcon.vue';
+import CompatTag from '@/components/compat/CompatTag.vue';
 
 const props = defineProps<{
   indicatorCode: string;
@@ -117,24 +121,24 @@ onMounted(() => {
 </script>
 
 <template>
-  <el-card class="indicator-card" shadow="hover">
+  <UCard class="indicator-card hover:shadow-md transition-shadow">
     <div class="card-row">
       <div class="card-name">
         <span class="display-name">{{ displayName }}</span>
-        <el-tag size="small" type="info" round>{{ indicatorCode }}</el-tag>
+        <CompatTag size="small" type="info" round>{{ indicatorCode }}</CompatTag>
       </div>
-      <el-button
+      <CompatButton
         link
         type="primary"
         size="small"
         :loading="loading"
         @click="queryIndicator">
         刷新
-      </el-button>
+      </CompatButton>
     </div>
 
     <div v-if="loading" class="loading-row">
-      <el-icon class="is-loading"><Loading /></el-icon>
+      <CompatIcon class="is-loading"><Loading /></CompatIcon>
       <span>查询中...</span>
     </div>
 
@@ -143,7 +147,7 @@ onMounted(() => {
         {{ currentValue }}
       </span>
       <span v-if="unit && currentValue !== '暂无数据'" class="unit">{{ unit }}</span>
-      <el-tag v-if="breachLevel" :type="tagType" size="small">{{ breachLabel }}</el-tag>
+      <CompatTag v-if="breachLevel" :type="tagType" size="small">{{ breachLabel }}</CompatTag>
     </div>
 
     <div v-if="!loading && trendCount > 0" class="meta-row">
@@ -151,14 +155,14 @@ onMounted(() => {
       <span v-if="lastComputedAt" class="meta-text">· {{ lastComputedAt }} 刷新</span>
     </div>
 
-    <el-alert
+    <CompatAlert
       v-if="errorMessage"
       :title="errorMessage"
       type="error"
       :closable="false"
       show-icon
       class="error-row" />
-  </el-card>
+  </UCard>
 </template>
 
 <style scoped>

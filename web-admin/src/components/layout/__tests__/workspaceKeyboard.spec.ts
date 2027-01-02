@@ -18,7 +18,7 @@ function openTabs() {
   }
   wrapper = mount(WorkspaceTabs, {
     attachTo: document.body,
-    global: { stubs: { ElTooltip: { template: '<span><slot /></span>' }, ElButton: { template: '<button><slot /></button>' } } },
+    global: { stubs: { UTooltip: { template: '<span><slot /></span>' }, UButton: { template: '<button><slot name="leading" /><slot /></button>' }, UIcon: true } },
   });
   return store;
 }

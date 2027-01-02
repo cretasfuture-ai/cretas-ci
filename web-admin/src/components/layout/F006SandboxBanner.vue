@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import request from '@/api/request'
 import { clearEndedSandbox, endSandbox, refreshSandbox, sandboxSession } from '@/demo/f006Sandbox'
+import CompatButton from '@/components/compat/CompatButton.vue'
 
 const busy = ref(false)
 const error = ref('')
@@ -41,7 +42,7 @@ onBeforeUnmount(() => { mounted = false; if (timer) clearTimeout(timer) })
 <template>
   <section v-if="sandboxSession" class="sandbox-banner" role="status" aria-live="polite">
     <div><strong>{{ label }}</strong><span>{{ error || sandboxSession.message || '本轮单据和库存独立保存；可先查看溯源、报工和成本，结束后再清空。' }}</span></div>
-    <el-button type="warning" :loading="busy || sandboxSession.status === 'ENDING'" :disabled="busy || sandboxSession.status === 'ENDING'" @click="end">{{ sandboxSession.status === 'FAILED' ? '重试结束并清空' : '结束演示并清空' }}</el-button>
+    <CompatButton type="warning" :loading="busy || sandboxSession.status === 'ENDING'" :disabled="busy || sandboxSession.status === 'ENDING'" @click="end">{{ sandboxSession.status === 'FAILED' ? '重试结束并清空' : '结束演示并清空' }}</CompatButton>
   </section>
 </template>
 

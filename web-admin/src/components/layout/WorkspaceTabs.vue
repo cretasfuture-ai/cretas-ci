@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router';
 import { Plus } from '@element-plus/icons-vue';
 import { useWorkspaceStore } from '@/store/modules/workspace';
 import { navigationLabel, translateNavigation as t } from '@/i18n/navigation';
+import CompatButton from '@/components/compat/CompatButton.vue';
+import CompatTooltip from '@/components/compat/CompatTooltip.vue';
 
 const router = useRouter();
 const workspace = useWorkspaceStore();
@@ -96,15 +98,15 @@ function onDrop(event: DragEvent, beforeKey: string): void {
           @dragstart.stop.prevent
         >×</button>
       </div>
-      <el-tooltip :content="t('nav.tabs.duplicateHint')" placement="bottom">
-        <el-button
+      <CompatTooltip :content="t('nav.tabs.duplicateHint')" placement="bottom">
+        <CompatButton
           class="new-task-button"
           :icon="Plus"
           :disabled="!canDuplicate"
           :aria-label="t('nav.tabs.duplicate')"
           @click="duplicateCurrent"
         />
-      </el-tooltip>
+      </CompatTooltip>
     </div>
     <span class="workspace-hint">{{ t('nav.tabs.drag') }}</span>
   </nav>

@@ -16,6 +16,10 @@ const baseIndicator = {
 function mountCard(overrides: Record<string, unknown> = {}) {
   return shallowMount(Card, {
     props: { indicator: { ...baseIndicator, ...overrides } },
+    global: {
+      renderStubDefaultSlot: true,
+      stubs: { UCard: { template: '<div><slot /></div>' } },
+    },
   });
 }
 

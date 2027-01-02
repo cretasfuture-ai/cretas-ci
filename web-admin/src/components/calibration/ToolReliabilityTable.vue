@@ -6,6 +6,9 @@
 import { computed } from 'vue';
 import { ArrowUp, ArrowDown, Minus } from '@element-plus/icons-vue';
 import type { ToolReliabilityItem } from '@/types/calibration';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
+import CompatIcon from '@/components/compat/CompatIcon.vue';
+import CompatTag from '@/components/compat/CompatTag.vue';
 
 interface Props {
   data: ToolReliabilityItem[];
@@ -78,7 +81,7 @@ function handleToolClick(tool: ToolReliabilityItem) {
 <template>
   <div class="tool-reliability-table" v-loading="loading">
     <div v-if="displayData.length === 0" class="no-data">
-      <el-empty description="暂无数据" :image-size="60" />
+      <CompatEmpty description="暂无数据" :image-size="60" />
     </div>
     <div v-else class="ranking-list">
       <div
@@ -102,13 +105,13 @@ function handleToolClick(tool: ToolReliabilityItem) {
         <div class="tool-stats">
           <div class="stat-item">
             <span class="stat-label">成功率</span>
-            <el-tag
+            <CompatTag
               :type="getSuccessRateStatus(item.successRate)"
               size="small"
               effect="plain"
             >
               {{ item.successRate.toFixed(1) }}%
-            </el-tag>
+            </CompatTag>
           </div>
           <div class="stat-item">
             <span class="stat-label">调用次数</span>
@@ -122,11 +125,11 @@ function handleToolClick(tool: ToolReliabilityItem) {
 
         <!-- 趋势 -->
         <div class="tool-trend" :class="'trend-' + item.trend">
-          <el-icon>
+          <CompatIcon>
             <ArrowUp v-if="item.trend === 'up'" />
             <ArrowDown v-else-if="item.trend === 'down'" />
             <Minus v-else />
-          </el-icon>
+          </CompatIcon>
         </div>
 
         <!-- 最后使用时间 -->

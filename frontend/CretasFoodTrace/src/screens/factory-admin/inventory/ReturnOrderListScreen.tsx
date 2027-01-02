@@ -3,6 +3,7 @@ import { View, StyleSheet, FlatList, Alert, RefreshControl } from 'react-native'
 import { Text, Appbar, Card, Chip, Button, ActivityIndicator, SegmentedButtons } from 'react-native-paper';
 import { useNavigation, CommonActions } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { FAManagementStackParamList } from '../../../types/navigation';
 import { returnOrderApiClient, ReturnOrder, ReturnType } from '../../../services/api/returnOrderApiClient';
 import { formatNumberWithCommas } from '../../../utils/formatters';
@@ -14,22 +15,23 @@ import { safePrint } from '../../../services/api/printApiClient';
 
 type Nav = NativeStackNavigationProp<FAManagementStackParamList>;
 
-const STATUS_MAP: Record<string, { label: string; color: string }> = {
-  DRAFT: { label: '草稿', color: '#909399' },
-  SUBMITTED: { label: '已提交', color: '#e6a23c' },
-  APPROVED: { label: '已审批', color: '#409eff' },
-  REJECTED: { label: '已驳回', color: '#f56c6c' },
-  PROCESSING: { label: '处理中', color: '#e6a23c' },
-  COMPLETED: { label: '已完成', color: '#67c23a' },
+const STATUS_MAP: Record<string, { labelKey: string; color: string }> = {
+  DRAFT: { labelKey: 'returnOrderList.status.DRAFT', color: '#909399' },
+  SUBMITTED: { labelKey: 'returnOrderList.status.SUBMITTED', color: '#e6a23c' },
+  APPROVED: { labelKey: 'returnOrderList.status.APPROVED', color: '#409eff' },
+  REJECTED: { labelKey: 'returnOrderList.status.REJECTED', color: '#f56c6c' },
+  PROCESSING: { labelKey: 'returnOrderList.status.PROCESSING', color: '#e6a23c' },
+  COMPLETED: { labelKey: 'returnOrderList.status.COMPLETED', color: '#67c23a' },
 };
 
-const TYPE_TABS = [
-  { value: 'PURCHASE_RETURN' as ReturnType, label: '采购退货' },
-  { value: 'SALES_RETURN' as ReturnType, label: '销售退货' },
+const TYPE_TAB_KEYS: { value: ReturnType; labelKey: string }[] = [
+  { value: 'PURCHASE_RETURN', labelKey: 'returnOrderList.typePurchaseReturn' },
+  { value: 'SALES_RETURN', labelKey: 'returnOrderList.typeSalesReturn' },
 ];
 
 export default function ReturnOrderListScreen() {
   const navigation = useNavigation<Nav>();
+  const { t } = useTranslation('management');
   const [orders, setOrders] = useState<ReturnOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -48,12 +50,12 @@ export default function ReturnOrderListScreen() {
         setOrders(res.data.content || []);
       }
     } catch {
-      Alert.alert('错误', '加载退货单失败');
+      Alert.alert(t('returnOrderList.error'), t('returnOrderList.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [returnType]);
+  }, [returnType, t]);
 
   useEffect(() => { setLoading(true); loadOrders(); }, [loadOrders]);
 
@@ -74,10 +76,10 @@ export default function ReturnOrderListScreen() {
         case 'complete': res = await returnOrderApiClient.completeReturnOrder(id); break;
       }
       if (res?.success) {
-        Alert.alert('成功', '操作成功');
+        Alert.alert(t('returnOrderList.success'), t('returnOrderList.actionSuccess'));
         loadOrders();
       }
-    } catch { Alert.alert('错误', '操作失败'); }
+    } catch { Alert.alert(t('returnOrderList.error'), t('returnOrderList.actionFailed')); }
   };
 
   const handlers = useMemo(() => ({
@@ -101,7 +103,9 @@ export default function ReturnOrderListScreen() {
   const openSheet = (order: ReturnOrder) => { setSelectedOrder(order); setActionSheetVisible(true); };
 
   const renderOrder = ({ item }: { item: ReturnOrder }) => {
-    const status = STATUS_MAP[item.status] || { label: item.status, color: '#909399' };
+    const statusEntry = STATUS_MAP[item.status];
+    const statusLabel = statusEntry ? String(t(statusEntry.labelKey)) : item.status;
+    const statusColor = statusEntry?.color ?? '#909399';
     return (
       <Card style={styles.card}
         onPress={() => navigation.navigate('ReturnOrderDetail', { returnId: item.id })}
@@ -109,40 +113,40 @@ export default function ReturnOrderListScreen() {
         <Card.Content>
           <View style={styles.cardHeader}>
             <Text variant="titleMedium" style={styles.orderNumber}>{item.returnNumber}</Text>
-            <Chip style={[styles.chip, { backgroundColor: status.color + '20' }]} textStyle={{ color: status.color, fontSize: 12 }}>{status.label}</Chip>
+            <Chip style={[styles.chip, { backgroundColor: statusColor + '20' }]} textStyle={{ color: statusColor, fontSize: 12 }}>{statusLabel}</Chip>
           </View>
           <View style={styles.cardRow}>
-            <Text style={styles.label}>交易对手</Text>
+            <Text style={styles.label}>{t('returnOrderList.counterparty')}</Text>
             <Text style={styles.value}>{item.counterpartyId}</Text>
           </View>
           <View style={styles.cardRow}>
-            <Text style={styles.label}>金额</Text>
+            <Text style={styles.label}>{t('returnOrderList.amount')}</Text>
             <Text style={[styles.value, styles.amount]}>¥{formatNumberWithCommas(item.totalAmount)}</Text>
           </View>
           <View style={styles.cardRow}>
-            <Text style={styles.label}>退货日期</Text>
+            <Text style={styles.label}>{t('returnOrderList.returnDate')}</Text>
             <Text style={styles.value}>{item.returnDate}</Text>
           </View>
           {item.reason ? (
             <View style={styles.cardRow}>
-              <Text style={styles.label}>原因</Text>
+              <Text style={styles.label}>{t('returnOrderList.reason')}</Text>
               <Text style={styles.value} numberOfLines={1}>{item.reason}</Text>
             </View>
           ) : null}
           {item.status === 'DRAFT' && (
             <View style={styles.actions}>
-              <Button mode="contained" compact onPress={() => handleAction(item.id, 'submit')} style={styles.actionBtn}>提交</Button>
+              <Button mode="contained" compact onPress={() => handleAction(item.id, 'submit')} style={styles.actionBtn}>{t('returnOrderList.submit')}</Button>
             </View>
           )}
           {item.status === 'SUBMITTED' && (
             <View style={styles.actions}>
-              <Button mode="contained" compact onPress={() => handleAction(item.id, 'approve')} style={styles.actionBtn}>审批</Button>
-              <Button mode="outlined" compact textColor="#f56c6c" onPress={() => handleAction(item.id, 'reject')} style={styles.actionBtn}>驳回</Button>
+              <Button mode="contained" compact onPress={() => handleAction(item.id, 'approve')} style={styles.actionBtn}>{t('returnOrderList.approve')}</Button>
+              <Button mode="outlined" compact textColor="#f56c6c" onPress={() => handleAction(item.id, 'reject')} style={styles.actionBtn}>{t('returnOrderList.reject')}</Button>
             </View>
           )}
           {item.status === 'APPROVED' && (
             <View style={styles.actions}>
-              <Button mode="contained" compact onPress={() => handleAction(item.id, 'complete')} style={styles.actionBtn}>完成</Button>
+              <Button mode="contained" compact onPress={() => handleAction(item.id, 'complete')} style={styles.actionBtn}>{t('returnOrderList.complete')}</Button>
             </View>
           )}
         </Card.Content>
@@ -154,7 +158,7 @@ export default function ReturnOrderListScreen() {
     <View style={styles.container}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="退货管理" />
+        <Appbar.Content title={t('returnOrderList.headerTitle')} />
         <Appbar.Action icon="refresh" onPress={onRefresh} />
       </Appbar.Header>
 
@@ -162,7 +166,7 @@ export default function ReturnOrderListScreen() {
         <SegmentedButtons
           value={returnType}
           onValueChange={(v) => setReturnType(v as ReturnType)}
-          buttons={TYPE_TABS}
+          buttons={TYPE_TAB_KEYS.map((tab) => ({ value: tab.value, label: t(tab.labelKey) }))}
           style={styles.segmented}
         />
       </View>
@@ -177,7 +181,7 @@ export default function ReturnOrderListScreen() {
             renderItem={renderOrder}
             contentContainerStyle={styles.list}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-            ListEmptyComponent={<Text style={styles.empty}>暂无退货单</Text>}
+            ListEmptyComponent={<Text style={styles.empty}>{t('returnOrderList.empty')}</Text>}
           />
         )}
       </View>
@@ -190,7 +194,10 @@ export default function ReturnOrderListScreen() {
             screen: 'AIChat',
             params: {
               entityType: 'RETURN_ORDER',
-              initialMessage: `分析当前退货单列表 (类型: ${returnType === 'PURCHASE_RETURN' ? '采购退货' : '销售退货'})${formatSummaryForAI(summary)}`,
+              initialMessage: t('returnOrderList.aiAnalyzePrompt', {
+                type: returnType === 'PURCHASE_RETURN' ? t('returnOrderList.typePurchaseReturn') : t('returnOrderList.typeSalesReturn'),
+                summary: formatSummaryForAI(summary),
+              }),
             },
           }))
         }
@@ -200,7 +207,7 @@ export default function ReturnOrderListScreen() {
         visible={actionSheetVisible}
         onClose={() => setActionSheetVisible(false)}
         actions={rowActions}
-        title={selectedOrder ? `退货单 ${selectedOrder.returnNumber}` : ''}
+        title={selectedOrder ? t('returnOrderList.sheetTitle', { returnNumber: selectedOrder.returnNumber }) : ''}
         aiTriggerEnabled
         onAITrigger={() => {
           if (!selectedOrder) return;

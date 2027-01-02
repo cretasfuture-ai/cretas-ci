@@ -51,6 +51,52 @@ jest.mock('../../../components/list', () => ({ RowActionBottomSheet: (
   },
 }));
 jest.mock('../../../services/api/printApiClient', () => ({ safePrint: jest.fn() }));
+jest.mock('react-i18next', () => {
+  const map: Record<string, string> = {
+    'purchaseOrderList.headerTitle': '采购订单',
+    'purchaseOrderList.loadFailed': '加载采购单失败',
+    'purchaseOrderList.error': '错误',
+    'purchaseOrderList.success': '成功',
+    'purchaseOrderList.actionSuccess': '操作成功',
+    'purchaseOrderList.actionFailed': '操作失败',
+    'purchaseOrderList.confirmSubmitTitle': '提交采购订单',
+    'purchaseOrderList.confirmCancelTitle': '取消采购订单',
+    'purchaseOrderList.back': '返回',
+    'purchaseOrderList.confirmSubmit': '确认提交',
+    'purchaseOrderList.confirmCancel': '确认取消',
+    'purchaseOrderList.supplier': '供应商',
+    'purchaseOrderList.amount': '金额',
+    'purchaseOrderList.orderDate': '下单日期',
+    'purchaseOrderList.submit': '提交',
+    'purchaseOrderList.cancel': '取消',
+    'purchaseOrderList.quickExceptionTitle': '采购异常',
+    'purchaseOrderList.quickExceptionDesc': '处理超收/少收',
+    'purchaseOrderList.filterAll': '全部',
+    'purchaseOrderList.filterDraft': '草稿',
+    'purchaseOrderList.filterApproved': '已审批',
+    'purchaseOrderList.filterCompleted': '已收货',
+    'purchaseOrderList.empty': '暂无采购单',
+    'purchaseOrderList.createFab': '新建采购单',
+    'purchaseOrderList.aiCreatePrompt': '我要创建采购订单',
+  };
+  const t = (key: string, options?: { orderNumber?: string; summary?: string }) => {
+    if (key === 'purchaseOrderList.confirmSubmitMessage') {
+      return `确认提交 ${options?.orderNumber ?? ''}？提交后进入审批流程。`;
+    }
+    if (key === 'purchaseOrderList.confirmCancelMessage') {
+      return `确认取消 ${options?.orderNumber ?? ''}？取消后不能继续收货。`;
+    }
+    if (key === 'purchaseOrderList.sheetTitle') {
+      return `采购单 ${options?.orderNumber ?? ''}`;
+    }
+    if (key === 'purchaseOrderList.aiAnalyzePrompt') {
+      return `分析当前采购单列表${options?.summary ?? ''}`;
+    }
+    return map[key] ?? key;
+  };
+  const value = { t, i18n: { language: 'zh-CN' } };
+  return { useTranslation: () => value };
+});
 jest.mock('react-native-paper', () => {
   const R = require('react');
   const RN = require('react-native');

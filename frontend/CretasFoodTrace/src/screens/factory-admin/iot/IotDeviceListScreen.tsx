@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Icon } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import scaleApiClient, { ScaleDevice } from '../../../services/api/scaleApiClient';
 
 // 临时类型定义，后续需要添加到 navigation 类型文件
@@ -30,6 +31,7 @@ type NavigationProp = NativeStackNavigationProp<IotStackParamList, 'IotDeviceLis
 
 export function IotDeviceListScreen() {
   const navigation = useNavigation<NavigationProp>();
+  const { t } = useTranslation('management');
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -52,17 +54,17 @@ export function IotDeviceListScreen() {
         setDevices(response.content);
       } else {
         setDevices([]);
-        setError('无法获取设备列表');
+        setError(t('iotDeviceList.fetchFailed'));
       }
     } catch (err) {
       console.error('加载设备列表失败:', err);
-      setError('加载设备列表失败');
+      setError(t('iotDeviceList.loadFailed'));
       setDevices([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [searchKeyword, selectedStatus]);
+  }, [searchKeyword, selectedStatus, t]);
 
   useEffect(() => {
     loadData();
@@ -85,14 +87,15 @@ export function IotDeviceListScreen() {
   };
 
   const getStatusLabel = (status: string): string => {
-    const labels: Record<string, string> = {
-      idle: '空闲',
-      active: '运行中',
-      offline: '离线',
-      error: '故障',
-      maintenance: '维护中',
+    const labelKeys: Record<string, string> = {
+      idle: 'iotDeviceList.status.idle',
+      active: 'iotDeviceList.status.active',
+      offline: 'iotDeviceList.status.offline',
+      error: 'iotDeviceList.status.error',
+      maintenance: 'iotDeviceList.status.maintenance',
     };
-    return labels[status] || status;
+    const key = labelKeys[status];
+    return key ? t(key) : status;
   };
 
   const renderDeviceItem = ({ item }: { item: ScaleDevice }) => (
@@ -133,7 +136,7 @@ export function IotDeviceListScreen() {
           <View style={styles.detailRow}>
             <Icon source="weight" size={16} color="#718096" />
             <Text style={styles.detailText}>
-              最后读数: {item.lastWeightReading} kg
+              {t('iotDeviceList.lastWeightReading', { value: item.lastWeightReading })}
             </Text>
           </View>
         )}
@@ -169,7 +172,7 @@ export function IotDeviceListScreen() {
               (selectedStatus === status || (status === 'all' && !selectedStatus)) && styles.filterChipTextActive,
             ]}
           >
-            {status === 'all' ? '全部' : getStatusLabel(status)}
+            {status === 'all' ? t('iotDeviceList.all') : getStatusLabel(status)}
           </Text>
         </TouchableOpacity>
       ))}
@@ -181,7 +184,7 @@ export function IotDeviceListScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#3182ce" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('iotDeviceList.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -194,7 +197,7 @@ export function IotDeviceListScreen() {
         <Icon source="magnify" size={20} color="#718096" />
         <TextInput
           style={styles.searchInput}
-          placeholder="搜索设备名称或编码..."
+          placeholder={t('iotDeviceList.searchPlaceholder')}
           value={searchKeyword}
           onChangeText={setSearchKeyword}
           onSubmitEditing={loadData}
@@ -216,14 +219,14 @@ export function IotDeviceListScreen() {
           <Icon source="alert-circle" size={48} color="#e53e3e" />
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryButton} onPress={loadData}>
-            <Text style={styles.retryButtonText}>重试</Text>
+            <Text style={styles.retryButtonText}>{t('iotDeviceList.retry')}</Text>
           </TouchableOpacity>
         </View>
       ) : devices.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Icon source="scale-off" size={64} color="#a0aec0" />
-          <Text style={styles.emptyTitle}>暂无设备</Text>
-          <Text style={styles.emptySubtitle}>请在管理中心添加新设备</Text>
+          <Text style={styles.emptyTitle}>{t('iotDeviceList.emptyTitle')}</Text>
+          <Text style={styles.emptySubtitle}>{t('iotDeviceList.emptySubtitle')}</Text>
         </View>
       ) : (
         <FlatList

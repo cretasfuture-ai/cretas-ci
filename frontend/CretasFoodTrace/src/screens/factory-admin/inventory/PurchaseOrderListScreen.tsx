@@ -3,6 +3,7 @@ import { View, StyleSheet, FlatList, Alert, RefreshControl, TouchableOpacity, Sc
 import { Text, Appbar, Card, Chip, FAB, Portal, Modal, TextInput, Button, ActivityIndicator, SegmentedButtons, Icon } from 'react-native-paper';
 import { useNavigation, useFocusEffect, CommonActions } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { FAManagementStackParamList } from '../../../types/navigation';
 import { purchaseApiClient, PurchaseOrder } from '../../../services/api/purchaseApiClient';
 import { useAuthStore } from '../../../store/authStore';
@@ -34,6 +35,7 @@ export default function PurchaseOrderListScreen() {
 
 function PurchaseOrderListForActor() {
   const navigation = useNavigation<Nav>();
+  const { t } = useTranslation('management');
   const { user } = useAuthStore();
   const isOperationsReadOnly = isMobileBusinessObserver(user);
   const canOpenAIWorkspace = Boolean(navigation.getParent?.()?.getState().routeNames.includes('FAAITab'));
@@ -68,14 +70,14 @@ function PurchaseOrderListForActor() {
         setOrders(res.data.content || []);
       }
     } catch (error) {
-      if (isCurrent()) Alert.alert('错误', '加载采购单失败');
+      if (isCurrent()) Alert.alert(t('purchaseOrderList.error'), t('purchaseOrderList.loadFailed'));
     } finally {
       if (isCurrent()) {
         setLoading(false);
         setRefreshing(false);
       }
     }
-  }, [statusFilter, user]);
+  }, [statusFilter, user, t]);
 
   // U-FOOTER-1: sticky footer summary, filter mirrors list filter
   const summaryRequest = useMemo(
@@ -129,27 +131,35 @@ function PurchaseOrderListForActor() {
         case 'cancel': res = await purchaseApiClient.cancelOrder(orderId, getFactoryId(currentUser) || undefined); break;
       }
       if (res?.success && focused.current && currentUser === useAuthStore.getState().user) {
-        Alert.alert('成功', '操作成功');
+        Alert.alert(t('purchaseOrderList.success'), t('purchaseOrderList.actionSuccess'));
         void latestRefresh.current.loadOrders();
         void latestRefresh.current.refreshSummary();
       }
     } catch {
-      if (focused.current && currentUser === useAuthStore.getState().user) Alert.alert('错误', '操作失败');
+      if (focused.current && currentUser === useAuthStore.getState().user) Alert.alert(t('purchaseOrderList.error'), t('purchaseOrderList.actionFailed'));
     }
-  }, [user]);
+  }, [user, t]);
 
   const confirmAction = useCallback((entity: RowContext, action: 'submit' | 'cancel') => {
     const actor = useAuthStore.getState().user;
     if (!focused.current || !actor || actor !== user || isMobileBusinessObserver(actor)) return;
     const order = orders.find(row => row.id === entity.id && row.factoryId === getFactoryId(actor));
     if (!order) return;
-    Alert.alert(action === 'submit' ? '提交采购订单' : '取消采购订单',
-      action === 'submit' ? `确认提交 ${order.orderNumber}？提交后进入审批流程。`
-        : `确认取消 ${order.orderNumber}？取消后不能继续收货。`,
-      [{ text: '返回', style: 'cancel' }, { text: action === 'submit' ? '确认提交' : '确认取消',
-        style: action === 'cancel' ? 'destructive' : 'default',
-        onPress: () => { void handleAction(entity.id, action); } }]);
-  }, [user, orders, handleAction]);
+    Alert.alert(
+      action === 'submit' ? t('purchaseOrderList.confirmSubmitTitle') : t('purchaseOrderList.confirmCancelTitle'),
+      action === 'submit'
+        ? t('purchaseOrderList.confirmSubmitMessage', { orderNumber: order.orderNumber })
+        : t('purchaseOrderList.confirmCancelMessage', { orderNumber: order.orderNumber }),
+      [
+        { text: t('purchaseOrderList.back'), style: 'cancel' },
+        {
+          text: action === 'submit' ? t('purchaseOrderList.confirmSubmit') : t('purchaseOrderList.confirmCancel'),
+          style: action === 'cancel' ? 'destructive' : 'default',
+          onPress: () => { void handleAction(entity.id, action); },
+        },
+      ],
+    );
+  }, [user, orders, handleAction, t]);
 
   const handlers = useMemo(() => ({
     'view-detail': (e: RowContext) => navigation.navigate('PurchaseOrderDetail', { orderId: e.id }),
@@ -180,21 +190,21 @@ function PurchaseOrderListForActor() {
             <Chip style={[styles.chip, { backgroundColor: status.color + '20' }]} textStyle={{ color: status.color, fontSize: 12 }}>{status.label}</Chip>
           </View>
           <View style={styles.cardRow}>
-            <Text style={styles.label}>供应商</Text>
+            <Text style={styles.label}>{t('purchaseOrderList.supplier')}</Text>
             <Text style={styles.value}>{item.supplierName || item.supplierId}</Text>
           </View>
           <View style={styles.cardRow}>
-            <Text style={styles.label}>金额</Text>
+            <Text style={styles.label}>{t('purchaseOrderList.amount')}</Text>
             <Text style={[styles.value, styles.amount]}>{formatVisibleOrderAmount(item.totalAmount)}</Text>
           </View>
           <View style={styles.cardRow}>
-            <Text style={styles.label}>下单日期</Text>
+            <Text style={styles.label}>{t('purchaseOrderList.orderDate')}</Text>
             <Text style={styles.value}>{item.orderDate}</Text>
           </View>
           {!isOperationsReadOnly && item.status === 'DRAFT' && (
             <View style={styles.actions}>
-              <Button mode="contained" compact onPress={() => confirmAction(item, 'submit')} style={styles.actionBtn}>提交</Button>
-              <Button mode="outlined" compact onPress={() => confirmAction(item, 'cancel')} style={styles.actionBtn}>取消</Button>
+              <Button mode="contained" compact onPress={() => confirmAction(item, 'submit')} style={styles.actionBtn}>{t('purchaseOrderList.submit')}</Button>
+              <Button mode="outlined" compact onPress={() => confirmAction(item, 'cancel')} style={styles.actionBtn}>{t('purchaseOrderList.cancel')}</Button>
             </View>
           )}
         </Card.Content>
@@ -206,9 +216,9 @@ function PurchaseOrderListForActor() {
     <View style={styles.container}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="采购订单" />
+        <Appbar.Content title={t('purchaseOrderList.headerTitle')} />
         {!isOperationsReadOnly && canOpenAIWorkspace && (
-          <Appbar.Action icon="robot-outline" onPress={() => navigation.dispatch(CommonActions.navigate('FAAITab', { screen: 'AIChat', params: { entityType: 'PURCHASE', initialMessage: '我要创建采购订单' } }))} />
+          <Appbar.Action icon="robot-outline" onPress={() => navigation.dispatch(CommonActions.navigate('FAAITab', { screen: 'AIChat', params: { entityType: 'PURCHASE', initialMessage: t('purchaseOrderList.aiCreatePrompt') } }))} />
         )}
         {!isOperationsReadOnly && (
           <Appbar.Action
@@ -234,8 +244,8 @@ function PurchaseOrderListForActor() {
           <View style={[styles.quickIcon, { backgroundColor: '#C6282820' }]}>
             <Icon source="alert-circle-outline" size={22} color="#C62828" />
           </View>
-          <Text style={styles.quickCardTitle}>采购异常</Text>
-          <Text style={styles.quickCardDesc}>处理超收/少收</Text>
+          <Text style={styles.quickCardTitle}>{t('purchaseOrderList.quickExceptionTitle')}</Text>
+          <Text style={styles.quickCardDesc}>{t('purchaseOrderList.quickExceptionDesc')}</Text>
         </TouchableOpacity>
       </ScrollView>}
 
@@ -244,10 +254,10 @@ function PurchaseOrderListForActor() {
           value={statusFilter}
           onValueChange={setStatusFilter}
           buttons={[
-            { value: 'all', label: '全部' },
-            { value: 'DRAFT', label: '草稿' },
-            { value: 'APPROVED', label: '已审批' },
-            { value: 'COMPLETED', label: '已收货' },
+            { value: 'all', label: t('purchaseOrderList.filterAll') },
+            { value: 'DRAFT', label: t('purchaseOrderList.filterDraft') },
+            { value: 'APPROVED', label: t('purchaseOrderList.filterApproved') },
+            { value: 'COMPLETED', label: t('purchaseOrderList.filterCompleted') },
           ]}
           style={styles.segmented}
         />
@@ -263,7 +273,7 @@ function PurchaseOrderListForActor() {
             renderItem={renderOrder}
             contentContainerStyle={styles.list}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-            ListEmptyComponent={<Text style={styles.empty}>暂无采购单</Text>}
+            ListEmptyComponent={<Text style={styles.empty}>{t('purchaseOrderList.empty')}</Text>}
           />
         )}
       </View>
@@ -281,7 +291,9 @@ function PurchaseOrderListForActor() {
             screen: 'AIChat',
             params: {
               entityType: 'PURCHASE',
-              initialMessage: `分析当前采购单列表${formatSummaryForAI(summary, { filter: { status: statusFilter } })}`,
+              initialMessage: t('purchaseOrderList.aiAnalyzePrompt', {
+                summary: formatSummaryForAI(summary, { filter: { status: statusFilter } }),
+              }),
             },
           }))
         : undefined}
@@ -291,14 +303,14 @@ function PurchaseOrderListForActor() {
         icon="plus"
         style={[styles.fab, { bottom: footerHeight }]}
         onPress={() => navigation.navigate('PurchaseOrderCreate')}
-        label="新建采购单"
+        label={t('purchaseOrderList.createFab')}
       />}
 
       {!isOperationsReadOnly && <RowActionBottomSheet
         visible={actionSheetVisible}
         onClose={() => setActionSheetVisible(false)}
         actions={rowActions}
-        title={selectedOrder ? `采购单 ${selectedOrder.orderNumber}` : ''}
+        title={selectedOrder ? t('purchaseOrderList.sheetTitle', { orderNumber: selectedOrder.orderNumber }) : ''}
         aiTriggerEnabled={canOpenAIWorkspace}
         onAITrigger={() => {
           if (!selectedOrder || !canOpenAIWorkspace) return;

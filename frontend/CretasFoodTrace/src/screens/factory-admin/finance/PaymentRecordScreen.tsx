@@ -17,21 +17,23 @@ import {
 } from 'react-native-paper';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { apiClient } from '../../../services/api/apiClient';
 import { getCurrentFactoryId } from '../../../utils/factoryIdHelper';
 import { formatDate } from '../../../utils/formatters';
 
 type PaymentMethod = 'BANK_TRANSFER' | 'CASH' | 'WECHAT' | 'ALIPAY';
 
-const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: 'BANK_TRANSFER', label: '银行转账' },
-  { value: 'CASH', label: '现金' },
-  { value: 'WECHAT', label: '微信' },
-  { value: 'ALIPAY', label: '支付宝' },
+const PAYMENT_METHOD_KEYS: { value: PaymentMethod; labelKey: string }[] = [
+  { value: 'BANK_TRANSFER', labelKey: 'paymentRecord.methodBankTransfer' },
+  { value: 'CASH', labelKey: 'paymentRecord.methodCash' },
+  { value: 'WECHAT', labelKey: 'paymentRecord.methodWechat' },
+  { value: 'ALIPAY', labelKey: 'paymentRecord.methodAlipay' },
 ];
 
 export default function PaymentRecordScreen() {
   const navigation = useNavigation();
+  const { t } = useTranslation('management');
   const factoryId = getCurrentFactoryId();
 
   const [salesOrderId, setSalesOrderId] = useState('');
@@ -43,12 +45,12 @@ export default function PaymentRecordScreen() {
 
   async function handleSubmit() {
     if (!salesOrderId.trim()) {
-      Alert.alert('提示', '请输入销售订单ID');
+      Alert.alert(t('paymentRecord.tip'), t('paymentRecord.enterSalesOrderId'));
       return;
     }
     const amountNum = parseFloat(amount);
     if (isNaN(amountNum) || amountNum <= 0) {
-      Alert.alert('提示', '请输入有效的收款金额');
+      Alert.alert(t('paymentRecord.tip'), t('paymentRecord.enterValidAmount'));
       return;
     }
 
@@ -64,14 +66,16 @@ export default function PaymentRecordScreen() {
       });
 
       if (response.success) {
-        Alert.alert('成功', `收款记录已创建\n编号: ${response.data?.paymentNumber}`, [
-          { text: '确定', onPress: () => navigation.goBack() },
-        ]);
+        Alert.alert(
+          t('paymentRecord.success'),
+          t('paymentRecord.createdMessage', { paymentNumber: response.data?.paymentNumber ?? '' }),
+          [{ text: t('paymentRecord.confirm'), onPress: () => navigation.goBack() }],
+        );
       } else {
-        Alert.alert('失败', response.message || '创建收款记录失败');
+        Alert.alert(t('paymentRecord.failed'), response.message || t('paymentRecord.createFailed'));
       }
     } catch (error: unknown) {
-      Alert.alert('错误', '网络请求失败，请检查网络连接');
+      Alert.alert(t('paymentRecord.error'), t('paymentRecord.networkError'));
     } finally {
       setSubmitting(false);
     }
@@ -81,7 +85,7 @@ export default function PaymentRecordScreen() {
     <View style={styles.container}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="录入收款" />
+        <Appbar.Content title={t('paymentRecord.headerTitle')} />
       </Appbar.Header>
 
       <KeyboardAvoidingView
@@ -90,10 +94,10 @@ export default function PaymentRecordScreen() {
       >
         <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
           <Surface style={styles.card} elevation={1}>
-            <Text variant="titleMedium" style={styles.sectionTitle}>收款信息</Text>
+            <Text variant="titleMedium" style={styles.sectionTitle}>{t('paymentRecord.sectionTitle')}</Text>
 
             <TextInput
-              label="销售订单ID *"
+              label={t('paymentRecord.salesOrderIdLabel')}
               value={salesOrderId}
               onChangeText={setSalesOrderId}
               mode="outlined"
@@ -101,25 +105,25 @@ export default function PaymentRecordScreen() {
             />
 
             <TextInput
-              label="收款金额 *"
+              label={t('paymentRecord.amountLabel')}
               value={amount}
               onChangeText={setAmount}
               mode="outlined"
               keyboardType="decimal-pad"
-              right={<TextInput.Affix text="元" />}
+              right={<TextInput.Affix text={t('paymentRecord.currencyUnit')} />}
               style={styles.input}
             />
 
-            <Text variant="bodyMedium" style={styles.label}>支付方式</Text>
+            <Text variant="bodyMedium" style={styles.label}>{t('paymentRecord.paymentMethodLabel')}</Text>
             <SegmentedButtons
               value={paymentMethod}
               onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
-              buttons={PAYMENT_METHODS}
+              buttons={PAYMENT_METHOD_KEYS.map((m) => ({ value: m.value, label: t(m.labelKey) }))}
               style={styles.segmented}
             />
 
             <TextInput
-              label="银行流水号"
+              label={t('paymentRecord.referenceLabel')}
               value={paymentReference}
               onChangeText={setPaymentReference}
               mode="outlined"
@@ -127,7 +131,7 @@ export default function PaymentRecordScreen() {
             />
 
             <TextInput
-              label="备注"
+              label={t('paymentRecord.remarkLabel')}
               value={remark}
               onChangeText={setRemark}
               mode="outlined"
@@ -145,7 +149,7 @@ export default function PaymentRecordScreen() {
             style={styles.submitButton}
             contentStyle={styles.submitButtonContent}
           >
-            提交收款记录
+            {t('paymentRecord.submitButton')}
           </Button>
         </ScrollView>
       </KeyboardAvoidingView>

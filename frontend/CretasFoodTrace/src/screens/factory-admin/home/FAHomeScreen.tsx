@@ -335,7 +335,7 @@ export function FAHomeScreen() {
           style={styles.readinessEntry}
           onPress={() => navigation.navigate('FactoryReadiness')}
         >
-          <Text style={styles.readinessEntryText}>建厂就绪：查看采购、生产、发货是否可以开展</Text>
+          <Text style={styles.readinessEntryText}>{t('factoryReadinessEntry')}</Text>
         </TouchableOpacity>
         {/* Welcome header */}
         <WelcomeHeader

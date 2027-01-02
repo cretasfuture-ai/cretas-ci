@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { Text, Appbar, TextInput, Button, SegmentedButtons, Surface } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { apiClient } from '../../../services/api/apiClient';
 import { getCurrentFactoryId } from '../../../utils/factoryIdHelper';
 
@@ -9,6 +10,7 @@ type Urgency = 'HIGH' | 'MEDIUM' | 'LOW';
 
 export default function RdRequestCreateScreen() {
   const navigation = useNavigation();
+  const { t } = useTranslation('home');
   const factoryId = getCurrentFactoryId();
 
   const [customerName, setCustomerName] = useState('');
@@ -19,7 +21,7 @@ export default function RdRequestCreateScreen() {
 
   async function handleSubmit() {
     if (!customerName.trim() || !requirements.trim()) {
-      Alert.alert('提示', '请填写客户名称和需求描述');
+      Alert.alert(t('common.tip'), t('rdRequest.requiredFields'));
       return;
     }
     setSubmitting(true);
@@ -54,7 +56,7 @@ export default function RdRequestCreateScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
           <Surface style={styles.card} elevation={1}>
-            <Text variant="titleMedium" style={{ marginBottom: 16, fontWeight: '600' }}>客户信息</Text>
+            <Text variant="titleMedium" style={{ marginBottom: 16, fontWeight: '600' }}>{t('rdRequest.customerInfo')}</Text>
             <TextInput label="客户名称 *" value={customerName} onChangeText={setCustomerName} mode="outlined" style={styles.input} />
             <TextInput label="联系方式" value={customerContact} onChangeText={setCustomerContact} mode="outlined" style={styles.input} />
 
@@ -78,7 +80,7 @@ export default function RdRequestCreateScreen() {
               multiline
               numberOfLines={5}
               style={styles.input}
-              placeholder="请描述客户的样品需求、规格、口味要求等"
+              placeholder={t('rdRequest.requirementsPlaceholder')}
             />
           </Surface>
 

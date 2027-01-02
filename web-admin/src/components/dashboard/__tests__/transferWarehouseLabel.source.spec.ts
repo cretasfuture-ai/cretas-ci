@@ -66,8 +66,8 @@ describe('待确认调拨单的仓库名', () => {
 
     it('首页组件用诚实回落: 空→未指定仓库, 查不到→未知仓库(前8位id)', () => {
         expect(widget).toContain('function warehouseLabel');
-        expect(widget).toContain("return '未指定仓库'");
-        expect(widget).toContain('未知仓库(');
+        expect(code(widget)).toContain("if (!id) return t('warehouse.pendingTransfer.unspecified')");
+        expect(code(widget)).toContain("t('warehouse.pendingTransfer.unknown', { id: id.slice(0, 8) })");
         expect(widget).toContain('warehouseLabel(row.sourceWarehouseId)');
     });
 

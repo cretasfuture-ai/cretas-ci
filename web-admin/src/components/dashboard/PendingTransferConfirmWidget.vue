@@ -14,6 +14,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
+import { useT } from '@/i18n-pilot/useT';
 
 interface TransferRow {
   id: string;
@@ -27,12 +28,13 @@ interface TransferRow {
 }
 
 const router = useRouter();
+const { t } = useT();
 const authStore = useAuthStore();
 const factoryId = computed(() => authStore.factoryId);
 
 const rows = ref<TransferRow[]>([]);
 const loading = ref(false);
-const loadError = ref('');
+const loadError = ref<string | null>(null);
 const warehouseNames = ref<Record<string, string>>({});
 
 /** 仅对能执行「确认入库」的角色显示; 其他角色看到也没用, 徒增噪音。 */
@@ -60,8 +62,8 @@ function warehouseName(id?: string | null): string {
  * 所以「没有仓库」是合法状态，要如实说，不是拿个词盖住。
  */
 function warehouseLabel(id?: string | null): string {
-  if (!id) return '未指定仓库';
-  return warehouseNames.value[id] || `未知仓库(${id.slice(0, 8)})`;
+  if (!id) return t('warehouse.pendingTransfer.unspecified');
+  return warehouseNames.value[id] || t('warehouse.pendingTransfer.unknown', { id: id.slice(0, 8) });
 }
 
 async function loadWarehouses(): Promise<void> {
@@ -84,7 +86,7 @@ async function loadWarehouses(): Promise<void> {
 async function load(): Promise<void> {
   if (!factoryId.value || !roleAllowed.value) return;
   loading.value = true;
-  loadError.value = '';
+  loadError.value = null;
   try {
     const resp = await get<{ content?: TransferRow[] } | TransferRow[]>(
       `/${factoryId.value}/transfers`,
@@ -96,11 +98,11 @@ async function load(): Promise<void> {
         && String(r.sourceFactoryId || '') === String(r.targetFactoryId || ''));
       if (rows.value.length > 0) await loadWarehouses();
     } else {
-      loadError.value = resp.message || '加载待确认调拨失败';
+      loadError.value = resp.message || '';
     }
   } catch (e: unknown) {
     // 静默降级 — widget 不应阻断首页渲染。
-    loadError.value = e instanceof Error ? e.message : '加载待确认调拨失败';
+    loadError.value = e instanceof Error ? e.message : '';
   } finally {
     loading.value = false;
   }
@@ -118,32 +120,32 @@ onMounted(() => { load(); });
     <template #header>
       <div class="widget-header">
         <span class="title">
-          待确认入库的调拨单
+          {{ t('warehouse.pendingTransfer.title') }}
           <el-badge :value="rows.length" class="count-badge" type="warning" />
         </span>
-        <el-button type="primary" link :loading="loading" @click="load">刷新</el-button>
+        <el-button type="primary" link :loading="loading" @click="load">{{ t('warehouse.pendingTransfer.refresh') }}</el-button>
       </div>
     </template>
 
     <el-alert
       type="warning" show-icon :closable="false" style="margin-bottom: 12px"
-      title="这些调拨单已审批通过，但库存还没有过账"
-      description="需要点「去确认入库」完成最后一步，调出仓才会扣减、调入仓才会收到货。" />
+      :title="t('warehouse.pendingTransfer.warning')"
+      :description="t('warehouse.pendingTransfer.instructions')" />
 
-    <el-alert v-if="loadError" :title="loadError" type="warning" show-icon :closable="false"
+    <el-alert v-if="loadError !== null" :title="loadError || t('warehouse.pendingTransfer.loadFailed')" type="warning" show-icon :closable="false"
       style="margin-bottom: 12px" />
 
     <el-table :data="rows" stripe size="small">
-      <el-table-column prop="transferNumber" label="调拨编号" min-width="170" />
-      <el-table-column label="调出 → 调入" min-width="200">
+      <el-table-column prop="transferNumber" :label="t('warehouse.pendingTransfer.number')" min-width="170" />
+      <el-table-column :label="t('warehouse.pendingTransfer.direction')" min-width="200">
         <template #default="{ row }">
           {{ warehouseLabel(row.sourceWarehouseId) }} → {{ warehouseLabel(row.targetWarehouseId) }}
         </template>
       </el-table-column>
-      <el-table-column prop="transferDate" label="调拨日期" width="120" />
-      <el-table-column label="操作" width="120" align="center">
+      <el-table-column prop="transferDate" :label="t('warehouse.pendingTransfer.date')" width="120" />
+      <el-table-column :label="t('warehouse.pendingTransfer.actions')" width="120" align="center">
         <template #default="{ row }">
-          <el-button type="success" link size="small" @click="goConfirm(row)">去确认入库</el-button>
+          <el-button type="success" link size="small" @click="goConfirm(row)">{{ t('warehouse.pendingTransfer.confirm') }}</el-button>
         </template>
       </el-table-column>
     </el-table>

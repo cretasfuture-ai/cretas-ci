@@ -564,6 +564,12 @@
     "punch": "Timbra",
     "attendanceHistory": "Storico presenze"
   },
+  "factoryReadinessEntry": "Preparazione dello stabilimento: verifica se si possono avviare acquisti, produzione e spedizioni",
+  "rdRequest": {
+    "requiredFields": "Inserisci il nome del cliente e descrivi la richiesta.",
+    "customerInfo": "Dati del cliente",
+    "requirementsPlaceholder": "Descrivi le esigenze del cliente per il campione, le specifiche e le preferenze di gusto."
+  },
   "frontlineNavigation": {
     "todo": "Da fare",
     "process": "Fasi",

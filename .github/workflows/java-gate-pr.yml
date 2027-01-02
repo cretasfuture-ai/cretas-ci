@@ -491,8 +491,9 @@ jobs:
           archive="$RUNNER_TEMP/pg13.tar.zst"
           tar --zstd -C /usr -cf "$archive" lib/postgresql/13 share/postgresql/13
           echo "checksum=$(sha256sum "$archive" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - id: publish
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
+        id: publish
+        continue-on-error: true
         with:
           name: pg13-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/pg13.tar.zst

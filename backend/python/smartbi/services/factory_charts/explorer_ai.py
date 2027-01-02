@@ -1,5 +1,6 @@
 """The model proposes a semantic edit. Only the fact reader computes values."""
 import json
+from copy import deepcopy
 
 from smartbi.services.insights import llm_client
 
@@ -8,6 +9,73 @@ from .explorer_catalog import deep_merge_patch, label, validate_spec
 
 def _unsupported(reason):
     return {"patch": {}, "summary": "", "unsupportedReason": reason}
+
+
+def _normalize_patch(patch, current):
+    """Deterministically normalize harmless LLM schema drift before validation."""
+    result = deepcopy(patch)
+    sort = result.get("sort")
+    if isinstance(sort, dict):
+        if "direction" in sort and "order" not in sort:
+            sort["order"] = sort.pop("direction")
+        if sort.get("by") == "metric":
+            sort["by"] = "y"
+    y = result.get("y")
+    if isinstance(y, list):
+        new_metrics = set()
+        for item in y:
+            if isinstance(item, dict):
+                item.setdefault("axis", "auto")
+                item.setdefault("seriesType", "auto")
+                if isinstance(item.get("metric"), str):
+                    new_metrics.add(item["metric"])
+        current_sort_by = (current.get("sort") or {}).get("by")
+        if (
+            "sort" not in result
+            and current_sort_by not in (None, "x", "y")
+            and current_sort_by not in new_metrics
+        ):
+            result["sort"] = {"by": "x", "order": "asc"}
+    return result
+
+
+def _parse_response(raw):
+    if not isinstance(raw, str):
+        return None
+    raw = raw.strip()
+    if raw.startswith("```") and raw.endswith("```"):
+        raw = raw[3:-3].strip().removeprefix("json").strip()
+    try:
+        response = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(response, dict) or response.keys() - {"patch", "summary", "unsupportedReason"}:
+        return None
+    return response
+
+
+def _check_patch(raw_patch, current, catalog, allowed, locale):
+    normalized = _normalize_patch(raw_patch, current)
+    _, error = validate_spec(deep_merge_patch(current, normalized), catalog)
+    if error:
+        return None, error, (
+            "The merged spec failed validation. Check: dataset must stay fixed; "
+            "x.dimension and x.timeGrain must be allowed IDs; y needs 1-3 allowed metrics "
+            "(scatter needs 2-3, heatmap needs 1 metric and seriesBy != none, "
+            "cost_component requires metrics == ['total_cost'] and chartType != scatter); "
+            "sort.by must be 'x', 'y', or one of the selected y metrics with order 'asc'/'desc'; "
+            "topN must be a positive integer or null."
+        )
+    changes = normalized.get("filters", {})
+    if isinstance(changes, dict):
+        if changes.get("unit") is not None and changes["unit"] not in allowed["units"]:
+            return None, label("ai", locale), f"filters.unit must be one of {allowed['units']} or null."
+        for key in ("productTypeIds", "processNames"):
+            if key in changes and (
+                not isinstance(changes[key], list) or not set(changes[key]) <= set(allowed[key])
+            ):
+                return None, label("ai", locale), f"filters.{key} contains unauthorized values."
+    return normalized, None, None
 
 
 async def ai_edit_chart_spec(current_spec, instruction, catalog, locale):
@@ -33,44 +101,38 @@ async def ai_edit_chart_spec(current_spec, instruction, catalog, locale):
         "Use a minimal object patch, replacing arrays in full. Keep the dataset fixed. "
         "x.dimension and x.timeGrain use dimensions and timeGrains. y has 1-3 {metric, axis: auto/left/right, "
         "seriesType: auto/bar/line}. scatter needs 2-3 metrics, heatmap needs one metric and a split. "
-        "sort.by is x or a selected metric, order asc/desc. topN is a positive integer or null. "
+        "sort.by is x, y, or a selected metric, order asc/desc. topN is a positive integer or null. "
         "Use ISO dates. For unsupported edits return an empty patch and explain why in unsupportedReason. "
         f"Write summary and unsupportedReason in {locale}. Authorized IDs: "
         + json.dumps(allowed, ensure_ascii=False)
     )
-    prompt = json.dumps({"currentSpec": current, "instruction": instruction}, ensure_ascii=False)
-    try:
-        raw = await llm_client.call_llm(prompt, system_role=system, enable_thinking=False, max_tokens=800)
-    except Exception:
-        return failed
-    if not isinstance(raw, str):
-        return failed
-    raw = raw.strip()
-    if raw.startswith("```") and raw.endswith("```"):
-        raw = raw[3:-3].strip().removeprefix("json").strip()
-    try:
-        response = json.loads(raw)
-    except (ValueError, RecursionError):
-        return failed
-    if not isinstance(response, dict) or response.keys() - {"patch", "summary", "unsupportedReason"}:
-        return failed
-    patch = response.get("patch")
-    reason = response.get("unsupportedReason")
-    summary = response.get("summary", "")
-    if not isinstance(patch, dict) or not isinstance(summary, str):
-        return failed
-    if reason is not None:
-        return _unsupported(reason) if isinstance(reason, str) and reason.strip() else failed
-    if not patch:
-        return failed
-    _, error = validate_spec(deep_merge_patch(current, patch), catalog)
-    if error:
-        return _unsupported(error)
-    changes = patch.get("filters", {})
-    if (
-        changes.get("unit") is not None
-        and changes["unit"] not in allowed["units"]
-        or any(not set(changes.get(k, [])) <= set(allowed[k]) for k in ("productTypeIds", "processNames"))
-    ):
-        return failed
-    return {"patch": patch, "summary": summary, "unsupportedReason": None}
+    base_payload = {"currentSpec": current, "instruction": instruction}
+    prompt = json.dumps(base_payload, ensure_ascii=False)
+    last_error = None
+    for attempt in range(2):
+        try:
+            raw = await llm_client.call_llm(prompt, system_role=system, enable_thinking=False, max_tokens=800)
+        except Exception:
+            return failed
+        response = _parse_response(raw)
+        if response is None:
+            return failed
+        patch = response.get("patch")
+        reason = response.get("unsupportedReason")
+        summary = response.get("summary", "")
+        if not isinstance(patch, dict) or not isinstance(summary, str):
+            return failed
+        if reason is not None:
+            return _unsupported(reason) if isinstance(reason, str) and reason.strip() else failed
+        if not patch:
+            return failed
+        checked, err, repair_hint = _check_patch(patch, current, catalog, allowed, locale)
+        if err is None:
+            return {"patch": checked, "summary": summary, "unsupportedReason": None}
+        last_error = err
+        if attempt == 0:
+            prompt = json.dumps(
+                {**base_payload, "previousInvalidPatch": patch, "validationError": repair_hint},
+                ensure_ascii=False,
+            )
+    return _unsupported(last_error) if last_error else failed

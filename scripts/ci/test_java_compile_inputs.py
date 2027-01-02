@@ -27,7 +27,9 @@ def test_only_non_compiled_changes_can_reuse(tmp_path, monkeypatch):
                 "backend/java/cretas-api/src/main/java/App.java", "backend/python/common/words.py",
                 "backend/python/common/locales.json", "backend/python/config.json",
                 "scripts/ci/java-class-bundle.py", ".github/workflows/java-gate-pr.yml"]
-    for path in omitted + required:
+    assets = ["models/weights.onnx", "docs/guide.md", "frontend/src/app.ts", "platform/api.ts",
+              "prototypes/view.html", "tests/fixture.json", "web_test_images/sample.png"]
+    for path in omitted + required + assets:
         Path(path).parent.mkdir(exist_ok=True, parents=True)
         Path(path).write_text("old")
     git("add", ".")
@@ -36,7 +38,7 @@ def test_only_non_compiled_changes_can_reuse(tmp_path, monkeypatch):
     checkout = JOBS["shared-bytecode"]["steps"][0]["with"]
     assert checkout["sparse-checkout-cone-mode"] is False
     git("sparse-checkout", "set", "--no-cone", "--stdin", stdin=checkout["sparse-checkout"])
-    assert not any(Path(p).exists() for p in omitted)
+    assert not any(Path(p).exists() for p in omitted + assets)
     assert [p for p in required if not Path(p).exists()] == []
     with monkeypatch.context() as child:
         child.chdir("backend/java/cretas-api")
@@ -51,7 +53,7 @@ def test_only_non_compiled_changes_can_reuse(tmp_path, monkeypatch):
     BUNDLE["verify_tree"](tree, inputs)
     with pytest.raises(ValueError, match="metadata"):
         BUNDLE["verify_tree"](tree, "")
-    for path in required:
+    for path in required + assets:
         Path(path).write_text("changed")
         git("commit", "-qam", "input change")
         with pytest.raises(ValueError, match="inputs changed"):

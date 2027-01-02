@@ -28,7 +28,11 @@ def compile_inputs(producer=False):
         omitted = path.startswith(b'web-admin/src/') or (
             path.startswith(b'backend/python/') and path.endswith(b'.py')
             and not path.startswith(b'backend/python/common/'))
-        if (state == b'S') != (producer and omitted):
+        # The compiler skips large asset trees, but their index records remain
+        # in the digest. A change there still invalidates cross-tree reuse.
+        assets = path.startswith((b'models/', b'docs/', b'frontend/', b'platform/',
+                                  b'prototypes/', b'tests/', b'web_test_images/'))
+        if (state == b'S') != (producer and (omitted or assets)):
             raise ValueError('unexpected sparse checkout')
         if omitted:
             if mode not in (b'100644', b'100755'):

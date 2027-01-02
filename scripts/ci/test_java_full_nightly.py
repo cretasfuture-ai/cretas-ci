@@ -17,8 +17,8 @@ SUMMARY, UPLOAD = JOB["steps"][-2:]
 
 
 @pytest.mark.parametrize("job, count", [
-    ("fast-contracts-shard", 22),
-    ("postgres-reversal-concurrency-shard", 18),
+    ("fast-contracts-shard", 28),
+    ("postgres-reversal-concurrency-shard", 22),
 ])
 def test_pr_shards_can_run_in_one_wave(job, count):
     flow = yaml.safe_load(WORKFLOW.with_name("java-gate-pr.yml").read_text(encoding="utf-8"))

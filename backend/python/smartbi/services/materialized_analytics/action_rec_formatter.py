@@ -11,15 +11,6 @@ def format_data_insufficient(needed: str, next_action: str | None = None) -> str
     return f"数据不足: {needed}。下一步: {next_action or '补充数据来源'}。"
 
 
-def dim_aware_top_n_action_rec(primary_dim: str, measure: str, top_label: str, bottom_label: str, gap_pct: float) -> str:
-    return format_action_rec(
-        object_target=f"末位{primary_dim}「{bottom_label}」 (与 Top「{top_label}」差距 {gap_pct:.0f}%)",
-        benefit_range=f"复制 Top「{top_label}」的标准作业可提升 {measure} 5-10%",
-        prerequisite=f"对标 Top「{top_label}」并复盘末位{primary_dim}",
-        timeline="本季度",
-    )
-
-
 def aggregation_for_measure(col: str | None) -> str:
     if not col:
         return "sum"

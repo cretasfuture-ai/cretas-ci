@@ -46,10 +46,10 @@ public class InventoryInboundSummaryTool extends AbstractBusinessTool {
 
     @Override
     public String getDescription() {
-        return "按入库时间汇总本厂一段期间的入库流水：原料入库（按入库日期）与成品生产入库（按入库时间）分开，"
+        return "按期间汇总原料入库重量、成品入库总重量或入库批次数。原料按入库日期、成品按生产入库时间分开，"
                 + "各自按单位分别合计数量（kg 与箱等不同单位不相加）并给出入库批次数。"
                 + "用于「本月入库重量」「本月原料/成品入库多少公斤」「今天入库了多少批」，不需要批次号。"
-                + "不是当前库存余量或库存金额（那是库存报表），也不列逐批明细（那是原料批次查询）。";
+                + "不列当前库存余量、库存金额、逐批明细或单据状态。";
     }
 
     @Override

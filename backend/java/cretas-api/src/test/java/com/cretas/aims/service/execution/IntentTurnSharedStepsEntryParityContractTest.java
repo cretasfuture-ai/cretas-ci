@@ -408,8 +408,8 @@ class IntentTurnSharedStepsEntryParityContractTest {
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(Entry.class)
-    @DisplayName("操作 tab: 两入口都把本人权限集交给识别层收窄候选; 咨询 tab 不传 (阴性对照)")
-    void recognitionGetsPermissionFilterOnOperateTabOnBothEntries(Entry entry) throws Exception {
+    @DisplayName("操作和咨询 tab 两入口都把本人权限集交给识别层收窄候选")
+    void recognitionGetsPermissionFilterOnBothTabsAndEntries(Entry entry) throws Exception {
         Set<String> perms = Set.of("report:read", "material:read");
         Harness h = new Harness(entry);
         when(h.permissionGate.resolveUserPermissions(USER, FACTORY)).thenReturn(perms);
@@ -427,9 +427,9 @@ class IntentTurnSharedStepsEntryParityContractTest {
                 .matchMethod(IntentMatchResult.MatchMethod.SEMANTIC).confidence(0.93)
                 .requiresConfirmation(false).questionType(QuestionType.OPERATIONAL_COMMAND).build());
         read.send(IntentExecuteRequest.builder().userInput(input).mode("READ").build());
-        List<Object> readArgs = read.recognitionFilterArgs();
-        assertThat(readArgs).as("咨询 tab: 识别被调用一次, 不传权限集").hasSize(1);
-        assertThat(readArgs.get(0)).isNull();
+        assertThat(read.recognitionFilterArgs()).as("咨询 tab").containsExactly(perms);
+        assertThat(IntentTurnSharedSteps.recognitionPermissionFilter(null, USER, FACTORY, read.permissionGate))
+                .as("未指定模式的旧调用保留兼容行为").isNull();
     }
 
     @ParameterizedTest(name = "{0}")

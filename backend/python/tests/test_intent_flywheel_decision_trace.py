@@ -109,6 +109,19 @@ def test_authorized_read_retry_filters_visible_options_before_decision(monkeypat
     assert all(candidate['intentCode'] != 'REPORT_INVENTORY' for candidate in filtered['topCandidates'])
 
 
+@pytest.mark.parametrize("question", ["经营情况怎么样", "上个月销售"])
+def test_initial_read_limits_skills_and_phrases_even_on_outage(monkeypatch, question):
+    hidden = ["SMART_INDICATOR_QUERY", "MONTHLY_FINANCIAL_CLOSE", "REPORT_SALES", "SUPPLIER_EVALUATE"]
+    app = _app(monkeypatch, outage=True, rows=[ROW] + [
+        dict(ROW, id=str(i), intent_code=c, intent_name=c) for i, c in enumerate(hidden, 2)])
+    data = _post(app, question, mode="READ", role="procurement_manager",
+                 allowedReadIntentCodes=["MATERIAL_BATCH_QUERY"], phraseCandidateCodes=hidden)
+    assert data["decisionTrace"]["optionSetHash"] == api.option_set_hash([ROW])
+    assert data["timingMs"]["authorizedReadOptions"] == 1
+    assert data["bestMatch"] is None
+    assert not set(hidden).intersection(c["intentCode"] for c in data["topCandidates"] or [])
+
+
 def test_real_match_entry_trace_records_where_the_decision_fell_back(monkeypatch):
     data = _post(_app(monkeypatch, outage=True), '请查当前原料的可用库存')
     trace = data['decisionTrace']

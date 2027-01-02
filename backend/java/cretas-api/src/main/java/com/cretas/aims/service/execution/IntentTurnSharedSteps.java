@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
  *   <li>{@link #applyCallerPriceView}: 格式化之前把结果换成这个人看得到的那一份</li>
  *   <li>{@link #sanitizeInternalReasoningLeak}: 模型内部推理 (意图列表 + 意图码) 不当回答下发</li>
  *   <li>{@link #applyAiModeStamp}: 响应补 aiMode (READ|WRITE)</li>
- *   <li>{@link #recognitionPermissionFilter}: 识别时按权限收窄候选 (仅操作 tab)</li>
+ *   <li>{@link #recognitionPermissionFilter}: 识别时按权限收窄候选</li>
  *   <li>{@link #applyTextFallback}: 文字兜底 (两个方向 + workdesk 摘要) —— PR-3 起两入口一份</li>
  * </ul>
  */
@@ -390,15 +390,15 @@ public final class IntentTurnSharedSteps {
     // ==================== 识别候选按权限收窄 ====================
 
     /**
-     * spec §8.2: 只在操作 tab (mode=OPERATE) 解析权限全集给识别层收窄候选 —— 咨询 tab 的规则是「写意图一律剔除」,
-     * 与权限无关; mode 为空同样不查。
+     * READ 和 OPERATE 都在识别前解析意图权限码。工具和 Skill 还需单独预检。
      *
      * @return 权限码集合; null = 不按权限过滤 (真正的鉴权仍在执行期的意图权限门 / ToolRbacEnforcer)
      */
     public static Set<String> recognitionPermissionFilter(String mode, Long userId, String factoryId,
                                                           IntentPermissionGate permissionGate) {
         if (userId == null || permissionGate == null
-                || !IntentAccessModeFilter.MODE_OPERATE.equalsIgnoreCase(mode)) {
+                || !(IntentAccessModeFilter.MODE_OPERATE.equalsIgnoreCase(mode)
+                || IntentAccessModeFilter.MODE_READ.equalsIgnoreCase(mode))) {
             return null;
         }
         try {

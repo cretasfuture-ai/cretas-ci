@@ -39,7 +39,7 @@ public class AbacaWeightSummaryTool extends AbstractBusinessTool {
     public String getDescription() {
         return "查询某一个指定抄码品批次的全部称重记录, 含该批次总重量 + 箱数汇总. " +
                 "必须给出批次号 (batchNumber) 或批次 ID (batchId). " +
-                "不用于按时间统计入库总重量 (本月原料/成品入库重量用入库流水汇总).";
+                "只统计该批次逐箱实称数据，不跨批汇总。";
     }
 
     @Override

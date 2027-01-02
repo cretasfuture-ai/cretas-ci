@@ -10,6 +10,25 @@ import com.cretas.aims.ai.tool.ToolRbacGuard;
 import com.cretas.aims.ai.tool.ToolRegistry;
 import com.cretas.aims.ai.tool.WriteGuardService;
 import com.cretas.aims.ai.tool.impl.crm.CustomerListTool;
+import com.cretas.aims.ai.tool.impl.crm.SupplierEvaluateTool;
+import com.cretas.aims.ai.tool.impl.indicator.IndicatorQueryTool;
+import com.cretas.aims.ai.tool.impl.indicator.IndicatorAlertTool;
+import com.cretas.aims.ai.tool.impl.indicator.IndicatorComparisonTool;
+import com.cretas.aims.ai.tool.impl.lineage.LineageQueryTool;
+import com.cretas.aims.ai.tool.impl.report.ReportSalesTool;
+import com.cretas.aims.ai.tool.impl.workdesk.AccountsReceivableAgingTool;
+import com.cretas.aims.ai.tool.impl.workdesk.BalanceSheetQueryTool;
+import com.cretas.aims.ai.tool.impl.workdesk.CashflowStatementQueryTool;
+import com.cretas.aims.ai.tool.impl.workdesk.CommissionPendingTotalTool;
+import com.cretas.aims.ai.tool.impl.workdesk.IncomeStatementQueryTool;
+import com.cretas.aims.ai.tool.impl.workdesk.OpportunityFunnelStatsTool;
+import com.cretas.aims.ai.tool.impl.workdesk.PeriodStatusQueryTool;
+import com.cretas.aims.ai.tool.impl.workdesk.WageCostSummaryTool;
+import com.cretas.aims.cache.IntentResultCache;
+import com.cretas.aims.client.PythonAiMatcherClient;
+import com.cretas.aims.dto.intent.PythonIntentMatchRequest;
+import com.cretas.aims.service.impl.AIIntentServiceImpl;
+import com.cretas.aims.service.intent.IntentRecognitionPipelineService;
 import com.cretas.aims.ai.tool.impl.workdesk.CustomerPriorityQueryTool;
 import com.cretas.aims.ai.tool.impl.workdesk.OpportunityStageAlertTool;
 import com.cretas.aims.dto.intent.IntentMatchResult;
@@ -85,13 +104,16 @@ class ClarificationToolRbacParityContractTest {
             "viewer", Set.of("sales:read", "finance:read"),
             "sales_manager", Set.of("sales:read_write", "sales:read"),
             "quality_manager", Set.of("quality:read_write"),
-            "factory_super_admin", Set.of("sales:read_write", "finance:read_write", "analytics:read"),
+            "procurement_manager", Set.of("procurement:read_write"),
+            "finance_manager", Set.of("finance:read", "sales:view", "hr:read"),
+            "factory_super_admin", Set.of("sales:read_write", "finance:read_write", "analytics:read",
+                    "sales:view", "hr:read", "production:read"),
             "super_admin", Set.of("sales:read_write", "finance:read_write", "analytics:read"));
 
     static {
         long id = 100;
         for (String role : List.of("viewer", "sales_manager", "quality_manager", "factory_super_admin", "super_admin",
-                "warehouse_manager")) {
+                "warehouse_manager", "finance_manager", "procurement_manager")) {
             USER_OF.put(role, id++);
         }
     }
@@ -172,6 +194,107 @@ class ClarificationToolRbacParityContractTest {
 
     private SkillExecutorImpl skillExecutor;
     private com.cretas.aims.dto.skill.SkillDefinition followupSkill;
+
+    @Test
+    void readDecisionSeesOnlyAdmittedToolsAndSkillsOnItsFirstCall() {
+        var mode = new IntentAccessModeFilter(configService, new WriteGuardService(), toolRegistry);
+        ReflectionTestUtils.setField(service, "accessModeFilter", mode);
+        bind("SMART_INDICATOR_QUERY", "智能指标分析", null);
+        bind("MONTHLY_FINANCIAL_CLOSE", "月度财务复盘", null);
+        bind("SUPPLIER_EVALUATE", "供应商评估", new SupplierEvaluateTool());
+        bind("REPORT_SALES", "销售报表", new ReportSalesTool());
+        bind("WAGE_COST_SUMMARY", "工资成本", new WageCostSummaryTool());
+        bind("INCOME_STATEMENT_QUERY", "利润表", new IncomeStatementQueryTool());
+        for (ToolExecutor tool : List.of(new IndicatorQueryTool(), new IndicatorAlertTool(),
+                new IndicatorComparisonTool(), new LineageQueryTool(), new PeriodStatusQueryTool(),
+                new BalanceSheetQueryTool(), new CashflowStatementQueryTool(), new OpportunityFunnelStatsTool(),
+                new CommissionPendingTotalTool(), new AccountsReceivableAgingTool())) {
+            when(toolRegistry.getExecutor(tool.getToolName())).thenReturn(Optional.of(tool));
+        }
+        var catalog = List.of(NO_TOOL, "SMART_INDICATOR_QUERY", "MONTHLY_FINANCIAL_CLOSE", "SUPPLIER_EVALUATE",
+                "REPORT_SALES", "WAGE_COST_SUMMARY", "INCOME_STATEMENT_QUERY").stream().map(this::intentConfig).toList();
+        when(configService.getAllIntents(FACTORY)).thenReturn(catalog);
+        var pipeline = mock(IntentRecognitionPipelineService.class);
+        when(pipeline.phraseCandidateCodes(anyString(), eq(FACTORY)))
+                .thenReturn(List.of("SUPPLIER_EVALUATE", "MONTHLY_FINANCIAL_CLOSE", "REPORT_SALES"));
+        var facade = new AIIntentServiceImpl(pipeline, configService, null);
+        var python = mock(PythonAiMatcherClient.class);
+        ReflectionTestUtils.setField(facade, "pythonClient", python);
+        ReflectionTestUtils.setField(facade, "intentResultCache", mock(IntentResultCache.class));
+        ReflectionTestUtils.setField(facade, "usePythonMatcher", true);
+        ReflectionTestUtils.setField(facade, "accessModeFilter", mode);
+        ReflectionTestUtils.setField(facade, "readVisibility", service);
+        var gate = mock(IntentPermissionGate.class);
+        var questions = Map.of("经营情况怎么样", "MONTHLY_FINANCIAL_CLOSE", "上个月销售", "REPORT_SALES");
+        when(python.match(any())).thenAnswer(inv -> {
+            PythonIntentMatchRequest req = inv.getArgument(0);
+            assertThat(req.getAllowedReadIntentCodes()).contains(NO_TOOL).doesNotContain("SUPPLIER_EVALUATE");
+            assertThat(req.getUserPermissions()).containsExactlyInAnyOrderElementsOf(GRANTED.get(req.getRole()));
+            if ("procurement_manager".equals(req.getRole())) {
+                assertThat(req.getAllowedReadIntentCodes()).containsExactly(NO_TOOL);
+                assertThat(req.getPhraseCandidateCodes()).isNullOrEmpty();
+                // Even a stale worker returning the original incident must not create a write card.
+                return IntentMatchResult.builder().bestMatch(intentConfig("MONTHLY_FINANCIAL_CLOSE")).confidence(0.55)
+                        .requiresConfirmation(true).topCandidates(List.of(IntentMatchResult.CandidateIntent.builder()
+                                .intentCode("SUPPLIER_EVALUATE").build())).build();
+            }
+            assertThat(req.getAllowedReadIntentCodes()).contains("MONTHLY_FINANCIAL_CLOSE", "REPORT_SALES",
+                    "WAGE_COST_SUMMARY", "INCOME_STATEMENT_QUERY");
+            if ("factory_super_admin".equals(req.getRole())) {
+                assertThat(req.getAllowedReadIntentCodes()).contains("SMART_INDICATOR_QUERY");
+            }
+            return IntentMatchResult.builder().bestMatch(intentConfig(questions.get(req.getQuery())))
+                    .matchMethod(IntentMatchResult.MatchMethod.LLM).confidence(0.98).requiresConfirmation(false)
+                    .timingMs(Map.of("phraseDecisionRouting", 1L)).build();
+        });
+        for (String role : List.of("procurement_manager", "factory_super_admin", "finance_manager")) {
+            Long id = USER_OF.get(role);
+            when(gate.resolveUserPermissions(id, FACTORY)).thenReturn(GRANTED.get(role));
+            for (var question : questions.entrySet()) {
+                var permissions = IntentTurnSharedSteps.recognitionPermissionFilter("READ", id, FACTORY, gate);
+                var result = facade.recognizeIntentWithConfidence(question.getKey(), FACTORY, 3, id, role,
+                        null, "READ", permissions);
+                if ("procurement_manager".equals(role)) {
+                    assertThat(result.getBestMatch()).isNull();
+                    assertThat(result.getTopCandidates()).isNullOrEmpty();
+                    assertThat(result.getReadOnlyWriteRequest()).isNull();
+                } else {
+                    assertThat(result.getBestMatch().getIntentCode()).isEqualTo(question.getValue());
+                    assertThat(result.asksForClarification()).isFalse();
+                }
+            }
+        }
+        org.mockito.Mockito.verify(python, org.mockito.Mockito.times(6)).match(any());
+        org.mockito.Mockito.verify(pipeline, org.mockito.Mockito.never())
+                .recognizeAuthorizedRead(any(), any(), any(), any(), any());
+
+        // A Java-only deployment must not reopen the full catalog after filtering phrase hints.
+        ReflectionTestUtils.setField(facade, "usePythonMatcher", false);
+        String procurement = "procurement_manager";
+        Long id = USER_OF.get(procurement);
+        for (String question : questions.keySet()) {
+            var fallback = facade.recognizeIntentWithConfidence(question, FACTORY, 3, id, procurement,
+                    null, "READ", GRANTED.get(procurement));
+            org.mockito.Mockito.verify(pipeline).recognizeAuthorizedRead(eq(question), eq(FACTORY),
+                    eq(List.of(catalog.getFirst())), eq(id), eq(procurement));
+            assertThat(fallback.getBestMatch()).isNull();
+            assertThat(fallback.getTopCandidates()).isNullOrEmpty();
+        }
+    }
+
+    @Test
+    void initialReadRespectsTenantOverrideAndAnyOfPermissionCodes() {
+        AIIntentConfig platform = intentConfig(NO_TOOL);
+        AIIntentConfig tenant = AIIntentConfig.builder().intentCode(NO_TOOL).factoryId(FACTORY)
+                .intentName("本厂查询").businessType("FACTORY").requiredPermission("finance:read_write,finance:read")
+                .isActive(true).build();
+        when(configService.getAllIntents(FACTORY)).thenReturn(List.of(tenant, platform));
+        for (String role : List.of("finance_manager", "procurement_manager")) {
+            var reads = service.visibleReads(FACTORY, USER_OF.get(role), role, GRANTED.get(role));
+            if ("finance_manager".equals(role)) assertThat(reads).containsExactly(tenant);
+            else assertThat(reads).isEmpty();
+        }
+    }
 
     private void bind(String code, String name, ToolExecutor tool) {
         String toolName = tool == null ? null : tool.getToolName();

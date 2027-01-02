@@ -39,7 +39,7 @@ public class PythonIntentMatchRequest {
     private List<String> phraseCandidateCodes;
     private Boolean requireDecision;
 
-    /** Options already checked by Java's intent and tool permission gates for a read decision retry. */
+    /** Server-checked options for initial READ decisions and permission-filtered retries. */
     private List<String> allowedReadIntentCodes;
 
     /**

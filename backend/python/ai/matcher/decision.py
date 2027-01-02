@@ -200,6 +200,8 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "REPORT_EFFICIENCY": "某一时段（昨天、本周）的效率报表；跨时期对比用效率对比。",
     "SHIPMENT_CREATE": "新建发货单：登记客户、产品、数量；按订单确认发货用确认发货。",
     "SHIPMENT_CONFIRM_CREATE": "按销售订单确认发货并建发货单；说确认发货、按订单发货时选它。",
+    "INVENTORY_INBOUND_PERIOD_SUMMARY": "按期间汇总原料入库重量、成品入库总重量或入库批次数，无需批次号。",
+    "ABACA_WEIGHT_SUMMARY": "仅查单个抄码品批次的逐箱称重汇总，需要批次号或批次 ID。",
     "MATERIAL_BATCH_QUERY": "按品名查原料或批次还剩多少（含包装材料）及库存金额排名。能定位就直接查询即可。",
     "REPORT_FINISHED_GOODS_STOCK": "仅汇总全厂已制成产品的库存、可用及冻结数量，不支持按指定品名筛选。",
     # B883: WORK_PROCESS_TASK_COMPLETE 原描述含「报工」「产量」而 REPORT_PRODUCTION 未提及, 易把产量统计误判为写操作。
@@ -403,8 +405,8 @@ def parse_shortlist(raw: str, visible_codes: set, size: int = 8) -> Optional[Lis
 # never predicates over the user text. Keep the catalog and retrieval unchanged.
 _LOCAL_SCOPE = {
     "REPORT_INVENTORY": "库存总览、总货值、库龄分析和周转情况",
+    "MATERIAL_BATCH_QUERY": "查原料入库批次列表、原辅料或包装材料还剩多少、原料货值排名",
     "REPORT_FINISHED_GOODS_STOCK": "成品仓现有、可用、冻结的成品数量",
-    "MATERIAL_BATCH_QUERY": "查原辅料及包装材料余量、库存批次或原料货值排名",
     "MATERIAL_LOW_STOCK_ALERT": "列出低于安全存量的原料",
     "MATERIAL_EXPIRING_ALERT": "按保质期查未来将过期的原料批次",
     "QUALITY_STATS": "按日期或期间汇总全厂质检结果、合格率和问题数",

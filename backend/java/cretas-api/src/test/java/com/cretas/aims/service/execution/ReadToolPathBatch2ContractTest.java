@@ -156,6 +156,7 @@ class ReadToolPathBatch2ContractTest {
                 "material_batch_query", "material_low_stock_alert", "quality_stats_query", "customer_search");
         List<String> offered = new ArrayList<>(ReadToolPathCatalog.FIRST_BATCH.keySet());
         offered.addAll(ReadToolPathCatalog.SECOND_BATCH.keySet());
+        offered.addAll(List.of("report_sales_margin_summary", "report_shipped_gross_profit"));
         assertThat(ReadToolPathCatalog.OFFERED.keySet()).containsExactlyElementsOf(offered);
         assertThat(ReadToolPathCatalog.CONDITION_CHECKED).isEqualTo(ReadToolPathCatalog.SECOND_BATCH.keySet());
 

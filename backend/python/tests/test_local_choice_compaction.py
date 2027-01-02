@@ -116,6 +116,14 @@ def test_local_labels_capture_tool_direction_and_suggested_replenishment():
     assert "毛利率趋势图" in chart and "出货客户" in full
 
 
+def test_attendance_detail_and_monthly_totals_have_distinct_scopes():
+    history, monthly = d._local_labels([
+        {"intent_code": "ATTENDANCE_HISTORY"}, {"intent_code": "ATTENDANCE_MONTHLY"}
+    ])
+    assert "逐日" in history and "打卡时间" in history
+    assert "整月" in monthly and "缺勤天数" in monthly and "迟到早退次数" in monthly
+
+
 def test_short_preview_preserves_unique_codes_and_safe_exits():
     rows = [{"intent_code": k, "intent_name": "同名", "description": "长" * 55 + k}
             for k in ("LEFT", "RIGHT")]

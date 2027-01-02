@@ -402,6 +402,8 @@ def parse_shortlist(raw: str, visible_codes: set, size: int = 8) -> Optional[Lis
 # Model-neutral descriptions for local inference. These are candidate metadata,
 # never predicates over the user text. Keep the catalog and retrieval unchanged.
 _LOCAL_SCOPE = {
+    "ATTENDANCE_HISTORY": "个人一段时间内逐日考勤明细、上下班打卡时间",
+    "ATTENDANCE_MONTHLY": "个人整月考勤统计，汇总出勤与缺勤天数、迟到早退次数和加班时长",
     "REPORT_INVENTORY": "当前原料库存汇总、库存金额与总货值、库龄和周转",
     "REPORT_FINISHED_GOODS_STOCK": "成品仓现有、可用、冻结的成品数量",
     "MATERIAL_BATCH_QUERY": "查原辅料或包装材料余量、批次明细、库存金额排名",

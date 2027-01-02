@@ -20,10 +20,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * 考勤打卡服务实现
@@ -621,6 +626,23 @@ public class TimeClockServiceImpl implements TimeClockService {
         );
     }
 
+    private static final String UNASSIGNED_DEPARTMENT = "未分配部门";
+    private static final String DEPARTMENT_GROUPING_BASIS = "department";
+    private static final String DEPARTMENT_GROUPING_NOTE =
+            "按部门维度汇总出勤人数（系统当前考勤主数据以部门归集，未另设独立班组字段）";
+
+    private static String normalizeDepartment(String department) {
+        return department == null || department.isBlank() ? UNASSIGNED_DEPARTMENT : department.trim();
+    }
+
+    private static final class DeptAttendanceAgg {
+        int totalEmployees;
+        final Set<Long> clockedInUserIds = new HashSet<>();
+        int normalCount;
+        int lateCount;
+        int earlyLeaveCount;
+    }
+
     @Override
     public Map<String, Object> getAllEmployeesAttendanceStatistics(String factoryId,
                                                                     LocalDate startDate, LocalDate endDate) {
@@ -633,6 +655,25 @@ public class TimeClockServiceImpl implements TimeClockService {
 
         List<TimeClockRecord> records = timeClockRecordRepository
                 .findByFactoryIdAndClockDateBetween(factoryId, start, end);
+        if (records == null) {
+            records = List.of();
+        }
+
+        // 获取工厂活跃员工列表（排除已停用账号），同时用于总人数与按部门归集
+        List<User> activeUsers = userRepository.findByFactoryIdAndIsActive(factoryId, true);
+        if (activeUsers == null) {
+            activeUsers = List.of();
+        }
+
+        Map<Long, String> userDeptById = new HashMap<>();
+        TreeMap<String, DeptAttendanceAgg> deptAggs = new TreeMap<>();
+        for (User user : activeUsers) {
+            String dept = normalizeDepartment(user.getDepartment());
+            if (user.getId() != null) {
+                userDeptById.put(user.getId(), dept);
+            }
+            deptAggs.computeIfAbsent(dept, ignored -> new DeptAttendanceAgg()).totalEmployees++;
+        }
 
         Map<String, Object> statistics = new HashMap<>();
 
@@ -642,18 +683,47 @@ public class TimeClockServiceImpl implements TimeClockService {
         int earlyLeaveCount = 0;
 
         for (TimeClockRecord record : records) {
+            String dept = record.getUserId() != null && userDeptById.containsKey(record.getUserId())
+                    ? userDeptById.get(record.getUserId())
+                    : (record.getUser() != null
+                        ? normalizeDepartment(record.getUser().getDepartment())
+                        : UNASSIGNED_DEPARTMENT);
+            DeptAttendanceAgg agg = deptAggs.computeIfAbsent(dept, ignored -> new DeptAttendanceAgg());
+            if (record.getUserId() != null && record.getClockInTime() != null) {
+                agg.clockedInUserIds.add(record.getUserId());
+            }
+
             String status = record.getAttendanceStatus();
             if ("NORMAL".equals(status)) {
                 normalCount++;
+                agg.normalCount++;
             } else if (status != null && status.contains("LATE")) {
                 lateCount++;
+                agg.lateCount++;
             } else if (status != null && status.contains("EARLY_LEAVE")) {
                 earlyLeaveCount++;
+                agg.earlyLeaveCount++;
             }
         }
 
-        // 获取工厂活跃员工数（排除已停用账号）
-        long totalEmployees = userRepository.countActiveUsers(factoryId);
+        List<Map<String, Object>> departmentBreakdown = new ArrayList<>(deptAggs.size());
+        for (Map.Entry<String, DeptAttendanceAgg> entry : deptAggs.entrySet()) {
+            DeptAttendanceAgg agg = entry.getValue();
+            int clockedInEmployees = agg.clockedInUserIds.size();
+            int absentEmployees = Math.max(0, agg.totalEmployees - clockedInEmployees);
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("department", entry.getKey());
+            row.put("totalEmployees", agg.totalEmployees);
+            row.put("clockedInEmployees", clockedInEmployees);
+            row.put("normalCount", agg.normalCount);
+            row.put("lateCount", agg.lateCount);
+            row.put("earlyLeaveCount", agg.earlyLeaveCount);
+            row.put("absentEmployees", absentEmployees);
+            departmentBreakdown.add(row);
+        }
+
+        long totalEmployees = activeUsers.size();
 
         // 计算应出勤天数（工作日）
         long workDays = startDate.datesUntil(endDate.plusDays(1))
@@ -675,6 +745,9 @@ public class TimeClockServiceImpl implements TimeClockService {
         statistics.put("totalEmployees", totalEmployees);
         statistics.put("workDays", workDays);
         statistics.put("attendanceRate", expectedRecords > 0 ? (double) totalRecords / expectedRecords * 100 : 0);
+        statistics.put("groupingBasis", DEPARTMENT_GROUPING_BASIS);
+        statistics.put("groupingNote", DEPARTMENT_GROUPING_NOTE);
+        statistics.put("departmentBreakdown", departmentBreakdown);
 
         return statistics;
     }

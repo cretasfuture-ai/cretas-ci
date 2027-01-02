@@ -2,8 +2,8 @@
  "version": 3,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "07aa28e5d126b0c7c18bec785f2868439a9bfe6a",
- "fingerprint": "3dc9c36e63831c361e846e9a3e1f28b0c104880bd9ce39bdcd7ec1244fbec84f",
+ "source_head": "c73f51369623cec306f62ea1f191983dff50cf74",
+ "fingerprint": "8067c4f75c402efec789db86e952e19c96db85063d0e3a51b4a15be5f10b5671",
  "purpose": "v3（Steve 口径）：只有缺了必填且无合理默认、或对象确实指不定时才 NEED_CLARIFY，其余按默认执行；老师一致仍只是银标。",
  "rules": [
   {
@@ -48,7 +48,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空，当前句没有给出其中任何字段的值，也没有换任务或取消：继续追问该字段。",
    "source": [
-    "backend/python/ai/matcher/decision.py:697",
+    "backend/python/ai/matcher/decision.py:701",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空、没回答也没换任务 → 继续追问"
@@ -1628,22 +1628,28 @@
     {
      "param": "endDate",
      "description": "结束日期，格式：YYYY-MM-DD，默认今天",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:58",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:64",
      "default": "见描述"
     },
     {
      "param": "startDate",
      "description": "开始日期，格式：YYYY-MM-DD，默认本月1号",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:52",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:58",
      "default": "见描述"
     }
    ],
-   "optional": [],
+   "optional": [
+    {
+     "param": "date",
+     "description": "单日统计日期，格式：YYYY-MM-DD；传入后同时作为开始和结束日期",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:52"
+    }
+   ],
    "schema_source": [
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:42"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:67"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:73"
    ]
   },
   "ATTENDANCE_STATUS": {

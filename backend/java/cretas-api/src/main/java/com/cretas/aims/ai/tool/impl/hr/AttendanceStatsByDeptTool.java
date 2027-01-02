@@ -45,6 +45,12 @@ public class AttendanceStatsByDeptTool extends AbstractBusinessTool {
 
         Map<String, Object> properties = new HashMap<>();
 
+        Map<String, Object> date = new HashMap<>();
+        date.put("type", "string");
+        date.put("description", "单日统计日期，格式：YYYY-MM-DD；传入后同时作为开始和结束日期");
+        date.put("format", "date");
+        properties.put("date", date);
+
         Map<String, Object> startDate = new HashMap<>();
         startDate.put("type", "string");
         startDate.put("description", "开始日期，格式：YYYY-MM-DD，默认本月1号");
@@ -72,23 +78,67 @@ public class AttendanceStatsByDeptTool extends AbstractBusinessTool {
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
         log.info("执行部门考勤统计 - 工厂ID: {}, 参数: {}", factoryId, params);
 
+        String dateStr = getString(params, "date");
         String startDateStr = getString(params, "startDate");
         String endDateStr = getString(params, "endDate");
 
-        LocalDate startDate = startDateStr != null ? LocalDate.parse(startDateStr) : LocalDate.now().withDayOfMonth(1);
-        LocalDate endDate = endDateStr != null ? LocalDate.parse(endDateStr) : LocalDate.now();
+        LocalDate startDate;
+        LocalDate endDate;
+        if (dateStr != null && !dateStr.isBlank()) {
+            LocalDate targetDate = LocalDate.parse(dateStr.trim());
+            startDate = targetDate;
+            endDate = targetDate;
+        } else {
+            startDate = startDateStr != null && !startDateStr.isBlank()
+                    ? LocalDate.parse(startDateStr.trim())
+                    : LocalDate.now().withDayOfMonth(1);
+            endDate = endDateStr != null && !endDateStr.isBlank()
+                    ? LocalDate.parse(endDateStr.trim())
+                    : LocalDate.now();
+        }
 
         Map<String, Object> allStats = timeClockService.getAllEmployeesAttendanceStatistics(factoryId, startDate, endDate);
+        String dateLabel = startDate.equals(endDate) ? startDate.toString() : startDate + " ~ " + endDate;
+        String summary = formatSummaryMessage(dateLabel, allStats);
 
-        return buildSimpleResult(
-                "部门考勤统计 (" + startDate + " ~ " + endDate + ")",
-                allStats
-        );
+        return buildSimpleResult(summary, allStats);
+    }
+
+    private String formatSummaryMessage(String dateLabel, Map<String, Object> allStats) {
+        String prefix = "部门考勤统计 (" + dateLabel + ")：";
+        if (allStats == null) {
+            return prefix + "该时间段内暂无考勤记录";
+        }
+        Object rawBreakdown = allStats.get("departmentBreakdown");
+        List<String> deptSummaries = new ArrayList<>();
+        if (rawBreakdown instanceof List<?> breakdown) {
+            for (Object item : breakdown) {
+                if (item instanceof Map<?, ?> row) {
+                    Object dept = row.get("department");
+                    Object clockedIn = row.get("clockedInEmployees");
+                    Object total = row.get("totalEmployees");
+                    deptSummaries.add(dept + " " + clockedIn + "/" + total + "人");
+                }
+            }
+        }
+        if (deptSummaries.isEmpty()) {
+            return prefix + "该时间段内暂无考勤记录";
+        }
+        StringBuilder sb = new StringBuilder(prefix).append(String.join("，", deptSummaries));
+        Object groupingNote = allStats.get("groupingNote");
+        if (groupingNote != null) {
+            String note = groupingNote.toString().trim();
+            if (!note.isEmpty()) {
+                sb.append("。").append(note);
+            }
+        }
+        return sb.toString();
     }
 
     @Override
     protected String getParameterQuestion(String paramName) {
         Map<String, String> questions = Map.of(
+                "date", "请问要统计哪一天的考勤人数？",
                 "startDate", "请问统计的开始日期是？",
                 "endDate", "请问统计的结束日期是？"
         );
@@ -98,6 +148,7 @@ public class AttendanceStatsByDeptTool extends AbstractBusinessTool {
     @Override
     protected String getParameterDisplayName(String paramName) {
         Map<String, String> displayNames = Map.of(
+                "date", "统计日期",
                 "startDate", "开始日期",
                 "endDate", "结束日期"
         );

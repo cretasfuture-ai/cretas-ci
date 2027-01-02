@@ -29,30 +29,30 @@ type RouteType = RouteProp<WHInboundStackParamList, "WHInboundDetail">;
 /**
  * 获取入库状态标签和样式
  */
-const getInboundStatusInfo = (status?: string): { label: string; bgColor: string; textColor: string } => {
+const getInboundStatusInfo = (t: (key: string) => string, status?: string): { label: string; bgColor: string; textColor: string } => {
   switch (status?.toLowerCase()) {
     case 'available':
-      return { label: '已入库', bgColor: '#e8f5e9', textColor: '#4CAF50' };
+      return { label: t('inbound.detail.status.available'), bgColor: '#e8f5e9', textColor: '#4CAF50' };
     case 'reserved':
-      return { label: '已预留', bgColor: '#e3f2fd', textColor: '#2196F3' };
+      return { label: t('inbound.detail.status.reserved'), bgColor: '#e3f2fd', textColor: '#2196F3' };
     case 'depleted':
-      return { label: '已耗尽', bgColor: '#f5f5f5', textColor: '#999' };
+      return { label: t('inbound.detail.status.depleted'), bgColor: '#f5f5f5', textColor: '#999' };
     case 'expired':
-      return { label: '已过期', bgColor: '#ffebee', textColor: '#f44336' };
+      return { label: t('inbound.detail.status.expired'), bgColor: '#ffebee', textColor: '#f44336' };
     case 'pending':
     default:
-      return { label: '待确认', bgColor: '#fff3e0', textColor: '#f57c00' };
+      return { label: t('inbound.detail.status.pending'), bgColor: '#fff3e0', textColor: '#f57c00' };
   }
 };
 
 /**
  * 获取存储温度描述
  */
-const getStorageTemp = (storageType?: string): string => {
+const getStorageTemp = (t: (key: string) => string, storageType?: string): string => {
   switch (storageType?.toLowerCase()) {
     case 'frozen': return '-18°C ~ -25°C';
     case 'fresh': return '-2°C ~ 4°C';
-    case 'dry': return '常温';
+    case 'dry': return t('inbound.detail.ambientTemp');
     default: return '-2°C ~ 4°C';
   }
 };
@@ -118,7 +118,7 @@ export function WHInboundDetailScreen() {
       const batch = (response as { data?: MaterialBatch })?.data ?? (response as MaterialBatch);
 
       if (batch) {
-        const statusInfo = getInboundStatusInfo(batch.status);
+        const statusInfo = getInboundStatusInfo(t, batch.status);
         const qty = batch.inboundQuantity ?? batch.remainingQuantity ?? 0;
         const unitPrice = batch.unitPrice ?? 0;
 
@@ -128,9 +128,9 @@ export function WHInboundDetailScreen() {
           statusLabel: statusInfo.label,
           statusBgColor: statusInfo.bgColor,
           statusTextColor: statusInfo.textColor,
-          material: batch.materialName ?? '未知原料',
-          materialType: batch.storageType?.toLowerCase() === 'frozen' ? '冻品' : batch.storageType?.toLowerCase() === 'dry' ? '干货' : '鲜品',
-          supplier: batch.supplierName ?? '未知供应商',
+          material: batch.materialName ?? t('messages.unknownRawMaterial'),
+          materialType: batch.storageType?.toLowerCase() === 'frozen' ? t('inventory.filter.frozen') : batch.storageType?.toLowerCase() === 'dry' ? t('inventory.filter.dry') : t('inventory.filter.fresh'),
+          supplier: batch.supplierName ?? t('messages.unknownSupplier'),
           supplierContact: '-',  // Backend doesn't provide supplier contact
           quantity: qty,
           unit: 'kg',
@@ -138,12 +138,12 @@ export function WHInboundDetailScreen() {
           totalAmount: qty * unitPrice,
           productionDate: formatDate(batch.productionDate),
           expiryDate: formatDate(batch.expiryDate),
-          storageTemp: getStorageTemp(batch.storageType),
+          storageTemp: getStorageTemp(t, batch.storageType),
           arrivalTime: formatDateTime(batch.inboundDate),
           vehicleNo: '-',  // Not available from API
           driverName: '-',  // Not available from API
           driverPhone: '-',  // Not available from API
-          remarks: batch.notes ?? '无备注',
+          remarks: batch.notes ?? t('inbound.detail.noRemarks'),
         });
       }
     } catch (error) {
@@ -151,7 +151,7 @@ export function WHInboundDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [batchId]);
+  }, [batchId, t]);
 
   useEffect(() => {
     loadData();

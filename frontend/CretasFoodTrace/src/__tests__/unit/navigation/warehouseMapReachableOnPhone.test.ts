@@ -33,7 +33,7 @@ describe('仓库地图在手机上必须够得着', () => {
     expect(home).toContain('testID="wh-home-warehouse-map"');
     expect(home).toContain("navigate('WHLocationManage', { openMap: true })");
     expect(locationScreen).toContain('route.params?.openMap');
-    expect(home).toContain('accessibilityLabel="查看库位与仓库地图"');
+    expect(home).toContain("accessibilityLabel={t('home.mapEntryLabel')}");
   });
 
   it('阳性对照: 这个闸读的是真的那几个文件', () => {

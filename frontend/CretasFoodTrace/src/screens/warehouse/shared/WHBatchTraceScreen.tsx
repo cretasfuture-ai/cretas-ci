@@ -76,14 +76,14 @@ function isMaterialBatchRecord(value: unknown): value is MaterialBatch {
     && typeof record.inboundQuantity === "number"
     && typeof record.remainingQuantity === "number";
 }
-function batchFromResponse(response: Awaited<ReturnType<typeof materialBatchApiClient.getBatchById>>, batchId: string, factoryId: string): MaterialBatch {
+function batchFromResponse(response: Awaited<ReturnType<typeof materialBatchApiClient.getBatchById>>, batchId: string, factoryId: string, verifyFailedMessage: string): MaterialBatch {
   const batch = response?.success ? response.data : null;
-  if (!isMaterialBatchRecord(batch) || batch.id !== batchId || batch.factoryId !== factoryId) throw new Error(response?.message || "批次身份校验失败");
+  if (!isMaterialBatchRecord(batch) || batch.id !== batchId || batch.factoryId !== factoryId) throw new Error(response?.message || verifyFailedMessage);
   return batch;
 }
-function parseBatchList(response: Awaited<ReturnType<typeof materialBatchApiClient.getMaterialBatches>>): MaterialBatch[] {
+function parseBatchList(response: Awaited<ReturnType<typeof materialBatchApiClient.getMaterialBatches>>, invalidFormatMessage: string): MaterialBatch[] {
   if (!response?.success || !response.data || !Array.isArray(response.data.content) || !Number.isInteger(response.data.totalPages) || response.data.totalPages < 0 || !response.data.content.every(isMaterialBatchRecord)) {
-    throw new Error(response?.message || "批次数据格式无效");
+    throw new Error(response?.message || invalidFormatMessage);
   }
   return response.data.content;
 }
@@ -130,7 +130,7 @@ export function WHBatchTraceScreen() {
       if (!isCurrent()) return;
       let batch: MaterialBatch;
       if (batchId) {
-        batch = batchFromResponse(await materialBatchApiClient.getBatchById(batchId, factoryId), batchId, factoryId);
+        batch = batchFromResponse(await materialBatchApiClient.getBatchById(batchId, factoryId), batchId, factoryId, t("messages.batchIdentityVerifyFailed"));
       } else {
         const candidates: MaterialBatch[] = [];
         let page = 1;
@@ -139,7 +139,7 @@ export function WHBatchTraceScreen() {
           if (!isCurrent()) return;
           const pageResponse = await materialBatchApiClient.getMaterialBatches({ factoryId, keyword: suppliedBatchNumber, page, size: 50 });
           if (!isCurrent()) return;
-          candidates.push(...parseBatchList(pageResponse));
+          candidates.push(...parseBatchList(pageResponse, t("messages.invalidBatchFormat")));
           totalPages = pageResponse.data.totalPages;
           page += 1;
         } while (page <= totalPages);

@@ -86,7 +86,21 @@
     "tempZones": {
       "coldStorage": "Cold Storage Zone",
       "freezer": "Freezer Zone"
-    }
+    },
+    "simpleTitle": "Warehouse Home",
+    "simpleSubtitle": "Choose what to handle today",
+    "navUnavailableError": "Warehouse bottom navigation is unavailable",
+    "navUnavailableTitle": "Unable to open right now",
+    "navUnavailableMessage": "Please go back and retry. If it still fails, sign out and sign in again.",
+    "inboundEntryLabel": "Open inbound management",
+    "inboundEntryTitle": "Inbound",
+    "inboundEntryHint": "Receive goods, scan inbound, and receive finished products",
+    "outboundEntryLabel": "Open outbound management",
+    "outboundEntryTitle": "Outbound",
+    "outboundEntryHint": "View pending shipments and confirm actual shipped quantity",
+    "mapEntryLabel": "View locations and warehouse map",
+    "mapEntryTitle": "Warehouse Map",
+    "mapEntryHint": "Check which level each location is on and which batches are stored there"
   },
   "inventory": {
     "title": "Inventory Management",
@@ -202,7 +216,9 @@
         "depleted": "Depleted",
         "expired": "Expired",
         "pending": "Pending"
-      }
+      },
+      "ambientTemp": "Ambient",
+      "noRemarks": "No remarks"
     },
     "inspect": {
       "title": "Quality Inspection",
@@ -274,7 +290,15 @@
       "success": "Success",
       "successMessage": "Putaway completed",
       "inspectPass": "Inspection Passed",
-      "inspectPending": "Awaiting Inspection"
+      "inspectPending": "Awaiting Inspection",
+      "warehouseFallback": "Warehouse {{id}}",
+      "warehouseUnregistered": "Warehouse not registered",
+      "unitUnregistered": "Unit not registered",
+      "missingParamsTitle": "Putaway",
+      "missingParamsHint": "Open this page by selecting a pending putaway batch from the Inbound Tasks list.",
+      "businessWarehouse": "Warehouse",
+      "locationHint": "Choose the actual storage location. Batches from different warehouses can share a location.",
+      "noLocations": "No storage locations yet. Configure them in the web admin first."
     },
     "list": {
       "title": "Inbound Management",
@@ -416,7 +440,10 @@
     "loadTraceFailed": "Traceability data failed to load. Retry.",
     "printIdentityMismatch": "The label response does not match the current batch or factory; printing was cancelled",
     "printLabelUnavailable": "No trusted label QR code is available; printing was cancelled. Retry.",
-    "parentNavigationUnavailable": "Recall management is unavailable right now. Go back and retry."
+    "parentNavigationUnavailable": "Recall management is unavailable right now. Go back and retry.",
+    "invalidBatchFormat": "Invalid batch data format",
+    "batchIdentityVerifyFailed": "Batch identity verification failed",
+    "unknownRawMaterial": "Unknown raw material"
   },
   "profile": {
     "title": "My Profile",
@@ -460,10 +487,14 @@
       "logoutTitle": "Logout",
       "logoutMessage": "Are you sure to logout?",
       "cancel": "Cancel",
-      "confirm": "Confirm"
+      "confirm": "Confirm",
+      "accountWithRole": "{{name}} ({{role}})",
+      "logoutAccountConfirm": "Sign out from {{account}}?"
     },
     "logout": "Logout",
-    "version": "v1.0.0"
+    "version": "v1.0.0",
+    "defaultUserName": "Warehouse Keeper",
+    "defaultFactory": "Cretas Processing Plant"
   },
   "settings": {
     "title": "Settings",
@@ -499,7 +530,23 @@
     "operation": "Operation",
     "operator": "Operator",
     "time": "Time",
-    "details": "Details"
+    "details": "Details",
+    "subtitle": "My operation history",
+    "todayDate": "Today ({{date}})",
+    "yesterdayDate": "Yesterday ({{date}})",
+    "confirmInbound": "Inbound Confirmed",
+    "confirmOutbound": "Outbound Confirmed",
+    "pendingAssign": "Unassigned",
+    "unknownDestination": "Unknown destination",
+    "loadFailed": "Failed to load operation logs",
+    "loadMore": "Load More",
+    "status": {
+      "success": "Success",
+      "pending": "Pending",
+      "shipped": "Shipped",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    }
   },
   "profileEdit": {
     "title": "Edit Profile",
@@ -870,7 +917,31 @@
     "totalOutbound": "Total Outbound",
     "netChange": "Net Change",
     "trend": "Trend Chart",
-    "export": "Export"
+    "export": "Export",
+    "loadFailed": "Failed to load inventory ledger. Please try again later.",
+    "exportWebOnly": "Export the ledger from the web admin portal",
+    "loadingLedger": "Loading inventory ledger…",
+    "emptyPeriod": "No inbound/outbound records in this period",
+    "noData": "No data",
+    "summaryToday": "Today's Summary",
+    "summaryWeek": "Last 7 Days Summary",
+    "summaryMonth": "This Month's Summary",
+    "closingBalance": "Closing Balance",
+    "productionOut": "Production Issue",
+    "salesOut": "Sales Outbound",
+    "stocktakeDiff": "Stocktake Variance",
+    "materialDetailsCount": "Material Details ({{count}})",
+    "unknownMaterial": "Unknown material",
+    "netLabel": "Net: {{value}}",
+    "openingShort": "Opening",
+    "inboundShort": "Inbound",
+    "productionShort": "Issue",
+    "closingShort": "Closing",
+    "salesOutPrefix": "Sales out: {{value}}",
+    "transferInPrefix": "Transfer in: {{value}}",
+    "transferOutPrefix": "Transfer out: {{value}}",
+    "adjustPrefix": "Adjustment: {{value}}",
+    "refresh": "Refresh"
   },
   "inventoryDetail": {
     "title": "Inventory Details",
@@ -986,5 +1057,54 @@
     "sharePercent": "Share of supply",
     "exportReport": "Export report",
     "deepAnalysis": "In-depth AI analysis"
+  },
+  "floorMap": {
+    "deletedZone": "Deleted zone",
+    "unassignedZone": "Unassigned",
+    "levels": "{{count}} levels",
+    "rackLabel": "{{name}}, {{levels}} levels",
+    "zoomIn": "Zoom in map",
+    "zoomOut": "Zoom out map",
+    "resetView": "Fit full map",
+    "gestureGuide": "Drag with one finger · Pinch to zoom"
+  },
+  "stocktakeList": {
+    "title": "Stocktake Records",
+    "loading": "Loading stocktake records...",
+    "loadFailed": "Failed to load stocktake records. Check your network and retry.",
+    "emptyTitle": "No stocktake records yet",
+    "emptySubtitle": "Records will appear here after you start a stocktake",
+    "startNew": "Start Stocktake",
+    "unknownWarehouse": "Unknown warehouse",
+    "periodMeta": "{{period}} stocktake · {{no}}",
+    "rejectReason": "Rejection reason: {{reason}}",
+    "tapToResume": "Tap to continue entry"
+  },
+  "stocktakeDetail": {
+    "title": "Stocktake Details",
+    "loading": "Loading stocktake details...",
+    "loadFailed": "Failed to load",
+    "loadFailedTitle": "Failed to load stocktake details",
+    "checkNetwork": "Please check your network and retry",
+    "back": "Back",
+    "periodMonth": "Stocktake month: {{month}}",
+    "submittedAt": "Submitted at: {{time}}",
+    "rejectReasonTitle": "Rejection reason",
+    "itemDetailsTitle": "Item details ({{count}} total, {{diff}} with variance)",
+    "selfConfirmedZero": "This stocktake is a self-confirmed zero-variance count: the counter confirmed book and actual stock match, so no item lines are generated.",
+    "noItems": "No item data",
+    "itemQty": "Book {{system}}{{actual}}",
+    "itemActual": " → Actual {{actual}}",
+    "itemNotEntered": " (not entered)",
+    "pendingApprovalNote": "Submitted for finance approval. Wait for the result; no further action is needed.",
+    "restart": "Restart Stocktake",
+    "status": {
+      "INITIATED": "Initiated",
+      "COUNTING": "Counting",
+      "PENDING_APPROVAL": "Pending approval",
+      "APPROVED": "Approved",
+      "APPLIED": "Applied",
+      "REJECTED": "Rejected"
+    }
   }
 }

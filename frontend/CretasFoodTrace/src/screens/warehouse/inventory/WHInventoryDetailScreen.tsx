@@ -82,11 +82,11 @@ function isMaterialBatchRecord(value: unknown): value is MaterialBatch {
     && typeof record.remainingQuantity === "number";
 }
 
-function parseBatchList(response: Awaited<ReturnType<typeof materialBatchApiClient.getMaterialBatches>>): MaterialBatch[] {
+function parseBatchList(response: Awaited<ReturnType<typeof materialBatchApiClient.getMaterialBatches>>, invalidFormatMessage: string): MaterialBatch[] {
   if (!response?.success || !response.data || !Array.isArray(response.data.content) || !Number.isInteger(response.data.totalPages) || response.data.totalPages < 0) {
-    throw new Error(response?.message || "批次数据格式无效");
+    throw new Error(response?.message || invalidFormatMessage);
   }
-  if (!response.data.content.every(isMaterialBatchRecord)) throw new Error("批次数据格式无效");
+  if (!response.data.content.every(isMaterialBatchRecord)) throw new Error(invalidFormatMessage);
   return response.data.content;
 }
 
@@ -147,7 +147,7 @@ export function WHInventoryDetailScreen() {
       if (!isCurrent()) return;
       const response = await materialBatchApiClient.getMaterialBatches({ factoryId, materialTypeId, page: 1, size: 50 });
       if (!isCurrent()) return;
-      const batchList = parseBatchList(response);
+      const batchList = parseBatchList(response, t("messages.invalidBatchFormat"));
       if (batchList.some((batch) => batch.factoryId !== factoryId || batch.materialTypeId !== materialTypeId)) {
         throw new Error(t("messages.batchIdentityMismatch"));
       }

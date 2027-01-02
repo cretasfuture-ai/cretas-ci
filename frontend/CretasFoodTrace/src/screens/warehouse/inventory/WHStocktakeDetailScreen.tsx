@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { WHInventoryStackParamList } from '../../../types/navigation';
 import { NeoButton } from '../../../components/ui/NeoButton';
 import { NeoCard } from '../../../components/ui/NeoCard';
@@ -34,16 +35,17 @@ const GREEN = '#52C41A';
 const AMBER = '#FA8C16';
 const RED = '#FF4D4F';
 
-const STATUS_LABEL: Record<StocktakeDTO['status'], string> = {
-  INITIATED: '已发起',
-  COUNTING: '盘点中',
-  PENDING_APPROVAL: '待审批',
-  APPROVED: '已审批',
-  APPLIED: '已生效',
-  REJECTED: '已驳回',
+const STATUS_LABEL_KEYS: Record<StocktakeDTO['status'], string> = {
+  INITIATED: 'stocktakeDetail.status.INITIATED',
+  COUNTING: 'stocktakeDetail.status.COUNTING',
+  PENDING_APPROVAL: 'stocktakeDetail.status.PENDING_APPROVAL',
+  APPROVED: 'stocktakeDetail.status.APPROVED',
+  APPLIED: 'stocktakeDetail.status.APPLIED',
+  REJECTED: 'stocktakeDetail.status.REJECTED',
 };
 
 export function WHStocktakeDetailScreen(): React.JSX.Element {
+  const { t } = useTranslation('warehouse');
   const navigation = useNavigation<NavProp>();
   const route = useRoute<RouteType>();
   const { stocktakeId } = route.params;
@@ -55,19 +57,19 @@ export function WHStocktakeDetailScreen(): React.JSX.Element {
     setLoading(true);
     try {
       const res = await stocktakeApiClient.getDetail(stocktakeId);
-      if (!res.success || !res.data) throw new Error('加载失败');
+      if (!res.success || !res.data) throw new Error(t('stocktakeDetail.loadFailed'));
       setStocktake(res.data);
     } catch (err) {
       const e = err as { response?: { data?: { message?: string } } };
       appAlert(
-        '加载盘点详情失败',
-        e.response?.data?.message ?? '请检查网络后重试',
-        [{ text: '重试', onPress: load }, { text: '返回', style: 'cancel', onPress: () => navigation.goBack() }],
+        t('stocktakeDetail.loadFailedTitle'),
+        e.response?.data?.message ?? t('stocktakeDetail.checkNetwork'),
+        [{ text: t('messages.retry'), onPress: load }, { text: t('stocktakeDetail.back'), style: 'cancel', onPress: () => navigation.goBack() }],
       );
     } finally {
       setLoading(false);
     }
-  }, [stocktakeId, navigation]);
+  }, [stocktakeId, navigation, t]);
 
   useEffect(() => {
     load();
@@ -78,7 +80,7 @@ export function WHStocktakeDetailScreen(): React.JSX.Element {
       <TouchableRipple onPress={() => navigation.goBack()} style={styles.backBtn} borderless testID="stocktake-detail-back">
         <MaterialCommunityIcons name="arrow-left" size={24} color="#fff" />
       </TouchableRipple>
-      <Text style={styles.headerTitle}>盘点详情</Text>
+      <Text style={styles.headerTitle}>{t('stocktakeDetail.title')}</Text>
       <View style={styles.headerRight} />
     </View>
   );
@@ -90,7 +92,7 @@ export function WHStocktakeDetailScreen(): React.JSX.Element {
         {Header}
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={PRIMARY} />
-          <Text style={styles.loadingText}>加载盘点详情...</Text>
+          <Text style={styles.loadingText}>{t('stocktakeDetail.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -121,13 +123,13 @@ export function WHStocktakeDetailScreen(): React.JSX.Element {
             <Text style={styles.summaryTitle}>{stocktake.stocktakeNo}</Text>
             <View style={[styles.statusBadge, { backgroundColor: `${statusColor}1A` }]}>
               <Text style={[styles.statusText, { color: statusColor }]}>
-                {STATUS_LABEL[stocktake.status] ?? stocktake.status}
+                {STATUS_LABEL_KEYS[stocktake.status] ? t(STATUS_LABEL_KEYS[stocktake.status]!) : stocktake.status}
               </Text>
             </View>
           </View>
-          <Text style={styles.summaryMeta}>盘点月份：{stocktake.periodMonth}</Text>
+          <Text style={styles.summaryMeta}>{t('stocktakeDetail.periodMonth', { month: stocktake.periodMonth })}</Text>
           {stocktake.submittedAt && (
-            <Text style={styles.summaryMeta}>提交时间：{stocktake.submittedAt}</Text>
+            <Text style={styles.summaryMeta}>{t('stocktakeDetail.submittedAt', { time: stocktake.submittedAt })}</Text>
           )}
         </NeoCard>
 
@@ -135,7 +137,7 @@ export function WHStocktakeDetailScreen(): React.JSX.Element {
           <NeoCard style={styles.rejectCard}>
             <View style={styles.rejectRow}>
               <MaterialCommunityIcons name="alert-circle" size={20} color={RED} />
-              <Text style={styles.rejectTitle}>驳回原因</Text>
+              <Text style={styles.rejectTitle}>{t('stocktakeDetail.rejectReasonTitle')}</Text>
             </View>
             <Text style={styles.rejectText}>{stocktake.rejectReason}</Text>
           </NeoCard>
@@ -143,7 +145,7 @@ export function WHStocktakeDetailScreen(): React.JSX.Element {
 
         <NeoCard style={styles.diffListCard}>
           <Text style={styles.diffListTitle}>
-            品项明细（共 {items.length} 项，差异 {diffItems.length} 项）
+            {t('stocktakeDetail.itemDetailsTitle', { count: items.length, diff: diffItems.length })}
           </Text>
           {items.length === 0 && (
             // 🔴 2026-08-28 逐屏走查：ST-202608-2A4C1F02「已审批 · 共 0 项 · 暂无品项数据」
@@ -156,10 +158,10 @@ export function WHStocktakeDetailScreen(): React.JSX.Element {
             //    **空是一种合法状态时，得把它是哪一种说出来。**
             stocktake?.selfConfirmedZeroDifference ? (
               <Text style={styles.emptyText} testID="stocktake-self-confirmed-zero">
-                本单为「零差异自我确认」：盘点人确认账实一致，按设计不产生品项明细。
+                {t('stocktakeDetail.selfConfirmedZero')}
               </Text>
             ) : (
-              <Text style={styles.emptyText}>暂无品项数据</Text>
+              <Text style={styles.emptyText}>{t('stocktakeDetail.noItems')}</Text>
             )
           )}
           {items.map((it) => {
@@ -171,7 +173,10 @@ export function WHStocktakeDetailScreen(): React.JSX.Element {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.itemName}>{it.materialBatchId ?? '—'}</Text>
                   <Text style={styles.itemQtyText}>
-                    账面 {it.systemQty}{actual !== null ? ` → 实盘 ${actual}` : '（未录入）'}
+                    {t('stocktakeDetail.itemQty', {
+                      system: it.systemQty,
+                      actual: actual !== null ? t('stocktakeDetail.itemActual', { actual }) : t('stocktakeDetail.itemNotEntered'),
+                    })}
                   </Text>
                 </View>
                 {isDiff && (
@@ -188,7 +193,7 @@ export function WHStocktakeDetailScreen(): React.JSX.Element {
           <NeoCard style={styles.noteCard}>
             <View style={styles.rejectRow}>
               <MaterialCommunityIcons name="information-outline" size={20} color={PRIMARY} />
-              <Text style={styles.noteText}>已提交财务审批，请等待审批结果，暂时无需再操作。</Text>
+              <Text style={styles.noteText}>{t('stocktakeDetail.pendingApprovalNote')}</Text>
             </View>
           </NeoCard>
         )}
@@ -203,7 +208,7 @@ export function WHStocktakeDetailScreen(): React.JSX.Element {
             style={{ flex: 1 }}
             testID="stocktake-detail-restart"
           >
-            重新发起盘点
+            {t('stocktakeDetail.restart')}
           </NeoButton>
         </View>
       )}

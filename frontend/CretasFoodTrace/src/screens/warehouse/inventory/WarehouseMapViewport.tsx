@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text, TouchableRipple } from 'react-native-paper';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { useTranslation } from 'react-i18next';
 import type { WarehouseLayoutConfiguration, WarehouseMapFloor } from '../../../services/api/warehouseLayoutApiClient';
 import { WarehouseFloorMap } from './WarehouseFloorMap';
 import { warehouseMapExtent } from './warehouseFloorMapModel';
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export function WarehouseMapViewport({ floor, layout, selectedRackId, onSelectRack }: Props) {
+  const { t } = useTranslation('warehouse');
   const extent = warehouseMapExtent(floor);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const viewportWidth = useSharedValue(0);
@@ -129,20 +131,20 @@ export function WarehouseMapViewport({ floor, layout, selectedRackId, onSelectRa
       )}
       <View style={[styles.controls, size.width > size.height && selectedRackId && styles.controlsLeft]}>
         <TouchableRipple onPress={() => zoom(1.5)} style={styles.controlButton}
-          accessibilityRole="button" accessibilityLabel="放大地图" testID="warehouse-map-zoom-in">
+          accessibilityRole="button" accessibilityLabel={t('floorMap.zoomIn')} testID="warehouse-map-zoom-in">
           <MaterialCommunityIcons name="plus" size={26} color="#1F2937" />
         </TouchableRipple>
         <TouchableRipple onPress={() => zoom(1 / 1.5)} style={styles.controlButton}
-          accessibilityRole="button" accessibilityLabel="缩小地图" testID="warehouse-map-zoom-out">
+          accessibilityRole="button" accessibilityLabel={t('floorMap.zoomOut')} testID="warehouse-map-zoom-out">
           <MaterialCommunityIcons name="minus" size={26} color="#1F2937" />
         </TouchableRipple>
         <TouchableRipple onPress={reset} style={styles.controlButton}
-          accessibilityRole="button" accessibilityLabel="查看完整地图" testID="warehouse-map-reset">
+          accessibilityRole="button" accessibilityLabel={t('floorMap.resetView')} testID="warehouse-map-reset">
           <MaterialCommunityIcons name="fit-to-screen-outline" size={23} color="#1F2937" />
         </TouchableRipple>
       </View>
       <View pointerEvents="none" style={styles.guide}>
-        <Text style={styles.guideText}>单指任意方向拖动 · 双指缩放</Text>
+        <Text style={styles.guideText}>{t('floorMap.gestureGuide')}</Text>
       </View>
     </View>
   );

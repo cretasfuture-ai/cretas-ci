@@ -26,6 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { WHInventoryStackParamList } from '../../../types/navigation';
 import { NeoButton } from '../../../components/ui/NeoButton';
 import { NeoCard } from '../../../components/ui/NeoCard';
@@ -57,6 +58,7 @@ const STATUS_META: Record<StocktakeDTO['status'], { color: string; bg: string }>
 };
 
 export function WHStocktakeListScreen(): React.JSX.Element {
+  const { t } = useTranslation('warehouse');
   const navigation = useNavigation<NavProp>();
 
   const [loading, setLoading] = useState(true);
@@ -79,12 +81,12 @@ export function WHStocktakeListScreen(): React.JSX.Element {
       setWarehouseMap(map);
     } catch (err) {
       const e = err as { response?: { data?: { message?: string } } };
-      setLoadError(e.response?.data?.message ?? '加载盘点记录失败，请检查网络后重试');
+      setLoadError(e.response?.data?.message ?? t('stocktakeList.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   // 每次进入本屏都刷新 —— 用户很可能是"刚提交完想确认一下"回来看的
   useFocusEffect(
@@ -117,7 +119,7 @@ export function WHStocktakeListScreen(): React.JSX.Element {
       <TouchableRipple onPress={() => navigation.goBack()} style={styles.backBtn} borderless testID="stocktake-list-back">
         <MaterialCommunityIcons name="arrow-left" size={24} color="#fff" />
       </TouchableRipple>
-      <Text style={styles.headerTitle}>盘点记录</Text>
+      <Text style={styles.headerTitle}>{t('stocktakeList.title')}</Text>
       <TouchableRipple onPress={handleStartNew} style={styles.backBtn} borderless testID="stocktake-list-new">
         <MaterialCommunityIcons name="plus" size={24} color="#fff" />
       </TouchableRipple>
@@ -131,7 +133,7 @@ export function WHStocktakeListScreen(): React.JSX.Element {
         {Header}
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={PRIMARY} />
-          <Text style={styles.loadingText}>加载盘点记录...</Text>
+          <Text style={styles.loadingText}>{t('stocktakeList.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -146,7 +148,7 @@ export function WHStocktakeListScreen(): React.JSX.Element {
           <MaterialCommunityIcons name="wifi-off" size={48} color="#ccc" />
           <Text style={styles.emptyText}>{loadError}</Text>
           <NeoButton variant="primary" onPress={() => load()} style={{ marginTop: 16 }} testID="stocktake-list-retry">
-            重试
+            {t('messages.retry')}
           </NeoButton>
         </View>
       </SafeAreaView>
@@ -160,10 +162,10 @@ export function WHStocktakeListScreen(): React.JSX.Element {
         {Header}
         <View style={styles.centered}>
           <MaterialCommunityIcons name="clipboard-text-outline" size={64} color="#ccc" />
-          <Text style={styles.emptyText}>还没有盘点记录</Text>
-          <Text style={styles.emptySubText}>发起一次盘点后，记录会显示在这里</Text>
+          <Text style={styles.emptyText}>{t('stocktakeList.emptyTitle')}</Text>
+          <Text style={styles.emptySubText}>{t('stocktakeList.emptySubtitle')}</Text>
           <NeoButton variant="primary" onPress={handleStartNew} style={{ marginTop: 16 }} testID="stocktake-list-empty-start">
-            发起盘点
+            {t('stocktakeList.startNew')}
           </NeoButton>
         </View>
       </SafeAreaView>
@@ -192,13 +194,13 @@ export function WHStocktakeListScreen(): React.JSX.Element {
             >
               <View style={styles.itemRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.itemWarehouse}>{wh?.name ?? '未知仓库'}</Text>
+                  <Text style={styles.itemWarehouse}>{wh?.name ?? t('stocktakeList.unknownWarehouse')}</Text>
                   <Text style={styles.itemMeta}>
-                    {item.periodMonth} 盘点 · {item.stocktakeNo}
+                    {t('stocktakeList.periodMeta', { period: item.periodMonth, no: item.stocktakeNo })}
                   </Text>
                   {item.status === 'REJECTED' && item.rejectReason && (
                     <Text style={styles.rejectReason} numberOfLines={2}>
-                      驳回原因：{item.rejectReason}
+                      {t('stocktakeList.rejectReason', { reason: item.rejectReason })}
                     </Text>
                   )}
                 </View>
@@ -209,7 +211,7 @@ export function WHStocktakeListScreen(): React.JSX.Element {
               {unfinished && (
                 <View style={styles.resumeRow}>
                   <MaterialCommunityIcons name="pencil-outline" size={16} color={PRIMARY} />
-                  <Text style={styles.resumeText}>点击继续录入</Text>
+                  <Text style={styles.resumeText}>{t('stocktakeList.tapToResume')}</Text>
                 </View>
               )}
             </NeoCard>

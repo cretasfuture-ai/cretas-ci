@@ -133,6 +133,37 @@ def test_attendance_detail_and_monthly_totals_have_distinct_scopes():
     assert "整月" in monthly and "缺勤天数" in monthly and "迟到早退次数" in monthly
 
 
+def test_local_attendance_scope_distinguishes_groups_and_individuals():
+    one, groups, overall, current, today = d._local_labels([
+        {"intent_code": "ATTENDANCE_" + suffix}
+        for suffix in ("DEPARTMENT", "STATS_BY_DEPT", "STATS", "STATUS", "TODAY")
+    ])
+    assert "一个部门" in one and "多个部门" in groups
+    assert "总体指标" in overall and "此刻" in current and "本人今日" in today
+
+
+def test_local_scopes_describe_actual_operations_with_empty_catalog_text():
+    codes = [
+        "FACTORY_MR_GENERATE", "FACTORY_MR_CLOSE", "PROCESS_TASK_ANALYSIS",
+        "PROCESS_TASK_SUMMARY", "REUSABLE_CONTAINER_RETURN_IN", "REUSABLE_CONTAINER_SHIP_OUT",
+        "SSOP_EXECUTION_TODAY", "SSOP_EXECUTE_COMPLETE", "WORKFLOW_RULE_TEST",
+    ]
+    labels = d._local_labels([{"intent_code": code, "description": ""} for code in codes])
+    for label, term in zip(labels, ("生成", "关闭", "延期", "报工", "归还", "出库", "列出", "签名", "模拟"), strict=True):
+        assert term in label
+
+
+def test_local_approval_and_invoice_scopes_do_not_offer_retired_writes():
+    order, tax, review, finance, transfer = d._local_labels([
+        {"intent_code": code} for code in (
+            "FINANCE_INVOICE_REQUEST", "TAX_GROUP_INVOICE", "FINANCE_INVOICE_APPROVE",
+            "PURCHASE_FINANCE_APPROVE", "TRANSFER_APPROVE",
+        )
+    ])
+    assert "手工申请已停用" in order and "只读" in tax
+    assert "审核通过" in review and "仅指引" in finance and "OA" in transfer
+
+
 def test_short_preview_preserves_unique_codes_and_safe_exits():
     rows = [{"intent_code": k, "intent_name": "同名", "description": "长" * 55 + k}
             for k in ("LEFT", "RIGHT")]

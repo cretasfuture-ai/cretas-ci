@@ -13,7 +13,18 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
   useRoute: () => ({ params: mockParams }),
 }));
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('react-i18next', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const zh = require('../../i18n/locales/zh-CN/quality.json') as Record<string, unknown>;
+  const lookup = (key: string): string | undefined =>
+    key.replace(/^quality:/, '').split('.').reduce<unknown>((acc, part) => (acc as Record<string, unknown> | undefined)?.[part], zh) as string | undefined;
+  const t = (key: string, options?: Record<string, unknown>) => {
+    const raw = lookup(key) ?? key;
+    return options ? raw.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(options[k] ?? '')) : raw;
+  };
+  const value = { t };
+  return { useTranslation: () => value };
+});
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../../components/quality', () => {
   const mockReact = jest.requireActual('react');
@@ -48,7 +59,7 @@ describe('质检结果页 · 次要项交质量经理决定', () => {
   it('阴性: 没有标出项目的条件合格仍是原来的处置说明', async () => {
     mockParams.reviewItems = undefined;
     render(<QIResultScreen />);
-    await waitFor(() => expect(screen.getByText(/完成处置审批前不得进入包装或出货流程/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/完成处置审批前不得进入包装或发货流程/)).toBeTruthy());
     expect(screen.queryByText(/已通知质量经理决定/)).toBeNull();
     expect(screen.getByText('处置建议组件')).toBeTruthy();
   });

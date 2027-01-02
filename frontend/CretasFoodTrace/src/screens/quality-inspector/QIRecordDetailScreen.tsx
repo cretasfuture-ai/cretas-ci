@@ -29,12 +29,12 @@ import { DispositionSuggestion } from '../../components/quality';
 type NavigationProp = NativeStackNavigationProp<QualityInspectorStackParamList>;
 type RouteProps = RouteProp<QualityInspectorStackParamList, 'QIRecordDetail'>;
 
-const SCORE_ITEMS: { key: string; label: string; icon: IoniconsName }[] = [
-  { key: 'appearance', label: '外观', icon: 'eye-outline' },
-  { key: 'smell', label: '气味', icon: 'flower-outline' },
-  { key: 'specification', label: '规格', icon: 'resize-outline' },
-  { key: 'weight', label: '重量', icon: 'scale-outline' },
-  { key: 'packaging', label: '包装', icon: 'cube-outline' },
+const SCORE_ITEMS: { key: string; icon: IoniconsName }[] = [
+  { key: 'appearance', icon: 'eye-outline' },
+  { key: 'smell', icon: 'flower-outline' },
+  { key: 'specification', icon: 'resize-outline' },
+  { key: 'weight', icon: 'scale-outline' },
+  { key: 'packaging', icon: 'cube-outline' },
 ];
 
 type DynamicSnapshotItem = {
@@ -101,7 +101,7 @@ export default function QIRecordDetailScreen() {
   const isUnknown = record.result === 'UNKNOWN';
   const canDispose = record.result === 'FAIL' || record.result === 'CONDITIONAL';
   const resultLabel = isConditional
-    ? '有条件合格'
+    ? t('recordDetail.conditionalLabel')
     : isPending
       ? t('records.pending')
       : isUnknown
@@ -110,7 +110,7 @@ export default function QIRecordDetailScreen() {
         ? GRADE_LABELS[record.grade]
         : t('recordDetail.unqualified');
   const statusLabel = isConditional
-    ? '待处置'
+    ? t('recordDetail.pendingDisposition')
     : isPending
       ? t('records.pending')
       : isUnknown
@@ -151,8 +151,8 @@ export default function QIRecordDetailScreen() {
             {isPending || isUnknown
               ? '—'
               : record.scoreDetailsRecorded
-              ? `${record.totalScore}/100分`
-              : `合格率 ${record.passRate}%`}
+              ? t('recordDetail.scoreOutOfHundred', { score: record.totalScore })
+              : t('recordDetail.passRateLabel', { rate: record.passRate })}
           </Text>
         </View>
         <View style={[
@@ -189,23 +189,23 @@ export default function QIRecordDetailScreen() {
             <Text style={styles.infoValue}>{record.sampleSize} {t('recordDetail.sampleUnit')}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>标准依据</Text>
-            <Text style={styles.infoValue}>{record.standardBasis === 'DYNAMIC_PRODUCT_BINDING' ? `动态产品标准 ${record.standardRevision || ''}` : '历史依据未知'}</Text>
+            <Text style={styles.infoLabel}>{t('recordDetail.standardBasis')}</Text>
+            <Text style={styles.infoValue}>{record.standardBasis === 'DYNAMIC_PRODUCT_BINDING' ? t('recordDetail.dynamicStandardWithRev', { revision: record.standardRevision || '' }) : t('recordDetail.historicalBasisUnknown')}</Text>
           </View>
         </View>
       </View>
 
       {record.standardBasis === 'DYNAMIC_PRODUCT_BINDING' && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>保存的标准与实测明细</Text>
+          <Text style={styles.sectionTitle}>{t('recordDetail.snapshotSectionTitle')}</Text>
           {snapshotItems.length > 0 ? snapshotItems.map((item, index) => (
             <View style={styles.snapshotCard} key={`${String(item.label ?? index)}-${String(item.itemVersion ?? index)}`}>
-              <Text style={styles.snapshotTitle}>{index + 1}. {String(item.label ?? '未命名项目')}</Text>
-              <Text style={styles.snapshotText}>单位：{String(item.unit ?? '无单位')} · 版本：{String(item.itemVersion ?? '未知')}</Text>
-              <Text style={styles.snapshotText}>标准：{String(item.effectiveStandardValue ?? '无')} · 范围：{String(item.minValue ?? '无')} ~ {String(item.maxValue ?? '无')}</Text>
-              <Text style={styles.snapshotText}>实测：{String(item.value ?? '未回答')} · {String(item.isRequired) === 'true' ? '必检' : '可选'} · 判定：{String(item.status ?? '未知')}</Text>
+              <Text style={styles.snapshotTitle}>{index + 1}. {String(item.label ?? t('recordDetail.unnamedItem'))}</Text>
+              <Text style={styles.snapshotText}>{t('recordDetail.snapshotUnitVersion', { unit: String(item.unit ?? t('recordDetail.noUnit')), version: String(item.itemVersion ?? t('recordDetail.unknown')) })}</Text>
+              <Text style={styles.snapshotText}>{t('recordDetail.snapshotStandardRange', { standard: String(item.effectiveStandardValue ?? t('recordDetail.none')), min: String(item.minValue ?? t('recordDetail.none')), max: String(item.maxValue ?? t('recordDetail.none')) })}</Text>
+              <Text style={styles.snapshotText}>{t('recordDetail.snapshotMeasuredStatus', { value: String(item.value ?? t('recordDetail.notAnswered')), required: String(item.isRequired) === 'true' ? t('recordDetail.required') : t('recordDetail.optional'), status: String(item.status ?? t('recordDetail.unknown')) })}</Text>
             </View>
-          )) : <Text style={styles.infoValue}>该动态记录未保存项目快照，依据未知。</Text>}
+          )) : <Text style={styles.infoValue}>{t('recordDetail.noDynamicSnapshot')}</Text>}
         </View>
       )}
 
@@ -239,7 +239,7 @@ export default function QIRecordDetailScreen() {
         </View>
         ) : (
           <View style={styles.infoCard}>
-            <Text style={styles.infoValue}>该历史记录未保存分类评分；页面不会用 0 分伪造明细。</Text>
+            <Text style={styles.infoValue}>{t('recordDetail.noLegacyBreakdown')}</Text>
           </View>
         )}
       </View>
@@ -253,7 +253,7 @@ export default function QIRecordDetailScreen() {
           entityType="QUALITY_CHECK"
           entityId={String(record.id)}
           refreshKey={attachmentRefreshKey}
-          emptyText="暂无照片"
+          emptyText={String(t('recordDetail.noPhotos'))}
         />
         <AttachmentUploadButton
           entityType="QUALITY_CHECK"

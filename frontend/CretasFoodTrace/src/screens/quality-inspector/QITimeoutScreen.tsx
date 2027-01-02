@@ -12,6 +12,7 @@ import { TouchableRipple } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 
 import { processTimeLimitApi, type ProcessTimeLimitEvent } from '../../services/api/processTimeLimitApi';
 import { useAuthStore } from '../../store/authStore';
@@ -27,6 +28,7 @@ type Nav = NativeStackNavigationProp<QualityInspectorStackParamList>;
 type Tab = 'open' | 'records';
 
 export default function QITimeoutScreen() {
+  const { t } = useTranslation('quality');
   const navigation = useNavigation<Nav>();
   const user = useAuthStore((s) => s.user);
   const factoryId = getFactoryId();
@@ -42,7 +44,7 @@ export default function QITimeoutScreen() {
 
   const load = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
     if (!factoryId) {
-      setError('读不到当前工厂，请退出后重新登录');
+      setError(t('timeout.loadFactoryMissing'));
       setLoading(false);
       return;
     }
@@ -53,7 +55,7 @@ export default function QITimeoutScreen() {
         processTimeLimitApi.listEventRecords(factoryId),
       ]);
       if (!open?.success || !recent?.success) {
-        setError(open?.message || recent?.message || '超时清单读取失败');
+        setError(open?.message || recent?.message || t('timeout.loadFailed'));
         return;
       }
       setEvents(Array.isArray(open.data) ? open.data : []);
@@ -61,7 +63,7 @@ export default function QITimeoutScreen() {
       setLoadedAt(Date.now());
       setError('');
     } catch (e) {
-      setError(getErrorMsg(e) || '超时清单读取失败');
+      setError(getErrorMsg(e) || t('timeout.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -76,9 +78,9 @@ export default function QITimeoutScreen() {
     if (events.length === 0) {
       return (
         <EmptyBlock
-          text="没有超时待处置的料"
-          hint="操作员领到超时的料会在这里留一条记录（本厂只警告时照常投料，开了超时拦截时会被拦下）。"
-          actionText="返回首页"
+          text={String(t('timeout.emptyTitle'))}
+          hint={String(t('timeout.emptyHint'))}
+          actionText={String(t('timeout.backHome'))}
           onAction={() => navigation.navigate('QIHome')}
         />
       );
@@ -87,7 +89,7 @@ export default function QITimeoutScreen() {
       <>
         {!canDecide && (
           <Text style={[shared.note, { marginBottom: 10 }]} testID="qi-timeout-readonly-hint">
-            你的账号只能查看。复检放行或判不合格需要质检写权限，请联系质量负责人。
+            {t('timeout.readOnlyHint')}
           </Text>
         )}
         {events.map((item) => (
@@ -96,21 +98,21 @@ export default function QITimeoutScreen() {
             style={shared.card}
             onPress={() => navigation.navigate('QITimeoutDecision', { event: item })}
             accessibilityRole="button"
-            accessibilityLabel={`超时处置 ${item.batchNumber ?? ''}`}
+            accessibilityLabel={String(t('timeout.rowA11y', { batch: item.batchNumber ?? '' }))}
             testID={`qi-timeout-event-${item.id}`}
           >
             <View>
               <View style={styles.titleRow}>
-                <Text style={[shared.cardTitle, styles.title]} numberOfLines={2}>{item.batchNumber || '批次号缺失'}</Text>
+                <Text style={[shared.cardTitle, styles.title]} numberOfLines={2}>{item.batchNumber || t('timeout.batchMissing')}</Text>
                 <View style={[shared.tag, styles.tag, { backgroundColor: '#FDECEC' }]}>
-                  <Text style={[shared.tagText, { color: QI_COLORS.danger }]}>已超时 {overdueText(item, loadedAt)}</Text>
+                  <Text style={[shared.tagText, { color: QI_COLORS.danger }]}>{t('timeout.overdueBadge', { overdue: overdueText(item, loadedAt) })}</Text>
                 </View>
               </View>
-              <Text style={shared.cardSub}>工序：{item.processName || '—'} · 时限 {formatDuration(item.limitMinutes)}</Text>
-              <Text style={shared.cardSub}>超时数量：{timeoutQuantity(item)} · 截止 {formatBackendTime(item.deadlineAt)}</Text>
+              <Text style={shared.cardSub}>{t('timeout.processLimitLine', { process: item.processName || '—', limit: formatDuration(item.limitMinutes) })}</Text>
+              <Text style={shared.cardSub}>{t('timeout.listQtyDeadlineLine', { quantity: timeoutQuantity(item), deadline: formatBackendTime(item.deadlineAt) })}</Text>
               <View style={[shared.row, { marginTop: 8 }]}>
                 <Text style={[styles.go, { color: canDecide ? QI_COLORS.primary : QI_COLORS.textSecondary }]}>
-                  {canDecide ? '去处置' : '查看'}
+                  {t(canDecide ? 'timeout.goDecide' : 'timeout.view')}
                 </Text>
                 <Ionicons name="chevron-forward" size={18} color={canDecide ? QI_COLORS.primary : QI_COLORS.textSecondary} />
               </View>
@@ -122,22 +124,22 @@ export default function QITimeoutScreen() {
   };
 
   const renderRecords = () => {
-    if (decided.length === 0) return <EmptyBlock text="还没有处置记录" />;
+    if (decided.length === 0) return <EmptyBlock text={String(t('timeout.emptyRecords'))} />;
     return decided.map((item) => {
       const released = item.status === 'RELEASED';
       return (
         <View key={item.id} style={shared.card} testID={`qi-timeout-record-${item.id}`}>
           <View style={styles.titleRow}>
-            <Text style={[shared.cardTitle, styles.title]} numberOfLines={2}>{item.batchNumber || '批次号缺失'}</Text>
+            <Text style={[shared.cardTitle, styles.title]} numberOfLines={2}>{item.batchNumber || t('timeout.batchMissing')}</Text>
             <View style={[shared.tag, styles.tag, { backgroundColor: released ? '#EDF7EE' : '#FDECEC' }]}>
               <Text style={[shared.tagText, { color: released ? '#1B8A3A' : QI_COLORS.danger }]}>{decisionLabel(item.status)}</Text>
             </View>
           </View>
-          <Text style={shared.cardSub}>工序：{item.processName || '—'} · 超时数量 {timeoutQuantity(item)}</Text>
-          {item.conclusion ? <Text style={shared.cardSub}>复检结论：{item.conclusion}</Text> : null}
+          <Text style={shared.cardSub}>{t('timeout.recordMetaLine', { process: item.processName || '—', quantity: timeoutQuantity(item) })}</Text>
+          {item.conclusion ? <Text style={shared.cardSub}>{t('timeout.recordConclusionLine', { conclusion: item.conclusion })}</Text> : null}
           <Text style={shared.cardSub}>
             {item.decidedByName || '—'} · {formatBackendTime(item.decidedAt)}
-            {released ? ` · 放行有效到 ${formatBackendTime(item.validUntil)}` : ''}
+            {released ? t('timeout.validUntilSuffix', { time: formatBackendTime(item.validUntil) }) : ''}
           </Text>
         </View>
       );
@@ -148,8 +150,8 @@ export default function QITimeoutScreen() {
     <View style={shared.screen} testID="qi-timeout-screen">
       <View style={styles.tabs}>
         {([
-          ['open', `待处置 (${events.length})`],
-          ['records', '处置记录'],
+          ['open', t('timeout.tabOpen', { count: events.length })],
+          ['records', t('timeout.tabRecords')],
         ] as const).map(([key, label]) => (
           <TouchableRipple
             key={key}

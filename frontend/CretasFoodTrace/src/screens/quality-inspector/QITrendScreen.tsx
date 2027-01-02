@@ -362,7 +362,7 @@ export default function QITrendScreen() {
         <Ionicons name="alert-circle-outline" size={48} color="#999" />
         <Text style={styles.errorText}>{error}</Text>
         <TouchableOpacity style={styles.retryButton} onPress={loadData}>
-          <Text style={styles.retryButtonText}>{t('analysis.retry', '重试')}</Text>
+          <Text style={styles.retryButtonText}>{t('analysis.retry')}</Text>
         </TouchableOpacity>
       </ScrollView>
     );

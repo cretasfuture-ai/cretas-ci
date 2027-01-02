@@ -382,9 +382,9 @@ export default function QIFormScreen() {
     return (
       <View style={styles.loadingContainer}>
         <Ionicons name="alert-circle" size={34} color={QI_COLORS.danger} />
-        <Text style={styles.loadingText}>{dynamicFormError || '当前批次没有可用的动态质检标准'}</Text>
+        <Text style={styles.loadingText}>{dynamicFormError || t('form.noDynamicStandard')}</Text>
         <TouchableOpacity style={styles.submitBtn} onPress={() => navigation.goBack()}>
-          <Text style={styles.submitBtnText}>返回批次</Text>
+          <Text style={styles.submitBtnText}>{t('form.backToBatches')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -412,7 +412,7 @@ export default function QIFormScreen() {
         <View style={styles.batchCard}>
           <Text style={styles.batchNumber}>{batchNumber}</Text>
           <Text style={styles.batchInfo}>
-            {batch?.productName} | {t('home.source')}: {batch?.sourceProcess || '未知'} | {t('home.quantity')}: {batch?.quantity}{batch?.unit}
+            {batch?.productName} | {t('home.source')}: {batch?.sourceProcess || t('form.unknownSource')} | {t('home.quantity')}: {batch?.quantity}{batch?.unit}
           </Text>
         </View>
 
@@ -449,7 +449,7 @@ export default function QIFormScreen() {
                   <View style={[styles.checkNumber, { backgroundColor: item.color }]}>
                     <Text style={styles.checkNumberText}>{index + 1}</Text>
                   </View>
-                  <Text style={styles.checkName}>{item.name} (0-{item.maxScore}分)</Text>
+                  <Text style={styles.checkName}>{t('form.itemScoreRange', { name: item.name, maxScore: item.maxScore })}</Text>
                 </View>
                 <Text style={styles.checkMax}>{t('form.fullScore', { score: item.maxScore })}</Text>
               </View>
@@ -588,7 +588,7 @@ export default function QIFormScreen() {
         {submitError ? (
           <View style={styles.submitErrorBanner} accessibilityRole="alert">
             <Ionicons name="alert-circle" size={18} color={QI_COLORS.danger} />
-            <Text style={styles.submitErrorText}>提交失败：{submitError}</Text>
+            <Text style={styles.submitErrorText}>{t('form.submitFailedPrefix', { error: submitError })}</Text>
           </View>
         ) : null}
         {/*
@@ -638,8 +638,8 @@ function DynamicQualityFormScreen({ batch, form, batchNumber, onRefreshStandard 
 
   const submit = async () => {
     if (submitGuard.current) return;
-    if (requiredMissing.length) { setError(`请填写必检项目：${requiredMissing.map((i) => i.label).join('、')}`); return; }
-    if (reasonMissing) { setError(`请在备注里写明不合格的原因：${reasonRequiredFor.join('、')}`); return; }
+    if (requiredMissing.length) { setError(t('form.dynamicRequiredMissing', { items: requiredMissing.map((i) => i.label).join(t('form.listSeparator')) })); return; }
+    if (reasonMissing) { setError(t('form.dynamicFailReasonMissing', { items: reasonRequiredFor.join(t('form.listSeparator')) })); return; }
     try {
       submitGuard.current = true;
       setSubmitting(true); setError(null);
@@ -649,7 +649,7 @@ function DynamicQualityFormScreen({ batch, form, batchNumber, onRefreshStandard 
       const result = response.inspection?.result;
       // CONDITIONAL: 有项目不合格, 但按本厂设置不判整批不合格, 已交质量经理决定
       if (inspectionId == null || !['PASS', 'FAIL', 'CONDITIONAL'].includes(result)) {
-        throw new Error('服务端未返回完整的质检结果，请保留当前填写内容后重试');
+        throw new Error(t('form.dynamicIncompleteResponse'));
       }
       navigation.replace('QIResult', {
         recordId: String(inspectionId),
@@ -658,7 +658,7 @@ function DynamicQualityFormScreen({ batch, form, batchNumber, onRefreshStandard 
         ...(result === 'CONDITIONAL' && response.reviewItems?.length ? { reviewItems: response.reviewItems } : {}),
       });
     } catch (e) {
-      const message = getQualityInspectionSubmitErrorMessage(e, '提交失败，请检查标准版本后重试', t('form.checkNetworkAndRetry'));
+      const message = getQualityInspectionSubmitErrorMessage(e, t('form.dynamicSubmitFailedFallback'), t('form.checkNetworkAndRetry'));
       const isStaleError = typeof e === 'object' && e !== null
         && 'response' in e && Boolean((e as { response?: { data?: { code?: string } } }).response?.data?.code === 'QUALITY_STANDARD_STALE');
       setStale(isStaleError || message.includes('标准已更新'));
@@ -673,23 +673,23 @@ function DynamicQualityFormScreen({ batch, form, batchNumber, onRefreshStandard 
       await onRefreshStandard();
       setStale(false);
     } catch (e) {
-      setError(getQualityInspectionSubmitErrorMessage(e, '刷新标准失败，当前填写内容已保留', t('form.checkNetworkAndRetry')));
+      setError(getQualityInspectionSubmitErrorMessage(e, t('form.dynamicRefreshFailedFallback'), t('form.checkNetworkAndRetry')));
     }
   };
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 100 }]} keyboardShouldPersistTaps="handled">
-        <View style={styles.batchCard}><Text style={styles.batchNumber}>{batchNumber}</Text><Text style={styles.batchInfo}>{batch.productName} · {batch.unit} {batch.quantity}</Text><Text style={styles.batchInfo}>标准版本：{form.standardRevision}</Text></View>
-        <View style={styles.sampleSection}><Text style={styles.sampleTitle}>抽样组数</Text><Text style={styles.batchInfo}>1 组（当前动态质检表按一组样本提交）</Text></View>
-        {form.items.map((item, index) => <View key={item.bindingId} style={styles.checkCard}><Text style={styles.checkName}>{index + 1}. {item.label}{item.effectiveIsRequired ? '（必检）' : ''}</Text><Text style={styles.batchInfo}>{item.unit || '无单位'} · {item.effectiveMinValue ?? '无下限'} ~ {item.effectiveMaxValue ?? '无上限'}{item.effectiveStandardValue ? ` · ${item.effectiveStandardValue}` : ''}</Text>{item.valueType === 'BOOLEAN' ? <View style={styles.booleanChoices}><TouchableOpacity accessibilityRole="button" accessibilityLabel={`${item.label} 是`} style={[styles.booleanChoice, values[item.bindingId] === 'true' && styles.booleanChoiceSelected]} onPress={() => setValues((prev) => ({ ...prev, [item.bindingId]: 'true' }))}><Text style={values[item.bindingId] === 'true' ? styles.booleanChoiceTextSelected : undefined}>是</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" accessibilityLabel={`${item.label} 否`} style={[styles.booleanChoice, values[item.bindingId] === 'false' && styles.booleanChoiceSelected]} onPress={() => setValues((prev) => ({ ...prev, [item.bindingId]: 'false' }))}><Text style={values[item.bindingId] === 'false' ? styles.booleanChoiceTextSelected : undefined}>否</Text></TouchableOpacity></View> : <TextInput style={styles.dynamicInput} value={values[item.bindingId] || ''} onChangeText={(value) => setValues((prev) => ({ ...prev, [item.bindingId]: value }))} keyboardType={item.valueType === 'TEXT' ? 'default' : 'decimal-pad'} placeholder="填写实测值" />} </View>)}
-        {reasonRequiredFor.length > 0 && <Text style={styles.submitErrorText}>{`不合格，必须写原因：${reasonRequiredFor.join('、')}`}</Text>}
-        <TextInput style={styles.remarksInput} value={notes} onChangeText={setNotes} placeholder={reasonRequiredFor.length > 0 ? '不合格原因（必填）' : '备注（可选）'} multiline />
-        {invalid && <Text style={styles.submitErrorText}>存在超出标准范围的实测值，提交后将记录为 FAIL。</Text>}
+        <View style={styles.batchCard}><Text style={styles.batchNumber}>{batchNumber}</Text><Text style={styles.batchInfo}>{batch.productName} · {batch.unit} {batch.quantity}</Text><Text style={styles.batchInfo}>{t('form.standardRevision', { revision: form.standardRevision })}</Text></View>
+        <View style={styles.sampleSection}><Text style={styles.sampleTitle}>{t('form.sampleGroupCount')}</Text><Text style={styles.batchInfo}>{t('form.sampleGroupDesc')}</Text></View>
+        {form.items.map((item, index) => <View key={item.bindingId} style={styles.checkCard}><Text style={styles.checkName}>{index + 1}. {item.label}{item.effectiveIsRequired ? t('form.requiredTag') : ''}</Text><Text style={styles.batchInfo}>{item.unit || t('form.noUnit')} · {item.effectiveMinValue ?? t('form.noMin')} ~ {item.effectiveMaxValue ?? t('form.noMax')}{item.effectiveStandardValue ? ` · ${item.effectiveStandardValue}` : ''}</Text>{item.valueType === 'BOOLEAN' ? <View style={styles.booleanChoices}><TouchableOpacity accessibilityRole="button" accessibilityLabel={String(t('form.boolChoiceA11y', { label: item.label, choice: t('form.boolYes') }))} style={[styles.booleanChoice, values[item.bindingId] === 'true' && styles.booleanChoiceSelected]} onPress={() => setValues((prev) => ({ ...prev, [item.bindingId]: 'true' }))}><Text style={values[item.bindingId] === 'true' ? styles.booleanChoiceTextSelected : undefined}>{t('form.boolYes')}</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" accessibilityLabel={String(t('form.boolChoiceA11y', { label: item.label, choice: t('form.boolNo') }))} style={[styles.booleanChoice, values[item.bindingId] === 'false' && styles.booleanChoiceSelected]} onPress={() => setValues((prev) => ({ ...prev, [item.bindingId]: 'false' }))}><Text style={values[item.bindingId] === 'false' ? styles.booleanChoiceTextSelected : undefined}>{t('form.boolNo')}</Text></TouchableOpacity></View> : <TextInput style={styles.dynamicInput} value={values[item.bindingId] || ''} onChangeText={(value) => setValues((prev) => ({ ...prev, [item.bindingId]: value }))} keyboardType={item.valueType === 'TEXT' ? 'default' : 'decimal-pad'} placeholder={String(t('form.measuredValuePlaceholder'))} />} </View>)}
+        {reasonRequiredFor.length > 0 && <Text style={styles.submitErrorText}>{t('form.failReasonBanner', { items: reasonRequiredFor.join(t('form.listSeparator')) })}</Text>}
+        <TextInput style={styles.remarksInput} value={notes} onChangeText={setNotes} placeholder={String(t(reasonRequiredFor.length > 0 ? 'form.failReasonPlaceholder' : 'form.optionalNotesPlaceholder'))} multiline />
+        {invalid && <Text style={styles.submitErrorText}>{t('form.outOfRangeNotice')}</Text>}
         {error && <Text style={styles.submitErrorText} accessibilityRole="alert">{error}</Text>}
-        {stale && <TouchableOpacity accessibilityRole="button" style={styles.refreshStandardButton} onPress={refreshStandard}><Text style={styles.refreshStandardText}>刷新标准（保留已填写答案）</Text></TouchableOpacity>}
+        {stale && <TouchableOpacity accessibilityRole="button" style={styles.refreshStandardButton} onPress={refreshStandard}><Text style={styles.refreshStandardText}>{t('form.refreshStandard')}</Text></TouchableOpacity>}
       </ScrollView>
-      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}><TouchableOpacity style={[styles.submitBtn, submitting && styles.submitBtnDisabled]} onPress={submit} disabled={submitting}><Text style={styles.submitBtnText}>{submitting ? '提交中…' : '提交质检结果'}</Text></TouchableOpacity></View>
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}><TouchableOpacity style={[styles.submitBtn, submitting && styles.submitBtnDisabled]} onPress={submit} disabled={submitting}><Text style={styles.submitBtnText}>{t(submitting ? 'form.submitting' : 'form.submitDynamicResult')}</Text></TouchableOpacity></View>
     </KeyboardAvoidingView>
   );
 }

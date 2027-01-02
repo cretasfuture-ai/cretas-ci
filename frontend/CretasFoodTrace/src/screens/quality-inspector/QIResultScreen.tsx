@@ -46,7 +46,7 @@ export default function QIResultScreen() {
   const canDispose = record?.result === 'FAIL' || record?.result === 'CONDITIONAL';
   const resultIcon = isConditional ? 'warning' : isFullyPassed ? 'checkmark-circle' : 'close-circle';
   const resultTitle = isConditional
-    ? '有条件合格，待处置'
+    ? t('result.conditionalTitle')
     : isFullyPassed
       ? t('result.inspectionPassed')
       : t('result.inspectionFailed');
@@ -54,14 +54,14 @@ export default function QIResultScreen() {
   // 批次之前已判不合格 (dispositionRequired) 时以那句为准, 不再说「不判整批不合格」。
   const flaggedForReview = isConditional && !dispositionRequired && !!reviewItems && reviewItems.length > 0;
   const resultDescription = flaggedForReview
-    ? `${(reviewItems ?? []).join('、')} 不合格。按本厂设置不判整批不合格，已通知质量经理决定。`
+    ? t('result.conditionalReviewDescription', { items: (reviewItems ?? []).join(t('result.listSeparator')) })
     : isConditional
-    ? '该批次存在不合格样本，完成处置审批前不得进入包装或出货流程'
+    ? t('result.conditionalDescription')
     : isFullyPassed
       ? t('result.passedDescription')
       : t('result.failedDescription');
   const resultLabel = isConditional
-    ? '有条件合格'
+    ? t('result.conditionalLabel')
     : isFullyPassed
       ? t('result.qualified')
       : t('result.unqualified');
@@ -113,7 +113,7 @@ export default function QIResultScreen() {
 
         <Text style={styles.resultSubtitle}>
           {resultDescription}
-          {dispositionRequired ? '\n这批货之前判过不合格，本次记录已保存，但批次还不能放行：请质量经理走不良品处置，复核通过后才可以出货。' : ''}
+          {dispositionRequired ? t('result.dispositionRequiredSuffix') : ''}
         </Text>
 
         {/* 结果详情卡片 */}
@@ -159,9 +159,9 @@ export default function QIResultScreen() {
               <Text style={styles.nextStepTitle}>{t('result.needsHandling')}</Text>
               <Text style={styles.nextStepDesc}>
                 {flaggedForReview
-                  ? '你不用再操作：质量经理会看这几项，决定放行还是处置。可以继续检下一批。'
+                  ? t('result.conditionalReviewNextStep')
                   : isConditional
-                  ? '请提交隔离、返工、报废或有条件放行处置，并等待审批'
+                  ? t('result.conditionalNextStep')
                   : t('result.pleaseIsolateBatch')}
               </Text>
             </View>

@@ -8,7 +8,18 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ replace: mockReplace, navigate: jest.fn(), goBack: jest.fn() }),
   useRoute: () => ({ params: { batchId: '1885', batchNumber: 'PB-1885' } }),
 }));
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('react-i18next', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const zh = require('../../i18n/locales/zh-CN/quality.json') as Record<string, unknown>;
+  const lookup = (key: string): string | undefined =>
+    key.replace(/^quality:/, '').split('.').reduce<unknown>((acc, part) => (acc as Record<string, unknown> | undefined)?.[part], zh) as string | undefined;
+  const t = (key: string, options?: Record<string, unknown>) => {
+    const raw = lookup(key) ?? key;
+    return options ? raw.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(options[k] ?? '')) : raw;
+  };
+  const value = { t };
+  return { useTranslation: () => value };
+});
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../../store/authStore', () => ({ useAuthStore: () => ({ user: { id: 1557 } }) }));
 jest.mock('../../services/api/attachmentApi', () => ({ attachmentApi: {} }));
@@ -174,7 +185,7 @@ describe('dynamic quality inspection screen', () => {
     fireEvent.changeText(screen.getByPlaceholderText('填写实测值'), '8.5');
     fireEvent.changeText(screen.getByPlaceholderText('备注（可选）'), 'QA note retained');
     fireEvent.press(screen.getByText('提交质检结果'));
-    await waitFor(() => expect(screen.getByText('form.checkNetworkAndRetry')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('请检查网络连接后重试')).toBeTruthy());
     expect(screen.queryByText('Network Error')).toBeNull();
     expect(screen.getByPlaceholderText('填写实测值').props.value).toBe('8.5');
     expect(screen.getByPlaceholderText('备注（可选）').props.value).toBe('QA note retained');

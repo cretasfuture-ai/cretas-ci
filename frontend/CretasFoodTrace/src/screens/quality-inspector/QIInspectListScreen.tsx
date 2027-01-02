@@ -115,10 +115,10 @@ export default function QIInspectListScreen() {
     const diffMs = now.getTime() - created.getTime();
     const diffMins = Math.floor(diffMs / 60000);
 
-    if (diffMins < 1) return '刚到达';
-    if (diffMins < 60) return `等待 ${diffMins}分钟`;
+    if (diffMins < 1) return t('inspectList.justArrived');
+    if (diffMins < 60) return t('inspectList.waitingMinutes', { minutes: diffMins });
     const diffHours = Math.floor(diffMins / 60);
-    return `等待 ${diffHours}小时${diffMins % 60}分钟`;
+    return t('inspectList.waitingHoursMinutes', { hours: diffHours, minutes: diffMins % 60 });
   };
 
   const renderBatchItem = ({ item }: { item: QIBatch }) => (
@@ -133,11 +133,11 @@ export default function QIInspectListScreen() {
       </View>
       <View style={styles.batchInfo}>
         <Text style={styles.batchDetail}>
-          产品: <Text style={styles.batchDetailValue}>{item.productName}</Text>
+          {t('inspectList.product')}: <Text style={styles.batchDetailValue}>{item.productName}</Text>
         </Text>
         {item.sourceProcess && (
           <Text style={styles.batchDetail}>
-            来源: <Text style={styles.batchDetailValue}>{item.sourceProcess}</Text>
+            {t('inspectList.source')}: <Text style={styles.batchDetailValue}>{item.sourceProcess}</Text>
           </Text>
         )}
       </View>
@@ -150,7 +150,7 @@ export default function QIInspectListScreen() {
           onPress={() => handleBatchPress(item)}
         >
           <Ionicons name="checkmark-circle-outline" size={16} color="#fff" />
-          <Text style={styles.startBtnText}>开始检验</Text>
+          <Text style={styles.startBtnText}>{t('inspectList.startInspection')}</Text>
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
@@ -161,7 +161,7 @@ export default function QIInspectListScreen() {
     return (
       <View style={styles.loadingFooter}>
         <ActivityIndicator size="small" color={QI_COLORS.primary} />
-        <Text style={styles.loadingText}>加载更多...</Text>
+        <Text style={styles.loadingText}>{t('records.loadMore')}</Text>
       </View>
     );
   };
@@ -171,8 +171,8 @@ export default function QIInspectListScreen() {
     return (
       <View style={styles.emptyContainer}>
         <Ionicons name="checkmark-done-circle-outline" size={64} color={QI_COLORS.disabled} />
-        <Text style={styles.emptyTitle}>暂无待检批次</Text>
-        <Text style={styles.emptySubtitle}>所有批次都已检验完成</Text>
+        <Text style={styles.emptyTitle}>{t('inspectList.noPendingBatches')}</Text>
+        <Text style={styles.emptySubtitle}>{t('inspectList.allBatchesInspected')}</Text>
       </View>
     );
   };
@@ -184,21 +184,21 @@ export default function QIInspectListScreen() {
         <View style={styles.scanIcon}>
           <Ionicons name="scan" size={40} color="#fff" />
         </View>
-        <Text style={styles.scanTitle}>扫描批次二维码</Text>
-        <Text style={styles.scanSubtitle}>快速开始检验</Text>
+        <Text style={styles.scanTitle}>{t('inspectList.scanBatchQrCode')}</Text>
+        <Text style={styles.scanSubtitle}>{t('inspectList.quickStartInspection')}</Text>
       </TouchableOpacity>
 
       {/* 分隔线 */}
       <View style={styles.divider}>
         <View style={styles.dividerLine} />
-        <Text style={styles.dividerText}>或从列表选择</Text>
+        <Text style={styles.dividerText}>{t('inspectList.orSelectFromList')}</Text>
         <View style={styles.dividerLine} />
       </View>
 
       {/* 列表标题 */}
       <View style={styles.listHeader}>
-        <Text style={styles.listTitle}>待检批次</Text>
-        <Text style={styles.listCount}>{totalCount}个</Text>
+        <Text style={styles.listTitle}>{t('inspectList.pendingBatches')}</Text>
+        <Text style={styles.listCount}>{t('inspectList.count', { count: totalCount })}</Text>
       </View>
 
       {/* 批次列表 */}
@@ -206,7 +206,7 @@ export default function QIInspectListScreen() {
         {loading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={QI_COLORS.primary} />
-            <Text style={styles.loadingText}>加载中...</Text>
+            <Text style={styles.loadingText}>{t('common.loading')}</Text>
           </View>
         ) : (
           <FlatList
@@ -241,7 +241,7 @@ export default function QIInspectListScreen() {
             screen: 'AIChat',
             params: {
               entityType: 'QUALITY_CHECK',
-              initialMessage: `分析当前质检列表 (合格率 / 不合格趋势)${formatSummaryForAI(summary)}`,
+              initialMessage: t('inspectList.aiAnalyzePrompt', { summary: formatSummaryForAI(summary) }),
             },
           }))
         }

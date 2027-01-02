@@ -10,6 +10,7 @@ import { Button, TouchableRipple } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 
 import { appAlert } from '../../components/ui/AppDialog';
 import { processTimeLimitApi, type ProcessTimeLimitDecision } from '../../services/api/processTimeLimitApi';
@@ -36,6 +37,7 @@ type Nav = NativeStackNavigationProp<QualityInspectorStackParamList>;
 type Route = RouteProp<QualityInspectorStackParamList, 'QITimeoutDecision'>;
 
 export default function QITimeoutDecisionScreen() {
+  const { t } = useTranslation('quality');
   const navigation = useNavigation<Nav>();
   const { event } = useRoute<Route>().params;
   const user = useAuthStore((s) => s.user);
@@ -47,7 +49,7 @@ export default function QITimeoutDecisionScreen() {
   const [conclusion, setConclusion] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const batch = event.batchNumber || '批次号缺失';
+  const batch = event.batchNumber || t('timeout.batchMissing');
   const blocked = submitBlockedReason(decision, conclusion);
   const consequence = decisionConsequence(event, decision);
 
@@ -58,8 +60,8 @@ export default function QITimeoutDecisionScreen() {
     setSubmitting(true);
     try {
       const res = await processTimeLimitApi.decide(event.id, { decision, conclusion: conclusion.trim() }, factoryId);
-      if (!res?.success) throw new Error(res?.message || '处置没有成功');
-      appAlert(`${res.message || '已处置'} ${event.batchNumber ?? ''}`.trim(), undefined, [{ text: '好', onPress: goBackToList }]);
+      if (!res?.success) throw new Error(res?.message || t('timeout.decisionFailed'));
+      appAlert(`${res.message || t('timeout.decisionSuccess')} ${event.batchNumber ?? ''}`.trim(), undefined, [{ text: t('timeout.ok'), onPress: goBackToList }]);
     } catch (e) {
       // 别人已经处置过: 这条不在待处置清单里了, 留在表单上只会再失败一次 (UX T4)
       let stillOpen = true;
@@ -70,9 +72,9 @@ export default function QITimeoutDecisionScreen() {
         stillOpen = true;
       }
       appAlert(
-        '处置没有提交成功',
-        `${getErrorMsg(e)}${stillOpen ? '\n\n你选的内容还在，确认后可以再提交。' : '\n\n这条已经被处理过了，返回清单查看最新情况。'}`,
-        stillOpen ? undefined : [{ text: '返回清单', onPress: goBackToList }],
+        t('timeout.submitFailedTitle'),
+        `${getErrorMsg(e)}${stillOpen ? t('timeout.stillOpenSuffix') : t('timeout.alreadyHandledSuffix')}`,
+        stillOpen ? undefined : [{ text: t('timeout.backToList'), onPress: goBackToList }],
       );
     } finally {
       setSubmitting(false);
@@ -82,11 +84,16 @@ export default function QITimeoutDecisionScreen() {
   const onSubmit = () => {
     if (!decision || blocked) return;
     appAlert(
-      `${decisionLabel(decision)} — ${batch}`,
-      `工序：${event.processName || '—'}\n超时数量：${timeoutQuantity(event)}\n${consequence}\n复检结论：${conclusion.trim()}`,
+      t('timeout.confirmTitle', { label: decisionLabel(decision), batch }),
+      t('timeout.confirmBody', {
+        process: event.processName || '—',
+        quantity: timeoutQuantity(event),
+        consequence,
+        conclusion: conclusion.trim(),
+      }),
       [
-        { text: '再看看', style: 'cancel' },
-        { text: `确认${decisionLabel(decision)}`, style: decision === 'REJECTED' ? 'destructive' : 'default', onPress: () => { void doSubmit(); } },
+        { text: t('timeout.lookAgain'), style: 'cancel' },
+        { text: t('timeout.confirmDecision', { label: decisionLabel(decision) }), style: decision === 'REJECTED' ? 'destructive' : 'default', onPress: () => { void doSubmit(); } },
       ],
     );
   };
@@ -95,10 +102,10 @@ export default function QITimeoutDecisionScreen() {
     <ScrollView style={shared.screen} contentContainerStyle={shared.content} keyboardShouldPersistTaps="handled" testID="qi-timeout-decision-screen">
       <View style={[shared.card, styles.headCard]}>
         <Text style={shared.cardTitle}>{batch}</Text>
-        <Text style={shared.cardSub}>工序：{event.processName || '—'} · 时限 {formatDuration(event.limitMinutes)}</Text>
-        <Text style={shared.cardSub}>起算：{startText(event)}</Text>
-        <Text style={shared.cardSub}>截止：{formatBackendTime(event.deadlineAt)} · 已超时 {overdueText(event, openedAt)}</Text>
-        <Text style={[shared.cardSub, styles.qty]}>超时数量：{timeoutQuantity(event)}</Text>
+        <Text style={shared.cardSub}>{t('timeout.processLimitLine', { process: event.processName || '—', limit: formatDuration(event.limitMinutes) })}</Text>
+        <Text style={shared.cardSub}>{t('timeout.startLine', { start: startText(event) })}</Text>
+        <Text style={shared.cardSub}>{t('timeout.deadlineOverdueLine', { deadline: formatBackendTime(event.deadlineAt), overdue: overdueText(event, openedAt) })}</Text>
+        <Text style={[shared.cardSub, styles.qty]}>{t('timeout.timeoutQtyLine', { quantity: timeoutQuantity(event) })}</Text>
         {recordKindText(event) ? (
           <Text style={shared.cardSub} testID="timeout-record-kind">{recordKindText(event)}</Text>
         ) : null}
@@ -106,11 +113,11 @@ export default function QITimeoutDecisionScreen() {
 
       {!canDecide ? (
         <View style={[shared.card, styles.warnCard]} testID="qi-timeout-decision-readonly">
-          <Text style={styles.warnText}>你的账号只能查看。复检放行或判不合格需要质检写权限，请联系质量负责人开通。</Text>
+          <Text style={styles.warnText}>{t('timeout.readOnlyHintDecision')}</Text>
         </View>
       ) : (
         <>
-          <Text style={shared.sectionTitle}>1. 处置结果</Text>
+          <Text style={shared.sectionTitle}>{t('timeout.stepDecision')}</Text>
           <View style={styles.choiceRow}>
             {(['RELEASED', 'REJECTED'] as const).map((d) => {
               const active = decision === d;
@@ -140,7 +147,7 @@ export default function QITimeoutDecisionScreen() {
 
           {decision && (
             <>
-              <Text style={shared.sectionTitle}>2. 复检结论（必填）</Text>
+              <Text style={shared.sectionTitle}>{t('timeout.stepConclusion')}</Text>
               <View style={styles.chips}>
                 {presetsFor(decision).map((p) => (
                   <TouchableRipple
@@ -158,7 +165,7 @@ export default function QITimeoutDecisionScreen() {
                 style={styles.input}
                 value={conclusion}
                 onChangeText={setConclusion}
-                placeholder="例如：感官正常，中心温度复测 4℃ 合格"
+                placeholder={String(t('timeout.conclusionPlaceholder'))}
                 maxLength={2000}
                 multiline
                 testID="qi-timeout-conclusion"
@@ -176,7 +183,7 @@ export default function QITimeoutDecisionScreen() {
             onPress={onSubmit}
             testID="qi-timeout-submit"
           >
-            {decision ? `确认${decisionLabel(decision)}` : '确认处置'}
+            {String(decision ? t('timeout.confirmDecision', { label: decisionLabel(decision) }) : t('timeout.confirmGeneric'))}
           </Button>
           {blocked ? <Text style={[shared.note, { textAlign: 'center', marginTop: 8 }]} testID="qi-timeout-blocked-reason">{blocked}</Text> : null}
         </>

@@ -157,12 +157,12 @@ export default function QIRecordsScreen() {
               「该历史记录未保存分类评分；页面不会用 0 分伪造明细」。
               ⇒ 列表跟它一致: 没存过就显示「—」, ⛔ 不要用 0 冒充一个分数。 */}
           <Text style={styles.detailText}>
-            {item.scoreDetailsRecorded ? `${item.totalScore}分` : '—'}
+            {item.scoreDetailsRecorded ? t('records.scoreWithUnit', { score: item.totalScore }) : '—'}
           </Text>
         </View>
         <View style={styles.detailItem}>
           <Ionicons name="layers" size={14} color={QI_COLORS.textSecondary} />
-          <Text style={styles.detailText}>{item.sampleSize}件</Text>
+          <Text style={styles.detailText}>{t('records.sampleSizeWithUnit', { count: item.sampleSize })}</Text>
         </View>
         <View style={styles.detailItem}>
           <Ionicons name="person" size={14} color={QI_COLORS.textSecondary} />

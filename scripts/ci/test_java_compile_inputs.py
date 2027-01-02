@@ -79,6 +79,51 @@ def test_worker_checks_before_restore(name):
     assert 'restore "$RUNNER_TEMP/java-classes/classes.zip" "$BYTECODE_DIGEST"' in script
 
 
+@pytest.mark.parametrize("case", ["valid", "missing", "corrupt", "wrong-major", "missing-vector"])
+def test_pg_runtime_only_publishes_verified_files(tmp_path, case):
+    steps = JOBS["postgres-reversal-concurrency-shard"]["steps"]
+    fetch, verify = steps[-4:-2]
+    assert "runner.environment == 'github-hosted'" in fetch["if"]
+    assert "github.run_attempt == '1'" in fetch["if"]
+    assert "needs.pg-runtime.outputs.artifact" in fetch["with"]["artifact-ids"]
+    assert fetch["continue-on-error"] and verify["continue-on-error"]
+    assert verify["if"] == "steps.pgfiles.outcome == 'success'"
+    assert "needs.pg-runtime.outputs.checksum" in verify["env"]["PG_DIGEST"]
+    # Stub extraction only. The actual workflow validates the digest and tools.
+    setup = """
+set -eu
+RUNNER_TEMP=$PWD GITHUB_ENV=$PWD/exports GITHUB_RUN_ID=42
+mkdir pg-download
+file=pg-download/pg13.tar.zst
+echo data > "$file"
+PG_DIGEST=$(sha256sum "$file" | cut -d' ' -f1)
+case "$1" in
+    corrupt) echo changed >> "$file" ;;
+    missing) PG_DIGEST= ;;
+esac
+scenario=$1
+tar() {
+    echo extracted > marker
+    tools=$prefix/lib/postgresql/13/bin
+    mkdir -p "$tools" "$prefix/share/postgresql/13/extension" "$prefix/lib/postgresql/13/lib"
+    touch "$prefix/share/postgresql/13/extension/vector.control"
+    if [[ $scenario != missing-vector ]]; then touch "$prefix/lib/postgresql/13/lib/vector.so"; fi
+    version=13.23
+    if [[ $scenario == wrong-major ]]; then version=17.0; fi
+    for cmd in postgres initdb psql pg_ctl createdb; do
+        printf '#!/bin/bash\\necho "postgres (PostgreSQL) %s"\\n' "$version" > "$tools/$cmd"
+        chmod +x "$tools/$cmd"
+    done
+}
+"""
+    shell = shutil.which("bash")
+    assert shell
+    proc = subprocess.run([shell, "-c", setup + verify["run"], "runtime", case], cwd=tmp_path)
+    assert (proc.returncode == 0) == (case == "valid")
+    assert (tmp_path / "marker").exists() == (case not in {"corrupt", "missing"})
+    assert (tmp_path / "exports").exists() == (case == "valid")
+
+
 @pytest.mark.parametrize("shard,runner,restored,exit_code,publish", [
     (0, "github-hosted", False, 0, True),
     (0, "github-hosted", False, 7, False),

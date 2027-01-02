@@ -463,10 +463,46 @@ jobs:
           fi
           exit "$rc"
 
+  # One native PG13 install in parallel with javac. Only the runtime travels,
+  # never a data directory. Each worker still runs initdb on an isolated port.
+  pg-runtime:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.run != 'false' && github.event.label.name != 'java-full-ready' && github.run_attempt == '1' && vars.CI_RUNNER_ALL_MINI != '1' && vars.CI_RUNNER_JAVA_MINI != '1' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ${{ (vars.CI_RUNNER_ALL_MINI == '1' && github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted')) && 'cretas-mini' || 'ubuntu-latest' }}
+    timeout-minutes: 2
+    continue-on-error: true
+    outputs:
+      artifact: ${{ steps.publish.outputs.artifact-id }}
+      checksum: ${{ steps.pack.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /scripts/ci/run-with-test-postgres.sh
+      - name: Install PostgreSQL and verify pgvector
+        env:
+          CRETAS_CI_PG_MAJOR: '13'
+        run: |
+          bash scripts/ci/run-with-test-postgres.sh bash -ec 'psql "$SMARTBI_PG_DSN" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION vector"'
+      - id: pack
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/pg13.tar.zst"
+          tar --zstd -C /usr -cf "$archive" lib/postgresql/13 share/postgresql/13
+          echo "checksum=$(sha256sum "$archive" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - id: publish
+        uses: actions/upload-artifact@v4
+        with:
+          name: pg13-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pg13.tar.zst
+          retention-days: 1
+          compression-level: 0
+
   # Only the label event reuses the existing PR checks. A synchronize
   # with the label retained must still run PostgreSQL on the new merge tree.
   postgres-reversal-concurrency-shard:
-    needs: [changes, shared-bytecode]
+    needs: [changes, shared-bytecode, pg-runtime]
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.run != 'false' && github.event.label.name != 'java-full-ready' }}
     name: postgres-reversal-concurrency-shard (${{ matrix.shard }}/22)
     # 2026-11-18 (Steve 撤销「公开仓库禁自建 runner」, 前提实测更快): 本仓库分支的 PR 和合并队列跑在
@@ -640,6 +676,35 @@ jobs:
           else
             echo "::notice::Bytecode unavailable or stale, using full Maven test"
           fi
+
+      - name: Fetch same-run PostgreSQL runtime
+        id: pgfiles
+        if: ${{ github.run_attempt == '1' && runner.environment == 'github-hosted' && needs.pg-runtime.outputs.artifact != '' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.pg-runtime.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/pg-download
+      - name: Verify PostgreSQL runtime or keep native install
+        if: steps.pgfiles.outcome == 'success'
+        continue-on-error: true
+        env:
+          PG_DIGEST: ${{ needs.pg-runtime.outputs.checksum }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/pg-download/pg13.tar.zst"
+          [[ "$PG_DIGEST" =~ ^[0-9a-f]{64}$ && "$(sha256sum "$archive" | cut -d' ' -f1)" == "$PG_DIGEST" ]]
+          prefix=$(mktemp -d "$RUNNER_TEMP/pg-bin.XXXXXX")
+          tar --zstd --no-same-owner --no-same-permissions -xf "$archive" -C "$prefix"
+          bin="$prefix/lib/postgresql/13/bin"
+          for tool in postgres initdb psql pg_ctl createdb; do "$bin/$tool" --version; done
+          [[ "$("$bin/postgres" --version)" == "postgres (PostgreSQL) 13."* ]]
+          test -f "$prefix/share/postgresql/13/extension/vector.control"
+          test -f "$prefix/lib/postgresql/13/lib/vector.so"
+          echo "CRETAS_CI_PG_BIN=$bin" >> "$GITHUB_ENV"
+          echo "PG_RUNTIME_HIT run=$GITHUB_RUN_ID"
 
       - name: Prove PostgreSQL-only workflow and correction invariants
         working-directory: backend/java/cretas-api

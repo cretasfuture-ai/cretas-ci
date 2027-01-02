@@ -167,6 +167,26 @@ public class FactoryEntityResolver {
         return new ReadCatalog(EntityKind.CUSTOMER, entries, source);
     }
 
+    /** Only recover a single literal full name. The tool still disambiguates employees sharing that name. */
+    public Optional<String> mentionedEmployeeName(String factoryId, String input) {
+        if (factoryId == null || factoryId.isBlank() || input == null || input.isBlank()) {
+            return Optional.empty();
+        }
+        var entries = new LinkedHashMap<String, List<Candidate>>();
+        var source = rows(factoryId, EntityKind.EMPLOYEE);
+        for (Object[] raw : source) {
+            Candidate employee = row(EntityKind.EMPLOYEE, raw).candidate();
+            if (fullKey(employee.name()).length() >= MIN_CONTAINS) {
+                addReadName(entries, employee.name(), employee);
+            }
+        }
+        var mentions = new ReadCatalog(EntityKind.EMPLOYEE, entries, source).mentioned(input);
+        if (mentions.size() != 1) return Optional.empty();
+        var names = mentions.getFirst().matches().stream().map(Candidate::name)
+                .map(String::strip).filter(input::contains).distinct().toList();
+        return names.size() == 1 ? Optional.of(names.getFirst()) : Optional.empty();
+    }
+
     /** Material master data is factory-wide. Batch records are scoped separately by the batch service. */
     public ReadCatalog materialReadCatalog(String factoryId) {
         if (factoryId == null || factoryId.isBlank()) {

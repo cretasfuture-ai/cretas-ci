@@ -45,7 +45,7 @@ const emit = defineEmits<{
 
 const hasActions = computed(() => props.actions.length > 0);
 
-function handleCommand(cmd: string | number | object) {
+function handleCommand(cmd: unknown) {
   if (cmd === '__ai__') {
     emit('ai-trigger');
     return;

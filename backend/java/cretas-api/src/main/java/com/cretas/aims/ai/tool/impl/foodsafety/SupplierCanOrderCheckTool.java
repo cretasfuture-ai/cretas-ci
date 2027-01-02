@@ -177,15 +177,17 @@ public class SupplierCanOrderCheckTool extends AbstractBusinessTool {
             }
         }
         if (supOpt.isEmpty()) {
+            String displaySupplier = (supplierName != null && !supplierName.isBlank()) ? supplierName
+                    : (supplierId != null && !supplierId.isBlank() ? supplierId : "未知");
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("canOrder", false);
             data.put("supplierId", supplierId);
-            data.put("supplierName", null);
+            data.put("supplierName", supplierName);
             data.put("reason", "SUPPLIER_NOT_FOUND");
             data.put("severity", "BLOCKING");
             data.put("actionHint", "/quality/supplier-qualifications");
             return buildSimpleResult(
-                    String.format("⛔ 供应商 %s 不存在, 无法下单", supplierId), data);
+                    String.format("⛔ 供应商 %s 不存在, 无法下单", displaySupplier), data);
         }
         Supplier sup = supOpt.get();
 

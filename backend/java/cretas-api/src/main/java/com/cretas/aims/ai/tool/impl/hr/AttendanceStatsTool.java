@@ -102,7 +102,7 @@ public class AttendanceStatsTool extends AbstractBusinessTool {
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
         String userIdParam = getString(params, "userId");
         Long userId = (userIdParam != null && !userIdParam.isEmpty())
-                ? Long.parseLong(userIdParam) : getLong(context, "userId");
+                ? Long.valueOf(userIdParam) : getLong(context, "userId");
 
         String period = getString(params, "period", "MONTH");
         String startDateStr = getString(params, "startDate");

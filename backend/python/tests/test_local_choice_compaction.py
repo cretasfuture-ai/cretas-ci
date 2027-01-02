@@ -107,6 +107,7 @@ def test_local_labels_capture_tool_direction_and_suggested_replenishment():
         ("MATERIAL_LOW_STOCK_ALERT", "STOCK_ALERT", "LINEAGE_QUERY", "BATCH_TRACE_BY_CUSTOMER")
     ])
     assert "安全库存" in stock and "建议补货数量" not in stock
+    assert "实际余量" in stock and "不提供补货建议或概念解释" in stock
     assert "建议补货数量" in buy
     assert "原料批次" in forward and "下游生产批次" in forward
     assert "反查生产批次" in reverse
@@ -149,6 +150,7 @@ def test_local_inventory_labels_preserve_batch_filter_capability():
     finished, materials = d._local_labels(ROWS[1:3])
     assert "全厂" in finished and "不支持指定品名或批号" in finished
     assert "按批次号或品名" in materials and "原料入库批次列表" in materials
+    assert "库存金额排名仅限全厂" in materials
 
 
 def test_local_scopes_describe_actual_operations_with_empty_catalog_text():

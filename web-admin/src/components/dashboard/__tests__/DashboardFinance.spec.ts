@@ -3,6 +3,7 @@ import ElementPlus from 'element-plus';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { get } from '@/api/request';
 import DashboardFinance from '../DashboardFinance.vue';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 vi.mock('@/api/request', () => ({ get: vi.fn() }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'F006' }) }));
@@ -26,7 +27,7 @@ it.each([
       ],
     },
   });
-  const wrapper = mount(DashboardFinance, { global: { plugins: [ElementPlus] } });
+  const wrapper = mount(DashboardFinance, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   await flushPromises();
   expect(get).toHaveBeenCalledWith('/F006/smart-bi/analysis/finance', expect.objectContaining({
     params: expect.objectContaining({ analysisType: 'profit' }),
@@ -49,7 +50,7 @@ it.each([
       metrics: ['GROSS_PROFIT', 'GROSS_MARGIN', 'ROI'].map(metricCode => ({ metricCode, value })),
     },
   });
-  const wrapper = mount(DashboardFinance, { global: { plugins: [ElementPlus] } });
+  const wrapper = mount(DashboardFinance, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   await flushPromises();
   expect(wrapper.findAll('.stat-value').map(el => el.text().replace(/\s+/g, ' '))).toEqual(expected);
   if (!points.length) expect(wrapper.get('.revenue-overview').text()).toContain('暂无本月收支数据');
@@ -69,7 +70,7 @@ it.each([false, true])('shows the excluded month only when amounts are visible (
       metrics: [{ metricCode: 'GROSS_PROFIT', value: 10000 }],
     },
   });
-  const wrapper = mount(DashboardFinance, { global: { plugins: [ElementPlus] } });
+  const wrapper = mount(DashboardFinance, { global: { plugins: [ElementPlus], stubs: nuxtPilotStubs } });
   await flushPromises();
   const note = wrapper.find('[data-testid="cost-only-periods-note"]');
   expect(note.exists()).toBe(!hidden);

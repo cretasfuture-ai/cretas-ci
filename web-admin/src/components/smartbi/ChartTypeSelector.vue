@@ -6,6 +6,10 @@
  */
 import { computed } from 'vue';
 import { Switch, Refresh } from '@element-plus/icons-vue';
+import {
+  CompatButton, CompatDropdown, CompatDropdownItem, CompatDropdownMenu,
+  CompatIcon, CompatTooltip,
+} from '@/components/compat';
 
 interface Props {
   currentType: string;
@@ -79,35 +83,37 @@ const currentLabel = computed(() => {
   return found ? `${found.icon} ${found.label}` : props.currentType;
 });
 
-function handleCommand(chartType: string) {
-  emit('switchType', chartType);
+function handleCommand(chartType: unknown) {
+  if (typeof chartType === 'string') {
+    emit('switchType', chartType);
+  }
 }
 </script>
 
 <template>
   <div class="chart-type-selector">
-    <el-dropdown trigger="click" @command="handleCommand" :disabled="loading">
-      <el-button size="small" :loading="loading" class="selector-btn">
-        <el-icon><Switch /></el-icon>
-      </el-button>
+    <CompatDropdown trigger="click" @command="handleCommand" :disabled="loading">
+      <CompatButton size="small" :loading="loading" class="selector-btn">
+        <CompatIcon><Switch /></CompatIcon>
+      </CompatButton>
       <template #dropdown>
-        <el-dropdown-menu>
-          <el-dropdown-item disabled class="current-type-hint">
+        <CompatDropdownMenu>
+          <CompatDropdownItem disabled class="current-type-hint">
             当前: {{ currentLabel }}
-          </el-dropdown-item>
-          <el-dropdown-item divided v-for="ct in availableTypes" :key="ct.type" :command="ct.type">
+          </CompatDropdownItem>
+          <CompatDropdownItem divided v-for="ct in availableTypes" :key="ct.type" :command="ct.type">
             <span class="type-icon">{{ ct.icon }}</span>
             <span class="type-label">{{ ct.label }}</span>
-          </el-dropdown-item>
-          <el-dropdown-item v-if="availableTypes.length === 0" disabled>
+          </CompatDropdownItem>
+          <CompatDropdownItem v-if="availableTypes.length === 0" disabled>
             无可切换类型
-          </el-dropdown-item>
-        </el-dropdown-menu>
+          </CompatDropdownItem>
+        </CompatDropdownMenu>
       </template>
-    </el-dropdown>
-    <el-tooltip content="换一种图表" placement="top">
-      <el-button size="small" :icon="Refresh" circle class="refresh-btn" :loading="loading" @click="$emit('refresh')" />
-    </el-tooltip>
+    </CompatDropdown>
+    <CompatTooltip content="换一种图表" placement="top">
+      <CompatButton size="small" :icon="Refresh" circle class="refresh-btn" :loading="loading" @click="$emit('refresh')" />
+    </CompatTooltip>
   </div>
 </template>
 

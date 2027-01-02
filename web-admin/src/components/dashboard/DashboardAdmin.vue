@@ -340,7 +340,7 @@ function navigateTo(route: string) {
       <div class="welcome-info">
         <h1>{{ t('common.homeDash.welcome', { name: authStore.user?.fullName || authStore.user?.username }) }}</h1>
         <p>
-          <CompatTag type="danger" size="small">{{ t('common.homeDash.superAdmin') }}</CompatTag>
+          <CompatTag type="danger" size="small" class="welcome-role-tag">{{ t('common.homeDash.superAdmin') }}</CompatTag>
           <span class="factory-info">{{ t('common.homeDash.factoryLabel', { id: factoryId }) }}</span>
         </p>
       </div>
@@ -544,6 +544,14 @@ function navigateTo(route: string) {
   background: #073479;
   &::before, &::after { display: none; }
   .welcome-info p { color: rgba(255, 255, 255, 0.88); }
+  .welcome-role-tag {
+    background: rgba(255, 255, 255, 0.94);
+    color: #c4362c;
+    border-radius: 6px;
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+    --tw-ring-color: rgba(255, 255, 255, 0.85);
+  }
 }
 .welcome-art {
   position: absolute;

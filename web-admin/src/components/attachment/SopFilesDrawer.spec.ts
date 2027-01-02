@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import ElementPlus, { ElMessageBox } from 'element-plus';
 import SopFilesDrawer from './SopFilesDrawer.vue';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { canManageProcessSop } from './sopPermissions';
 import {
   listAttachments, deleteAttachment, getAttachmentDownloadUrl, checkSopFile, type Attachment,
@@ -29,7 +30,7 @@ function att(id: string, fileName: string, fileType = 'application/pdf'): Attach
 function mountDrawer(canWrite: boolean) {
   return mount(SopFilesDrawer, {
     props: { modelValue: true, entityType: 'WORK_PROCESS', entityId: 'wp-1', targetName: '切片', canWrite, factoryId: 'F1' },
-    global: { plugins: [ElementPlus] },
+    global: { plugins: [ElementPlus], stubs: nuxtPilotStubs },
     attachTo: document.body,
   });
 }

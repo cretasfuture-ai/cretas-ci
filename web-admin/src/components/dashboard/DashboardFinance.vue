@@ -14,6 +14,9 @@ import { Money, TrendCharts, Coin, Document } from '@element-plus/icons-vue';
 import { toDateString } from '@/utils/dateFormat';
 import { i18n } from '@/i18n';
 import { summarizeProfitAnalysis, type ProfitAnalysisSummary } from '@/utils/financeProfitSummary';
+import {
+  CompatAlert, CompatButton, CompatCol, CompatEmpty, CompatIcon, CompatRow, CompatTag,
+} from '@/components/compat';
 
 const { t } = i18n.global;
 
@@ -134,30 +137,30 @@ function navigateTo(route: string) {
       <div class="welcome-info">
         <h1>欢迎回来，{{ authStore.user?.fullName || authStore.user?.username }}</h1>
         <p>
-          <el-tag type="danger" size="small">财务经理</el-tag>
-          <el-tag type="info" size="small" class="web-tag">Web 专属</el-tag>
+          <CompatTag type="danger" size="small">财务经理</CompatTag>
+          <CompatTag type="info" size="small" class="web-tag">Web 专属</CompatTag>
           <span class="factory-info">工厂: {{ factoryId }}</span>
         </p>
       </div>
       <div class="ai-entry">
-        <el-button type="primary" @click="navigateTo('/smart-bi/finance?tab=cost')">
-          <el-icon><TrendCharts /></el-icon>
+        <CompatButton type="primary" @click="navigateTo('/smart-bi/finance?tab=cost')">
+          <CompatIcon><TrendCharts /></CompatIcon>
           AI 成本分析
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <!-- 错误提示 -->
-    <el-alert v-if="loadError" :title="loadError" type="warning" show-icon :closable="false" style="margin-bottom: 16px">
+    <CompatAlert v-if="loadError" :title="loadError" type="warning" show-icon :closable="false" style="margin-bottom: 16px">
       <template #default>
-        <el-button type="primary" link @click="loadFinanceData()">重试</el-button>
+        <CompatButton type="primary" link @click="loadFinanceData()">重试</CompatButton>
         <span style="margin-left: 8px; color: #909399;">或前往</span>
-        <el-button type="primary" link @click="navigateTo('/smart-bi/finance')">财务分析</el-button>
+        <CompatButton type="primary" link @click="navigateTo('/smart-bi/finance')">财务分析</CompatButton>
         <span style="color: #909399;">查看详情</span>
       </template>
-    </el-alert>
+    </CompatAlert>
 
-    <el-alert
+    <CompatAlert
       v-if="amountsHidden"
       type="info"
       :closable="false"
@@ -167,7 +170,7 @@ function navigateTo(route: string) {
       :title="t('common.dashboard.amountsHidden')"
     />
 
-    <el-alert
+    <CompatAlert
       v-if="costOnlyPeriods.length"
       type="warning"
       :closable="false"
@@ -178,9 +181,9 @@ function navigateTo(route: string) {
     />
 
     <!-- 统计卡片 -->
-    <el-row :gutter="20" class="stat-cards">
-      <el-col v-for="card in statCards" :key="card.title" :xs="24" :sm="12" :md="6">
-        <el-card class="stat-card" shadow="hover" @click="navigateTo(card.route)">
+    <CompatRow :gutter="20" class="stat-cards">
+      <CompatCol v-for="card in statCards" :key="card.title" :xs="24" :sm="12" :md="6">
+        <UCard class="stat-card" @click="navigateTo(card.route)">
           <div class="stat-content">
             <div class="stat-info">
               <span class="stat-title">{{ card.title }}</span>
@@ -192,16 +195,16 @@ function navigateTo(route: string) {
                 </template>
               </span>
             </div>
-            <el-icon class="stat-icon" :style="{ backgroundColor: card.color + '20', color: card.color }">
+            <CompatIcon class="stat-icon" :style="{ backgroundColor: card.color + '20', color: card.color }">
               <component :is="card.icon" />
-            </el-icon>
+            </CompatIcon>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 快捷操作 -->
-    <el-card class="quick-actions-card">
+    <UCard class="quick-actions-card">
       <template #header>
         <span>财务管理</span>
       </template>
@@ -213,33 +216,33 @@ function navigateTo(route: string) {
           @click="navigateTo(action.route)"
         >
           <div class="action-icon-wrapper">
-            <el-icon :size="32" :style="{ color: action.color }">
+            <CompatIcon :size="32" :style="{ color: action.color }">
               <component :is="action.icon" />
-            </el-icon>
-            <el-tag v-if="action.badge" type="danger" size="small" class="ai-badge">
+            </CompatIcon>
+            <CompatTag v-if="action.badge" type="danger" size="small" class="ai-badge">
               {{ action.badge }}
-            </el-tag>
+            </CompatTag>
           </div>
           <span>{{ action.title }}</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 财务概览 -->
-    <el-row :gutter="20">
-      <el-col :xs="24" :lg="12">
-        <el-card>
+    <CompatRow :gutter="20">
+      <CompatCol :xs="24" :lg="12">
+        <UCard>
           <template #header>
             <div class="card-header">
               <span>本月收支概览</span>
-              <el-button type="primary" link @click="navigateTo('/smart-bi/finance')">
+              <CompatButton type="primary" link @click="navigateTo('/smart-bi/finance')">
                 查看详情
-              </el-button>
+              </CompatButton>
             </div>
           </template>
           <div class="revenue-overview">
-            <el-empty v-if="amountsHidden" :description="t('common.dashboard.amountsHidden')" :image-size="80" />
-            <el-empty v-else-if="loadError || financeStats.totalRevenue === null" description="暂无本月收支数据" :image-size="80" />
+            <CompatEmpty v-if="amountsHidden" :description="t('common.dashboard.amountsHidden')" :image-size="80" />
+            <CompatEmpty v-else-if="loadError || financeStats.totalRevenue === null" description="暂无本月收支数据" :image-size="80" />
             <div v-else class="overview-chart">
               <div class="chart-bar revenue" :style="{ width: '100%' }">
                 <span class="label">收入</span>
@@ -255,28 +258,28 @@ function navigateTo(route: string) {
               </div>
             </div>
           </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="12">
-        <el-card>
+        </UCard>
+      </CompatCol>
+      <CompatCol :xs="24" :lg="12">
+        <UCard>
           <template #header>
             <div class="card-header">
               <span>AI 成本分析</span>
-              <el-button type="primary" link @click="navigateTo('/smart-bi/finance?tab=cost')">
+              <CompatButton type="primary" link @click="navigateTo('/smart-bi/finance?tab=cost')">
                 开始分析
-              </el-button>
+              </CompatButton>
             </div>
           </template>
           <div class="ai-analysis-preview">
-            <el-icon :size="48" color="var(--cs-primary)"><TrendCharts /></el-icon>
+            <CompatIcon :size="48" color="var(--cs-primary)"><TrendCharts /></CompatIcon>
             <p>使用 AI 智能分析成本结构，获取优化建议</p>
-            <el-button type="primary" @click="navigateTo('/smart-bi/finance?tab=cost')">
+            <CompatButton type="primary" @click="navigateTo('/smart-bi/finance?tab=cost')">
               立即分析
-            </el-button>
+            </CompatButton>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
   </div>
 </template>
 

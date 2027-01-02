@@ -29,16 +29,16 @@ const disruption = {
 
 const global = {
   stubs: {
-    'el-dialog': { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
-    'el-radio-group': { emits: ['update:modelValue', 'change'], template: '<div><button data-testid="choose-quality" @click="$emit(\'update:modelValue\', \'quality\'); $emit(\'change\', \'quality\')">quality</button><slot /></div>' },
-    'el-radio-button': { template: '<span><slot /></span>' },
-    'el-button': { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
-    'el-alert': { template: '<div><slot /></div>' },
-    'el-table': { template: '<div><slot /></div>' },
-    'el-table-column': { template: '<span />' },
-    'el-input-number': { template: '<span />' },
-    'el-date-picker': { template: '<span />' },
-    'el-text': { template: '<span><slot /></span>' },
+    CompatDialog: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
+    CompatRadioGroup: { emits: ['update:modelValue', 'change'], template: '<div><button data-testid="choose-quality" @click="$emit(\'update:modelValue\', \'quality\'); $emit(\'change\', \'quality\')">quality</button><slot /></div>' },
+    CompatRadioButton: { template: '<span><slot /></span>' },
+    CompatButton: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
+    CompatAlert: { template: '<div><slot /></div>' },
+    CompatTable: { template: '<div><slot /></div>' },
+    CompatTableColumn: { template: '<span />' },
+    CompatInputNumber: { template: '<span />' },
+    CompatDatePicker: { template: '<span />' },
+    CompatText: { template: '<span><slot /></span>' },
   },
 }
 

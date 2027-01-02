@@ -7,6 +7,9 @@
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
 import echarts from '@/utils/echarts';
 import type { EChartsOption, ECharts } from 'echarts';
+import {
+  CompatEmpty, CompatRadioButton, CompatRadioGroup, CompatTable, CompatTableColumn, CompatTag,
+} from '@/components/compat';
 
 // Types
 export interface TrendDataPoint {
@@ -592,8 +595,10 @@ function handleResize() {
   });
 }
 
-function onGranularityChange(value: 'day' | 'week' | 'month') {
-  emit('granularityChange', value);
+function onGranularityChange(value: unknown) {
+  if (value === 'day' || value === 'week' || value === 'month') {
+    emit('granularityChange', value);
+  }
 }
 
 function onTableRowClick(row: TableRowData) {
@@ -671,31 +676,31 @@ defineExpose({
     <div v-if="title || showGranularity" class="chart-header">
       <h3 v-if="title">{{ title }}</h3>
       <div class="header-controls">
-        <el-tag v-if="showAnomalies && anomalyPoints.length > 0" type="warning" size="small">
+        <CompatTag v-if="showAnomalies && anomalyPoints.length > 0" type="warning" size="small">
           {{ anomalyPoints.length }} Anomaly Detected
-        </el-tag>
-        <el-radio-group
+        </CompatTag>
+        <CompatRadioGroup
           v-if="showGranularity"
           v-model="granularity"
           size="small"
           @change="onGranularityChange"
         >
-          <el-radio-button value="day">Day</el-radio-button>
-          <el-radio-button value="week">Week</el-radio-button>
-          <el-radio-button value="month">Month</el-radio-button>
-        </el-radio-group>
+          <CompatRadioButton value="day">Day</CompatRadioButton>
+          <CompatRadioButton value="week">Week</CompatRadioButton>
+          <CompatRadioButton value="month">Month</CompatRadioButton>
+        </CompatRadioGroup>
       </div>
     </div>
     <div class="chart-wrapper" :style="{ position: 'relative', width: '100%', height: height + 'px' }">
       <div ref="chartRef" role="img" :aria-label="title || '趋势图'" style="width: 100%; height: 100%"></div>
       <div v-if="!loading && series.length === 0" class="chart-empty">
-        <el-empty description="暂无数据" :image-size="80" />
+        <CompatEmpty description="暂无数据" :image-size="80" />
       </div>
     </div>
 
     <!-- Data Table -->
     <div v-if="showDataTable && tableData.length > 0" class="data-table-container">
-      <el-table
+      <CompatTable
         :data="tableData"
         :row-class-name="getTableRowClass"
         size="small"
@@ -703,27 +708,27 @@ defineExpose({
         stripe
         @row-click="onTableRowClick"
       >
-        <el-table-column prop="period" label="Period" sortable width="120" />
-        <el-table-column prop="value" label="Value" sortable align="right">
+        <CompatTableColumn prop="period" label="Period" width="120" />
+        <CompatTableColumn prop="value" label="Value" align="right">
           <template #default="{ row }">
             {{ formatValue(row.value) }}
           </template>
-        </el-table-column>
-        <el-table-column prop="change" label="Change" sortable align="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="change" label="Change" align="right">
           <template #default="{ row }">
             <span :class="{ 'positive': row.change > 0, 'negative': row.change < 0 }">
               {{ formatChange(row.change) }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column prop="changePercent" label="Change %" sortable align="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="changePercent" label="Change %" align="right">
           <template #default="{ row }">
             <span :class="{ 'positive': row.change > 0, 'negative': row.change < 0 }">
               {{ row.changePercent }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column prop="yoyPercent" label="YoY %" sortable align="right">
+        </CompatTableColumn>
+        <CompatTableColumn prop="yoyPercent" label="YoY %" align="right">
           <template #default="{ row }">
             <span v-if="row.yoyPercent !== 'N/A'"
                   :class="{ 'positive': parseFloat(row.yoyPercent) > 0, 'negative': parseFloat(row.yoyPercent) < 0 }">
@@ -731,14 +736,14 @@ defineExpose({
             </span>
             <span v-else class="na-value">{{ row.yoyPercent }}</span>
           </template>
-        </el-table-column>
-        <el-table-column label="Status" width="80" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn label="Status" width="80" align="center">
           <template #default="{ row }">
-            <el-tag v-if="row.isAnomaly" type="danger" size="small">Anomaly</el-tag>
-            <el-tag v-else type="success" size="small">Normal</el-tag>
+            <CompatTag v-if="row.isAnomaly" type="danger" size="small">Anomaly</CompatTag>
+            <CompatTag v-else type="success" size="small">Normal</CompatTag>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
     </div>
   </div>
 </template>

@@ -11,6 +11,9 @@ import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 import { ElMessage } from 'element-plus';
 import { Box, Warning, Van, Document } from '@element-plus/icons-vue';
+import {
+  CompatButton, CompatCol, CompatEmpty, CompatIcon, CompatRow, CompatTag,
+} from '@/components/compat';
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -145,37 +148,37 @@ function navigateTo(route: string) {
       <div class="welcome-info">
         <h1>欢迎回来，{{ authStore.user?.fullName || authStore.user?.username }}</h1>
         <p>
-          <el-tag type="info" size="small">仓储经理</el-tag>
+          <CompatTag type="info" size="small">仓储经理</CompatTag>
           <span class="factory-info">工厂: {{ factoryId }}</span>
         </p>
       </div>
     </div>
 
     <!-- 统计卡片 -->
-    <el-row :gutter="20" class="stat-cards">
-      <el-col v-for="card in statCards" :key="card.title" :xs="24" :sm="12" :md="6">
-        <el-card class="stat-card" shadow="hover" @click="navigateTo(card.route)">
+    <CompatRow :gutter="20" class="stat-cards">
+      <CompatCol v-for="card in statCards" :key="card.title" :xs="24" :sm="12" :md="6">
+        <UCard class="stat-card" @click="navigateTo(card.route)">
           <div class="stat-content">
             <div class="stat-info">
               <span class="stat-title">
                 {{ card.title }}
-                <el-tag v-if="card.pending" size="small" type="info" effect="plain" style="margin-left: 6px;">数据待接入</el-tag>
+                <CompatTag v-if="card.pending" size="small" type="info" effect="plain" style="margin-left: 6px;">数据待接入</CompatTag>
               </span>
               <span class="stat-value" :style="{ color: card.color }">
                 {{ card.value }}
                 <small v-if="card.unit">{{ card.unit }}</small>
               </span>
             </div>
-            <el-icon class="stat-icon" :style="{ backgroundColor: card.color + '20', color: card.color }">
+            <CompatIcon class="stat-icon" :style="{ backgroundColor: card.color + '20', color: card.color }">
               <component :is="card.icon" />
-            </el-icon>
+            </CompatIcon>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 快捷操作 -->
-    <el-card class="quick-actions-card">
+    <UCard class="quick-actions-card">
       <template #header>
         <span>仓储管理</span>
       </template>
@@ -186,57 +189,57 @@ function navigateTo(route: string) {
           class="action-item"
           @click="navigateTo(action.route)"
         >
-          <el-icon :size="32" :style="{ color: action.color }">
+          <CompatIcon :size="32" :style="{ color: action.color }">
             <component :is="action.icon" />
-          </el-icon>
+          </CompatIcon>
           <span>{{ action.title }}</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 库存概览 -->
-    <el-row :gutter="20">
-      <el-col :xs="24" :lg="12">
-        <el-card>
+    <CompatRow :gutter="20">
+      <CompatCol :xs="24" :lg="12">
+        <UCard>
           <template #header>
             <div class="card-header">
               <span>库存预警</span>
-              <el-button type="primary" link @click="navigateTo('/warehouse/materials')">
+              <CompatButton type="primary" link @click="navigateTo('/warehouse/materials')">
                 查看详情
-              </el-button>
+              </CompatButton>
             </div>
           </template>
           <div class="warning-content">
-            <el-empty v-if="warehouseStats.inventoryAlerts === 0" description="暂无库存预警" />
+            <CompatEmpty v-if="warehouseStats.inventoryAlerts === 0" description="暂无库存预警" />
             <div v-else class="warning-info">
-              <el-icon :size="48" color="#f56c6c"><Warning /></el-icon>
+              <CompatIcon :size="48" color="#f56c6c"><Warning /></CompatIcon>
               <p>有 <strong>{{ warehouseStats.inventoryAlerts }}</strong> 项原材料库存不足</p>
-              <el-button type="danger" @click="navigateTo('/warehouse/materials')">
+              <CompatButton type="danger" @click="navigateTo('/warehouse/materials')">
                 立即处理
-              </el-button>
+              </CompatButton>
             </div>
           </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="12">
-        <el-card>
+        </UCard>
+      </CompatCol>
+      <CompatCol :xs="24" :lg="12">
+        <UCard>
           <template #header>
             <div class="card-header">
               <span>今日出入库</span>
-              <el-button type="primary" link @click="navigateTo('/warehouse/shipments')">
+              <CompatButton type="primary" link @click="navigateTo('/warehouse/shipments')">
                 查看详情
-              </el-button>
+              </CompatButton>
             </div>
           </template>
           <div class="io-stats">
-            <el-empty
+            <CompatEmpty
               v-if="warehouseStats.todayInbound === null && warehouseStats.todayOutbound === null"
               :image-size="60"
             >
               <template #description>
                 <div style="color: #909399; font-size: 13px;">出入库数据待接入</div>
               </template>
-            </el-empty>
+            </CompatEmpty>
             <template v-else>
               <div class="io-item inbound">
                 <span class="label">入库</span>
@@ -250,9 +253,9 @@ function navigateTo(route: string) {
               </div>
             </template>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
   </div>
 </template>
 

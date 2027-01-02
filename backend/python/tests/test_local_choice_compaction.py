@@ -98,3 +98,26 @@ def test_distinct_codes_and_compact_labels():
     assert "数量" in batch and "受影响客户" in full
     assert "期间" in stats and "必须指定批次号" in quality
     assert sum(map(len, labels)) < sum(len(d.intent_text(r)[:60]) for r in ROWS + d.SPECIAL_OPTIONS)
+
+
+def test_local_labels_capture_tool_direction_and_suggested_replenishment():
+    stock, buy, forward, reverse = d._local_labels([
+        {"intent_code": code} for code in
+        ("MATERIAL_LOW_STOCK_ALERT", "STOCK_ALERT", "LINEAGE_QUERY", "BATCH_TRACE_BY_CUSTOMER")
+    ])
+    assert "安全库存" in stock and "建议补货数量" not in stock
+    assert "建议补货数量" in buy
+    assert "原料批次" in forward and "下游生产批次" in forward
+    assert "反查生产批次" in reverse
+    chart, full = d._local_labels([
+        {"intent_code": "FINANCIAL_CHART_GENERATE"}, {"intent_code": "TRACE_FULL"}
+    ])
+    assert "毛利率趋势图" in chart and "出货客户" in full
+
+
+def test_short_preview_preserves_unique_codes_and_safe_exits():
+    rows = [{"intent_code": k, "intent_name": "同名", "description": "长" * 55 + k}
+            for k in ("LEFT", "RIGHT")]
+    left, right, none, clarify = d._local_labels(rows + d.SPECIAL_OPTIONS)
+    assert left.startswith("LEFT：") and right.startswith("RIGHT：")
+    assert [none, clarify] == [d.intent_text(r)[:60] for r in d.SPECIAL_OPTIONS]

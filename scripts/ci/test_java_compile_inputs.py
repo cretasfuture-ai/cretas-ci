@@ -82,6 +82,11 @@ def test_only_non_compiled_changes_can_reuse(tmp_path, monkeypatch):
     git("commit", "-qm", "base")
     tree = git("rev-parse", "HEAD^{tree}")
     checkout = JOBS["shared-bytecode"]["steps"][0]["with"]
+    jpa = yaml.safe_load((ROOT / ".github/workflows/jpa-gate-main.yml").read_text(encoding="utf8"))["jobs"]
+    compiler = jpa["shared-bytecode"]["steps"][0]["with"]
+    assert compiler["sparse-checkout-cone-mode"] is False
+    assert compiler["sparse-checkout"] == checkout["sparse-checkout"]
+    assert "sparse-checkout" not in jpa["jpa-shard"]["steps"][0]["with"]
     assert checkout["sparse-checkout-cone-mode"] is False
     git("sparse-checkout", "set", "--no-cone", "--stdin", stdin=checkout["sparse-checkout"])
     assert not any(Path(p).exists() for p in omitted + assets)

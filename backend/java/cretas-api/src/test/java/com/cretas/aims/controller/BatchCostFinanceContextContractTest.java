@@ -1,5 +1,6 @@
 package com.cretas.aims.controller;
 
+import com.cretas.aims.config.PriceSensitiveContextFilter;
 import com.cretas.aims.dto.user.UserDTO;
 import com.cretas.aims.dto.yield.OrderCostBreakdownDTO;
 import com.cretas.aims.entity.User;
@@ -12,6 +13,7 @@ import com.cretas.aims.security.PriceMaskResolver;
 import com.cretas.aims.security.AuthenticatedActor;
 import com.cretas.aims.security.AuthenticatedActorType;
 import com.cretas.aims.security.PriceFieldResponseAdvice;
+import com.cretas.aims.security.PriceSensitiveContext;
 import com.cretas.aims.dto.yield.BatchYieldDTO;
 import com.cretas.aims.dto.yield.StepYieldDTO;
 import com.cretas.aims.service.MobileService;
@@ -74,6 +76,14 @@ class BatchCostFinanceContextContractTest {
     @Autowired YieldReportService yieldService;
     @Autowired ProcessingService processing;
 
+    private MockMvc priceAwareMvc() {
+        // webAppContextSetup does not register the servlet filter that clears
+        // the advice's thread-local masking decision after each response.
+        return MockMvcBuilders.webAppContextSetup(context)
+                .addFilters(new PriceSensitiveContextFilter())
+                .build();
+    }
+
     private ProductionBatch pricedBatch() {
         var b = new ProductionBatch(); b.setBatchNumber("B1");
         b.setMaterialCost(BigDecimal.TEN); b.setLaborCost(BigDecimal.TEN); b.setEquipmentCost(BigDecimal.TEN);
@@ -89,7 +99,7 @@ class BatchCostFinanceContextContractTest {
         when(processing.getBatchDetail("F006", "15")).thenAnswer(i -> pricedBatch());
         when(processing.getBatches(eq("F006"), isNull(), isNull(), isNull(), any()))
                 .thenAnswer(i -> PageResponse.of(List.of(pricedBatch()), 1, 20, 1L));
-        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        var mvc = priceAwareMvc();
         for (boolean finance : List.of(false, true)) {
             when(permissions.hasPermission(user, "finance:read_write")).thenReturn(finance);
             for (String path : List.of("/batches", "/batches/15")) {
@@ -106,7 +116,7 @@ class BatchCostFinanceContextContractTest {
     }
 
     @Test void controllerUsesFinancePermissionForBatchAmounts() throws Exception {
-        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        MockMvc mvc = priceAwareMvc();
         User user = new User(); user.setId(7L); user.setFactoryId("F006");
         UserDTO dto = mock(UserDTO.class); when(dto.getId()).thenReturn(7L);
         when(mobile.getUserFromToken("token")).thenReturn(dto);
@@ -135,6 +145,8 @@ class BatchCostFinanceContextContractTest {
         when(permissions.hasPermission(user, "finance:read_write")).thenReturn(false);
         mvc.perform(get("/api/mobile/F006/production/batches/B1/cost-breakdown").header("Authorization", "Bearer token").requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.priceMasked").value(true));
+        assertFalse(PriceSensitiveContext.shouldHide("procurement:price:view"),
+                "The masked batch response must not affect the next request on this thread");
     }
 
     @Test void actualBreakdownMaskClearsEveryCostBucket() {
@@ -162,7 +174,7 @@ class BatchCostFinanceContextContractTest {
                 .totalLaborCost(new BigDecimal("52"))
                 .steps(List.of(StepYieldDTO.builder().laborCost(new BigDecimal("52"))
                         .stepCost(new BigDecimal("52")).totalWorkers(2).build())).build());
-        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        var mvc = priceAwareMvc();
         for (boolean price : List.of(true, false)) {
             when(permissions.hasPermission(user, "procurement:price:view")).thenReturn(price);
             when(permissions.hasPermission(user, "finance:read_write")).thenReturn(false);

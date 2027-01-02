@@ -62,6 +62,11 @@ on:
       - 'backend/java/cretas-api/src/test/java/**/*RepositoryQueryValidationTest.java'
       - 'backend/java/cretas-api/src/main/resources/db/**'
       - 'backend/java/cretas-api/pom.xml'
+      - '.github/workflows/jpa-gate-main.yml'
+      - 'scripts/ci/compile-java-classes.sh'
+      - 'scripts/ci/java-class-bundle.py'
+      - 'scripts/ci/shard-tests.py'
+      - 'scripts/ci/java-gate-shard-weights.txt'
   workflow_dispatch:
     inputs:
       simulate_result:
@@ -80,79 +85,138 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  jpa-gate:
-    name: JPA repository query startup gate
+  shared-bytecode:
     if: ${{ github.event.inputs.simulate_result == '' }}
-    # ⛔ 不要手工改这一行 —— 它由 `python scripts/ci/switch_ci_runner.py hosted|self-hosted`
-    #    统一切换(一次改全部已接入的工作流并断言各处一致)。
-    #    见 `.claude/rules/ci-runner-routing.md`。
-    runs-on: ubuntu-latest  # java-heavy-any: self-hosted 时要 8G runner, 可溢到 canada-mini
-    timeout-minutes: 25
-    env:
-      # 2026-11-10: 迁到托管 runner(#1149)后这里没给堆, surefire fork 用 JVM 默认堆, 自
-      # 2026-10-24 起 main 上每次都 `Java heap space`。与 java-gate-pr.yml 同一个接法:
-      # job env 给值, 下面 -DargLine 传给 fork(pom 里 <argLine>${argLine}</argLine>)。
-      # 2026-11-25 (B462): 12g 吃光 16GB 托管机 (近 40 次 11 红里 10 次是 runner 被关 / 卡死到超时)。
-      # 与 java-gate-pr.yml fast 分片同一修法: 上下文缓存限 8 个 + 非堆封顶, 堆 12g -> 6g。
-      CRETAS_JAVA_FORK_XMX: 6g
-
-    # 不起 Postgres 服务容器: 这些 *RepositoryQueryValidationTest 全部标注
-    # @ActiveProfiles("test") (33/33 实测), 走的是 H2 内存库。类注解优先级高于
-    # spring.profiles.active 系统属性, 所以起容器纯属白等 ~20s。
-    #
-    # ⚠️ 已知债务: 这道号称验证 JPA 查询的门禁, 验的不是生产用的数据库。仓库里已有
-    # application-pg-test.properties 但零使用, 切过去要改 33 个类的 @ActiveProfiles
-    # 且 Postgres 路径几乎未被验证 —— 单独立项处理, 不在本门禁的范围内。
-
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      tree: ${{ steps.compile.outputs.tree }}
+      jdk: ${{ steps.compile.outputs.jdk }}
+      checksum: ${{ steps.compile.outputs.checksum }}
+      selection: ${{ steps.compile.outputs.selection }}
+      artifact: ${{ steps.publish.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
-
+        with:
+          persist-credentials: false
+          # Same compiler inputs as Java Gate. All test workers keep full checkouts.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/models/
+            !/docs/
+            !/frontend/
+            !/platform/
+            !/prototypes/
+            !/tests/
+            !/web_test_images/
+            !/web-admin/src/
+            !/backend/python/**/*.py
+            /backend/python/common/**
       - uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
-          cache: 'maven'
-          cache-dependency-path: backend/java/cretas-api/pom.xml
-
-      # ⚠️ 2026-08-27: 原来这里是 `nproc` + `free -h` —— **两个都是 Linux 专有**,
-      #    在自建的 macOS runner 上直接 command not found, 整个 job 挂在
-      #    一个只负责打印的步骤上。接自建 runner 时这类命令是第一个绊子。
-      # ⇒ 改成两边都能跑的写法, 并且**不让它有能力弄红 job**(它只是报资源)。
-      - name: Report runner resources
-        continue-on-error: true
-        run: |
-          if command -v nproc >/dev/null 2>&1; then
-            echo "CPU cores: $(nproc)"
-          else
-            echo "CPU cores: $(sysctl -n hw.ncpu 2>/dev/null || echo unknown)"
-          fi
-          if command -v free >/dev/null 2>&1; then
-            free -h | head -2
-          else
-            echo "Memory: $(( $(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1024 / 1024 )) MB"
-          fi
-
-      - name: JPA repository query startup gate
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-gate-${{ hashFiles('backend/java/cretas-api/pom.xml') }}
+          restore-keys: maven-gate-
+      - id: compile
         working-directory: backend/java/cretas-api
-        timeout-minutes: 20  # 12g 实测 12 分钟(2026-11-10), 15 太紧
-        # ⚠️ 2026-08-27: `actions/setup-java` 只装 **JDK**, 不装 Maven。
-        #    托管的 ubuntu 镜像自带 mvn, 自建的 Mac 没有 ->
-        #    实测 `mvn: command not found` exit 127(JAVA_HOME 是对的, 只是没有 mvn)。
-        # ⇒ 有 mvn 就用 mvn(托管上行为逐字不变), 没有就落到仓里自带的
-        #    `./mvnw`(mode 755, 钉 Maven 3.9.6)。
-        # ⛔ 不无条件改用 ./mvnw —— 那会连托管上用的 Maven 版本一起换掉,
-        #    是一次没必要的行为改动。
+        env:
+          MAVEN_OPTS: -Xms2g -Xmx6g -XX:+UseParallelGC
         run: |
-          set -e
-          # 解析逻辑收在 scripts/ci/resolve-maven.sh 一处 —— java-artifact.yml
-          # 用的是同一个脚本。⛔ 不在两个 workflow 里各写一份(形态 D)。
-          MVN=$(bash "$GITHUB_WORKSPACE/scripts/ci/resolve-maven.sh")
-          echo "MVN_USED=$MVN"
-          "$MVN" -B test \
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" compile-inputs
+          bash "$GITHUB_WORKSPACE/scripts/ci/compile-java-classes.sh"
+          digest=$(python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" pack "$RUNNER_TEMP/classes.zip")
+          selection=$(python3 "$GITHUB_WORKSPACE/scripts/ci/shard-tests.py" --jpa | sha256sum)
+          echo "selection=${selection%% *}" >> "$GITHUB_OUTPUT"
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "jdk=$(javac -version)" >> "$GITHUB_OUTPUT"
+          echo "checksum=$digest" >> "$GITHUB_OUTPUT"
+      - id: publish
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: jpa-classes-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/classes.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  jpa-shard:
+    needs: shared-bytecode
+    name: JPA shard (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest  # java-heavy-any: self-hosted 时要 8G runner, 可溢到 canada-mini
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      CRETAS_JAVA_FORK_XMX: 6g
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-gate-${{ hashFiles('backend/java/cretas-api/pom.xml') }}
+          restore-keys: maven-gate-
+      - id: bytecode
+        if: ${{ github.run_attempt == '1' && needs.shared-bytecode.outputs.artifact != '' }}
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          name: jpa-classes-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/jpa-classes
+      - name: Run repository query validation tests
+        working-directory: backend/java/cretas-api
+        timeout-minutes: 20
+        env:
+          COMPILED_TREE: ${{ needs.shared-bytecode.outputs.tree }}
+          COMPILED_JDK: ${{ needs.shared-bytecode.outputs.jdk }}
+          BYTECODE_DIGEST: ${{ needs.shared-bytecode.outputs.checksum }}
+          SELECTION: ${{ needs.shared-bytecode.outputs.selection }}
+          MAVEN_OPTS: -Xmx2g
+        run: |
+          set -euo pipefail
+          ci="$GITHUB_WORKSPACE/scripts/ci"
+          if [[ "${{ steps.bytecode.outcome }}" == success &&
+                "$COMPILED_TREE" == "$(git rev-parse 'HEAD^{tree}')" &&
+                "$COMPILED_JDK" == "$(javac -version)" ]] &&
+             python3 "$ci/java-class-bundle.py" restore "$RUNNER_TEMP/jpa-classes/classes.zip" "$BYTECODE_DIGEST"; then
+            echo "JAVA_REUSE_HIT run=$GITHUB_RUN_ID tree=$COMPILED_TREE jdk=$COMPILED_JDK"
+          else
+            echo "::notice::Compiling locally for missing or stale JPA bytecode"
+            MAVEN_OPTS=-Xmx6g bash "$ci/compile-java-classes.sh"
+          fi
+          # Recompiled workers must partition the same full set as the producer.
+          selection=$(python3 "$ci/shard-tests.py" --jpa | sha256sum)
+          [[ "${selection%% *}" == "$SELECTION" ]]
+          TESTS=$(python3 "$ci/shard-tests.py" --jpa --shard "${{ matrix.shard }}" --shards ${{ strategy.job-total }})
+          echo "JPA_CLASSES=$TESTS"
+          MVN=$(bash "$ci/resolve-maven.sh")
+          "$MVN" -B process-resources resources:testResources surefire:test \
             -Dspring.profiles.active=test \
             -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx${CRETAS_JAVA_FORK_XMX:-3g} -XX:+ExitOnOutOfMemoryError -XX:MaxMetaspaceSize=1g -XX:MaxDirectMemorySize=512m -Dspring.test.context.cache.maxSize=8" \
-            -Dtest='*RepositoryQueryValidationTest' \
-            -Dsurefire.failIfNoSpecifiedTests=false
+            -Dtest="$TESTS" -Dsurefire.failIfNoSpecifiedTests=true
+          IFS=, read -ra selected <<< "$TESTS"
+          for cls in "${selected[@]}"; do
+            [[ -s "target/surefire-reports/TEST-$cls.xml" ]] || { echo "::error::Missing JPA report for $cls"; exit 1; }
+          done
 
       - name: Upload surefire reports on failure
         if: failure()
@@ -164,9 +228,25 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: jpa-gate-surefire-reports
+          name: jpa-gate-surefire-reports-${{ matrix.shard }}-${{ github.run_attempt }}
           path: backend/java/cretas-api/target/surefire-reports/
           retention-days: 7
+
+  jpa-gate:
+    name: JPA repository query startup gate
+    if: ${{ !cancelled() && github.event.inputs.simulate_result == '' }}
+    needs: [shared-bytecode, jpa-shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require compilation and every shard
+        env:
+          COMPILE: ${{ needs.shared-bytecode.result }}
+          SHARDS: ${{ needs.jpa-shard.result }}
+        run: |
+          echo "JPA compile=$COMPILE shards=$SHARDS"
+          [[ "$COMPILE" == success && "$SHARDS" == success ]]
 
   # 红了要能被看见: 失败 -> 开/更新固定标题 issue; 绿 -> 自动关闭。
   # 三态(硬约束 4): success=没问题 / failure=有问题 / 其它(cancelled、skipped、没出结论)=没量到,

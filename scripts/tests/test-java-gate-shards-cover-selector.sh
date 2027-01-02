@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GUARDS=.github/workflows/java-gate-pr.yml,scripts/ci/shard-tests.py,scripts/ci/java_gate_capacity.py,scripts/ci/java-gate-fast-patterns.txt,scripts/ci/java-gate-pg-tests.txt,scripts/ci/java-gate-pg-tests-floor.txt,backend/java/cretas-api/src/test/java/**
+# GUARDS=.github/workflows/jpa-gate-main.yml,scripts/ci/compile-java-classes.sh,scripts/ci/java-gate-shard-weights.txt,.github/workflows/java-gate-pr.yml,scripts/ci/shard-tests.py,scripts/ci/java_gate_capacity.py,scripts/ci/java-gate-fast-patterns.txt,scripts/ci/java-gate-pg-tests.txt,scripts/ci/java-gate-pg-tests-floor.txt,backend/java/cretas-api/src/test/java/**
 # 分片覆盖闸 (2026-11-10): fast-contracts / postgres-reversal-concurrency 拆成 4 片并行后,
 # 所有分片的并集必须 == 原选择器匹配到的集合, 分片之间不重叠。丢类或丢片必须变红。
 #
@@ -143,6 +143,52 @@ def needs_of(job_cfg):
         return []
     return [n] if isinstance(n, str) else list(n)
 
+
+# Exercise the standalone JPA workflow's actual matrix and selector, including
+# duplicate simple names in distinct packages and a class without a matching file stem.
+from pathlib import Path
+import tempfile
+jpa = yaml.safe_load((Path(root) / ".github/workflows/jpa-gate-main.yml").read_text(encoding="utf8"))["jobs"]
+worker = jpa["jpa-shard"]
+axis = worker["strategy"]["matrix"]["shard"]
+if axis != list(range(len(axis))) or len(axis) < 2 or worker["strategy"]["fail-fast"] is not False:
+    sys.exit("FAIL: incomplete JPA matrix")
+if needs_of(worker) != ["shared-bytecode"] or set(needs_of(jpa["jpa-gate"])) != {"shared-bytecode", "jpa-shard"}:
+    sys.exit("FAIL: JPA jobs disconnected")
+if '--jpa --shard "${{ matrix.shard }}" --shards ${{ strategy.job-total }}' not in str(worker["steps"]):
+    sys.exit("FAIL: JPA selector does not use the matrix")
+with tempfile.TemporaryDirectory() as tmp:
+    module = Path(tmp)
+    command = [sys.executable, os.path.join(root, "scripts/ci/shard-tests.py"), "--jpa"]
+    compiled = module / "target/test-classes"
+    expected = set()
+    for src in Path(test_root).rglob("*RepositoryQueryValidationTest.java"):
+        rel = src.relative_to(test_root)
+        expected.add(".".join(rel.with_suffix("").parts))
+        output = compiled / rel.with_suffix(".class")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.touch()
+    for pkg in ("one", "two"):
+        (compiled / pkg).mkdir()
+        (compiled / pkg / "ExtraRepositoryQueryValidationTest.class").touch()
+        expected.add(pkg + ".ExtraRepositoryQueryValidationTest")
+    (compiled / "OtherTest.class").touch()
+    (compiled / "OtherRepositoryQueryValidationTest$Nested.class").touch()
+    groups = []
+    for i in axis:
+        part = subprocess.check_output(command + ["--shard", str(i), "--shards", str(len(axis))],
+                                       cwd=tmp, text=True).strip().split(",")
+        groups.append(set(part))
+    problems.extend(verdict(expected, groups))
+    if not verdict(expected, groups[:-1]) or not verdict(expected, groups + groups[:1]):
+        sys.exit("FAIL: missing or duplicate JPA shards were accepted")
+    missing = module / "src/test/java/MissingRepositoryQueryValidationTest.java"
+    missing.parent.mkdir(parents=True)
+    missing.touch()
+    bad = subprocess.run(command, cwd=tmp, capture_output=True, text=True)
+    if bad.returncode == 0 or "MissingRepositoryQueryValidationTest" not in bad.stderr:
+        sys.exit("FAIL: missing compiled JPA test was accepted")
+    print("READING: JPA shards=%d union=%d including two duplicate-stem fixtures" % (len(axis), len(expected)))
 
 # 2026-11-19: 判定抽到 scripts/ci/java-gate-shard-summary.sh (被同 PR 更新的 run 取代时放行, 场景测试
 #   test-java-gate-shard-summary.sh)。汇总 job 要么内联 success 白名单, 要么把 needs.<shard>.result 交给该脚本,

@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T extends Record<string, any>">
 import { useT } from '@/i18n-pilot/useT';
+import CompatTag from '@/components/compat/CompatTag.vue';
 const { t: localize } = useT();
 
 /**
@@ -20,17 +21,16 @@ defineProps<{
 <template>
   <div v-if="!rows.length" class="grid-view-empty">{{ emptyText ?? localize('common.gridview.text_497c85690c4c') }}</div>
   <div v-else class="grid-view">
-    <el-card
+    <UCard
       v-for="row in rows"
       :key="(rowKey ? String(row[rowKey]) : JSON.stringify(row))"
-      class="grid-view-card"
-      shadow="hover"
+      class="grid-view-card hover:shadow-md transition-shadow"
     >
       <div class="grid-view-card-title">
         <span>{{ titleField ? row[titleField] : '' }}</span>
-        <el-tag v-if="statusField && row[statusField]" size="small" type="info">
+        <CompatTag v-if="statusField && row[statusField]" size="small" type="info">
           {{ row[statusField] }}
-        </el-tag>
+        </CompatTag>
       </div>
       <div v-if="subtitleField" class="grid-view-card-subtitle">
         {{ row[subtitleField] }}
@@ -39,7 +39,7 @@ defineProps<{
       <div class="grid-view-card-footer">
         <slot name="actions" :row="row" />
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 

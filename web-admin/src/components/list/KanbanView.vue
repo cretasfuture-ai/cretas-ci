@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends Record<string, any>">
 import { useT } from '@/i18n-pilot/useT';
 import { computed } from 'vue';
+import CompatTag from '@/components/compat/CompatTag.vue';
 
 const { t: localize } = useT();
 
@@ -58,14 +59,13 @@ const grouped = computed(() => {
     >
       <div class="kanban-view-column-header">
         <span>{{ col.label ?? col.status }}</span>
-        <el-tag size="small" type="info">{{ grouped.get(col.status)?.length ?? 0 }}</el-tag>
+        <CompatTag size="small" type="info">{{ grouped.get(col.status)?.length ?? 0 }}</CompatTag>
       </div>
       <div class="kanban-view-column-body">
-        <el-card
+        <UCard
           v-for="row in grouped.get(col.status) ?? []"
           :key="(rowKey ? String(row[rowKey]) : JSON.stringify(row))"
-          class="kanban-view-card"
-          shadow="hover"
+          class="kanban-view-card hover:shadow-md transition-shadow"
         >
           <div class="kanban-view-card-title">
             {{ titleField ? row[titleField] : '' }}
@@ -74,7 +74,7 @@ const grouped = computed(() => {
             {{ row[subtitleField] }}
           </div>
           <slot name="body" :row="row" />
-        </el-card>
+        </UCard>
       </div>
     </div>
   </div>

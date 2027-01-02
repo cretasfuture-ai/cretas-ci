@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { get } from '@/api/request';
 import { ElMessage } from 'element-plus';
 import PrivateFilePreview from '@/components/attachment/PrivateFilePreview.vue';
+import CompatButton from '@/components/compat/CompatButton.vue';
 import { useT } from '@/i18n-pilot/useT';
 
 const props = defineProps<{ factoryId: string; invoiceId: string; fileName?: string }>();
@@ -44,9 +45,9 @@ async function download() {
 </script>
 
 <template>
-  <el-button type="primary" link :loading="loading" @click="download">
+  <CompatButton type="primary" link :loading="loading" @click="download">
     下载{{ fileName ? ` (${fileName})` : '发票PDF' }}
-  </el-button>
-  <el-button type="primary" link @click="openPreview">{{ t('common.attachmentlist.previewOpen') }}</el-button>
+  </CompatButton>
+  <CompatButton type="primary" link @click="openPreview">{{ t('common.attachmentlist.previewOpen') }}</CompatButton>
   <PrivateFilePreview :key="JSON.stringify([factoryId, invoiceId])" ref="preview" />
 </template>

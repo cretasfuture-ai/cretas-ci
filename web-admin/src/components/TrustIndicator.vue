@@ -2,6 +2,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { sourceLabel } from '@/utils/provenance-labels';
+import CompatButton from '@/components/compat/CompatButton.vue';
+import CompatTag from '@/components/compat/CompatTag.vue';
 
 const props = defineProps<{
   confidence: number; // 0-1
@@ -35,11 +37,11 @@ const ariaLabel = computed<string>(
 
 <template>
   <div class="trust-indicator" role="group" :aria-label="ariaLabel">
-    <el-tag :type="tagType" size="small">{{ confidenceLabel }}</el-tag>
+    <CompatTag :type="tagType" size="small">{{ confidenceLabel }}</CompatTag>
     <span class="source-badge">[{{ sourceLabel(source) }}]</span>
-    <el-button v-if="cellAuditUrl" link size="small" @click="$emit('audit')">
+    <CompatButton v-if="cellAuditUrl" link size="small" @click="$emit('audit')">
       查看来源
-    </el-button>
+    </CompatButton>
   </div>
 </template>
 

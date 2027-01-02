@@ -3,6 +3,9 @@ import { useT } from '@/i18n-pilot/useT';
 import { computed, watch, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { Grid, Files, Tickets, Clock, Calendar } from '@element-plus/icons-vue';
+import CompatIcon from '@/components/compat/CompatIcon.vue';
+import CompatRadioButton from '@/components/compat/CompatRadioButton.vue';
+import CompatRadioGroup from '@/components/compat/CompatRadioGroup.vue';
 import {
   type ViewMode,
   VIEW_MODE_LABEL_KEYS,
@@ -65,22 +68,22 @@ function handleChange(v: string | number | boolean | undefined): void {
 </script>
 
 <template>
-  <el-radio-group
+  <CompatRadioGroup
     :model-value="modelValue"
     :size="size"
     @change="handleChange"
     :aria-label="localize('common.viewmodeswitcher.aria_label_4e4c695dc2eb')"
   >
-    <el-radio-button
+    <CompatRadioButton
       v-for="mode in modes"
       :key="mode"
       :value="mode"
       :label="mode"
     >
-      <el-icon :size="14" style="vertical-align: -2px; margin-right: 4px">
+      <CompatIcon :size="14" style="vertical-align: -2px; margin-right: 4px">
         <component :is="iconMap[mode]" />
-      </el-icon>
+      </CompatIcon>
       {{ localize(VIEW_MODE_LABEL_KEYS[mode]) }}
-    </el-radio-button>
-  </el-radio-group>
+    </CompatRadioButton>
+  </CompatRadioGroup>
 </template>

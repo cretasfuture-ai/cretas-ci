@@ -120,7 +120,7 @@ describe('shared list controls with localized API responses', () => {
         setExplicitLocale(locale);
         await flushPromises();
         expect(wrapper.findAll('.workflow-node .label').map(node => node.text())).toEqual(workflowLabels[locale].flat());
-        expect(wrapper.findAll('.el-radio-button__inner').map(node => node.text())).toEqual(viewLabels[locale]);
+        expect(wrapper.findAll('[role="radiogroup"] label').map(node => node.text().trim())).toEqual(viewLabels[locale]);
         const [total, count, ...amounts] = footerLabels[locale];
         expect(wrapper.findAll('.stat-label').map(node => node.text())).toEqual([total, ...amounts]);
         expect(wrapper.get('.stat-value').text()).toBe(count);

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useT } from '@/i18n-pilot/useT';
 import { Calendar } from '@element-plus/icons-vue';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
+import CompatIcon from '@/components/compat/CompatIcon.vue';
 
 const { t: localize } = useT();
 
@@ -10,11 +12,11 @@ const { t: localize } = useT();
 </script>
 
 <template>
-  <el-empty :description="localize('common.calendarplaceholder.description_3ca559709575')" :image-size="120">
+  <CompatEmpty :description="localize('common.calendarplaceholder.description_3ca559709575')" :image-size="120">
     <template #image>
-      <el-icon :size="64" color="var(--el-text-color-placeholder)">
+      <CompatIcon :size="64" color="var(--el-text-color-placeholder)">
         <Calendar />
-      </el-icon>
+      </CompatIcon>
     </template>
-  </el-empty>
+  </CompatEmpty>
 </template>

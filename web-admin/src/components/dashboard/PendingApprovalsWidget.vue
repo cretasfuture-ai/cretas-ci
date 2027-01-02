@@ -14,6 +14,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
+import { useT } from '@/i18n-pilot/useT';
 import { approvalNodeLabel } from '@/utils/enumDisplay';
 
 interface PendingInstance {
@@ -35,6 +36,7 @@ interface PendingPageResp {
   size: number;
 }
 
+const { t } = useT();
 const router = useRouter();
 const authStore = useAuthStore();
 
@@ -42,7 +44,7 @@ const factoryId = computed(() => authStore.factoryId);
 const instances = ref<PendingInstance[]>([]);
 const total = ref(0);
 const loading = ref(false);
-const loadError = ref('');
+const loadError = ref<string | null>(null);
 
 // 仅显示 widget 当 totalElements > 0 (避免给无待审的角色空 card)
 const visible = computed(() => total.value > 0);
@@ -50,7 +52,7 @@ const visible = computed(() => total.value > 0);
 async function load(): Promise<void> {
   if (!factoryId.value || authStore.isPlatform) return;
   loading.value = true;
-  loadError.value = '';
+  loadError.value = null;
   try {
     const resp = await get<PendingPageResp>(
       `/${factoryId.value}/workflow/instances/pending`,
@@ -60,11 +62,11 @@ async function load(): Promise<void> {
       instances.value = resp.data.content || [];
       total.value = resp.data.totalElements ?? instances.value.length;
     } else {
-      loadError.value = resp.message || '加载待审列表失败';
+      loadError.value = resp.message || '';
     }
   } catch (e: unknown) {
     // 静默失败 — widget 不应阻断 Dashboard 渲染
-    const msg = e instanceof Error ? e.message : '加载待审列表失败';
+    const msg = e instanceof Error ? e.message : '';
     loadError.value = msg;
     // eslint-disable-next-line no-console
     console.warn('[PendingApprovalsWidget] load failed:', msg);
@@ -100,16 +102,16 @@ onMounted(() => {
       <div class="widget-header">
         <span class="title">
  <span class="icon"></span>
-          我待审
+          {{ t('common.pendingApprovals.title') }}
           <el-badge :value="total" class="count-badge" type="danger" />
         </span>
-        <el-button type="primary" link @click="load" :loading="loading">刷新</el-button>
+        <el-button type="primary" link @click="load" :loading="loading">{{ t('common.pendingApprovals.refresh') }}</el-button>
       </div>
     </template>
 
     <el-alert
-      v-if="loadError"
-      :title="loadError"
+      v-if="loadError !== null"
+      :title="loadError || t('common.pendingApprovals.loadFailed')"
       type="warning"
       show-icon
       :closable="false"
@@ -121,30 +123,30 @@ onMounted(() => {
       stripe
       size="small"
       style="width: 100%"
-      empty-text="暂无待审项"
+      :empty-text="t('common.pendingApprovals.empty')"
       @row-click="goToDetail"
     >
-      <el-table-column prop="businessSummary" label="待审项" min-width="280">
+      <el-table-column prop="businessSummary" :label="t('common.pendingApprovals.item')" min-width="280">
         <template #default="{ row }">
           <span class="biz-summary">{{ row.businessSummary }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="currentNodeLabel" label="审批节点" width="200">
+      <el-table-column prop="currentNodeLabel" :label="t('common.pendingApprovals.step')" width="200">
         <template #default="{ row }">
-          <!-- 节点文字来自后端流程配置；空或角色码（如 quality_manager）翻成中文，不露英文码。超出列宽省略，悬停看全文 -->
+          <!-- 节点文字来自后端流程配置；空或角色码（如 quality_manager）按界面语言显示，不露英文码。超出列宽省略，悬停看全文 -->
           <el-tag class="node-tag" size="small" type="warning" data-testid="approval-node-label"
             :title="approvalNodeLabel(row.currentNodeLabel, row.currentNodeId)">{{ approvalNodeLabel(row.currentNodeLabel, row.currentNodeId) }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="initiatedByUsername" label="发起人" width="140">
-        <template #default="{ row }">{{ row.initiatedByUsername || '系统' }}</template>
+      <el-table-column prop="initiatedByUsername" :label="t('common.userDisplay.initiator')" width="140">
+        <template #default="{ row }">{{ row.initiatedByUsername || t('common.pendingApprovals.system') }}</template>
       </el-table-column>
-      <el-table-column prop="initiatedAt" label="发起时间" width="160">
+      <el-table-column prop="initiatedAt" :label="t('common.pendingApprovals.startedAt')" width="160">
         <template #default="{ row }">{{ formatTime(row.initiatedAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="100" fixed="right">
+      <el-table-column :label="t('common.pendingApprovals.actions')" width="100" fixed="right">
         <template #default="{ row }">
-          <el-button type="primary" link @click.stop="goToDetail(row)">查看</el-button>
+          <el-button type="primary" link @click.stop="goToDetail(row)">{{ t('common.pendingApprovals.view') }}</el-button>
         </template>
       </el-table-column>
     </el-table>

@@ -24,7 +24,13 @@ async function widgetBundle() {
     '@/store/modules/auth': "export const useAuthStore = () => ({ factoryId: 'LIUSHANMEN', isPlatform: false })",
     '@/api/request': `export const get = async () => ({ success: true, data: { content: ${JSON.stringify(content)} } })`,
     'vue-router': 'export const useRouter = () => ({})',
-    '@/i18n-pilot/useT': 'export const useT = () => ({ t: key => key })',
+    '@/i18n-pilot/useT': `
+      import zh from '@/locales/zh-CN/common.json'
+      import en from '@/locales/en-US/common.json'
+      import it from '@/locales/it-IT/common.json'
+      const messages = { zh, en, it }[document.documentElement.lang]
+      export const useT = () => ({ t: key => messages[key] ?? key })
+    `,
   };
   const ids = new Map(Object.keys(modules).map(key => [normalizePath(resolve(key)), modules[key]]));
   const result = await build({
@@ -39,7 +45,7 @@ async function widgetBundle() {
       },
       load(id) { return ids.get(id); },
     }],
-    resolve: { alias: [{ find: '@/utils', replacement: resolve('src/utils') }] },
+    resolve: { alias: { '@/utils': resolve('src/utils'), '@/locales': resolve('src/locales') } },
     build: {
       write: false, minify: false,
       lib: { entry: 'local-entry', formats: ['iife'], name: 'PendingFixture' },
@@ -54,10 +60,13 @@ test('B390 长审批节点省略且不遮挡发起人', async ({ page }, testInf
   test.setTimeout(120_000);
   page.on('pageerror', error => { throw error; });
   const files = await widgetBundle();
-  for (const width of [1440, 375]) {
+  for (const [width, lang, step] of [
+    [1440, 'zh', '审批节点'], [375, 'zh', '审批节点'],
+    [375, 'en', 'Approval step'], [375, 'it', 'Fase di approvazione'],
+  ] as const) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('about:blank');
-    await page.setContent('<div id="app"></div>');
+    await page.setContent(`<html lang="${lang}"><body><div id="app"></div></body></html>`);
     for (const file of files) {
       if (file.type === 'asset' && file.fileName.endsWith('.css'))
         await page.addStyleTag({ content: String(file.source) });
@@ -67,6 +76,7 @@ test('B390 长审批节点省略且不遮挡发起人', async ({ page }, testInf
     }
     const tags = page.getByTestId('approval-node-label');
     await expect(tags).toHaveText([long, short]);
+    await expect(page.locator('thead')).toContainText(step);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     if (width === 375) {
       const scroller = page.locator('.el-table__body-wrapper .el-scrollbar__wrap');
@@ -77,7 +87,7 @@ test('B390 长审批节点省略且不遮挡发起人', async ({ page }, testInf
       });
     }
     // Finish Element Plus entrance transitions before reading transformed rectangles.
-    await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('widget-' + width + '.png') });
+    await page.screenshot({ animations: 'disabled', path: testInfo.outputPath(`widget-${lang}-${width}.png`) });
     for (const [index, label] of [long, short].entries()) {
       const tag = tags.nth(index);
       await expect(tag).toBeVisible();
@@ -100,7 +110,7 @@ test('B390 长审批节点省略且不遮挡发起人', async ({ page }, testInf
           clipping: getComputedStyle(text).overflowX,
         };
       });
-      console.log(width, label, bounds);
+      console.log(lang, width, label, bounds);
       expect(bounds.right).toBeLessThanOrEqual(bounds.boundary);
       expect(bounds.renderedWidth).toBeGreaterThanOrEqual(bounds.layoutWidth - 1);
       expect(bounds.name).toBe('张三');

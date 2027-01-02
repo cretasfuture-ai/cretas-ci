@@ -29,19 +29,29 @@
 
     <UCard class="period-card">
       <div class="period-toolbar">
-        <span class="period-label">实际流统计期间</span>
+        <span class="period-label">{{ i18n.global.t('common.bizHub.indicator.periodLabel') }}</span>
         <CompatRadioGroup v-model="periodPreset" size="small">
           <CompatRadioButton label="all">{{ i18n.global.t('common.bizHub.indicator.periodAll') }}</CompatRadioButton>
-          <CompatRadioButton label="today">今天</CompatRadioButton>
+          <CompatRadioButton label="today">{{ i18n.global.t('common.bizHub.indicator.periodToday') }}</CompatRadioButton>
           <CompatRadioButton label="recent">{{ i18n.global.t('common.bizHub.indicator.periodRecent') }}</CompatRadioButton>
-          <CompatRadioButton label="month">本月</CompatRadioButton>
-          <CompatRadioButton label="custom">自定义</CompatRadioButton>
+          <CompatRadioButton label="month">{{ i18n.global.t('common.bizHub.indicator.periodMonth') }}</CompatRadioButton>
+          <CompatRadioButton label="custom">{{ i18n.global.t('common.bizHub.indicator.periodCustom') }}</CompatRadioButton>
         </CompatRadioGroup>
-        <CompatDatePicker v-if="periodPreset === 'custom'" v-model="customPeriodRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" clearable size="small" />
+        <CompatDatePicker
+          v-if="periodPreset === 'custom'"
+          v-model="customPeriodRange"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          :range-separator="i18n.global.t('common.bizHub.indicator.rangeSeparator')"
+          :start-placeholder="i18n.global.t('common.bizHub.indicator.startDate')"
+          :end-placeholder="i18n.global.t('common.bizHub.indicator.endDate')"
+          clearable
+          size="small"
+        />
         <span class="period-hint">{{ periodLabel }}</span>
       </div>
       <p v-if="periodError" class="period-error">{{ periodError }}</p>
-      <p class="period-hint">此期间用于实际出成率、生产良品率和完整成本；其他指标沿用各自口径。</p>
+      <p class="period-hint">{{ i18n.global.t('common.bizHub.indicator.periodHint') }}</p>
     </UCard>
 
     <IndicatorApplicability :factory-id="factoryId || ''" :actor-key="actorKey" />
@@ -51,13 +61,13 @@
       <div class="title-block">
         <CompatIcon icon="i-lucide-bar-chart-3" :size="24" class="title-icon" />
         <div>
-          <h2 class="page-title">指标中心</h2>
-          <p class="page-subtitle">食品行业指标定义、阈值预警、历史趋势</p>
+          <h2 class="page-title">{{ i18n.global.t('common.bizHub.indicator.title') }}</h2>
+          <p class="page-subtitle">{{ i18n.global.t('common.bizHub.indicator.subtitle') }}</p>
         </div>
       </div>
       <div class="header-actions">
         <CompatButton icon="i-lucide-refresh-cw" @click="refreshAll" :loading="loading">
-          刷新全部
+          {{ i18n.global.t('common.bizHub.indicator.refreshAll') }}
         </CompatButton>
       </div>
     </div>
@@ -72,8 +82,8 @@
             </div>
             <div class="summary-text">
               <div class="summary-num">{{ stats.total }}</div>
-              <div class="summary-label">总指标</div>
-              <div v-if="stats.hidden" class="summary-label" data-testid="indicator-hidden-count">其中 {{ stats.hidden }} 个无权限查看</div>
+              <div class="summary-label">{{ i18n.global.t('common.bizHub.indicator.statTotal') }}</div>
+              <div v-if="stats.hidden" class="summary-label" data-testid="indicator-hidden-count">{{ i18n.global.t('common.bizHub.indicator.hiddenCount', { count: stats.hidden }) }}</div>
             </div>
           </div>
         </UCard>
@@ -86,7 +96,7 @@
             </div>
             <div class="summary-text">
               <div class="summary-num text-success">{{ stats.available }}</div>
-              <div class="summary-label">数据可用</div>
+              <div class="summary-label">{{ i18n.global.t('common.bizHub.indicator.statAvailable') }}</div>
             </div>
           </div>
         </UCard>
@@ -99,7 +109,7 @@
             </div>
             <div class="summary-text">
               <div class="summary-num text-warning">{{ stats.missing }}</div>
-              <div class="summary-label">缺数</div>
+              <div class="summary-label">{{ i18n.global.t('common.bizHub.indicator.statMissing') }}</div>
             </div>
           </div>
         </UCard>
@@ -112,7 +122,7 @@
             </div>
             <div class="summary-text">
               <div class="summary-num text-danger">{{ stats.failed }}</div>
-              <div class="summary-label">计算失败</div>
+              <div class="summary-label">{{ i18n.global.t('common.bizHub.indicator.statFailed') }}</div>
             </div>
           </div>
         </UCard>
@@ -128,7 +138,7 @@
               <template #label>
                 <span class="tab-label">
                   <CompatIcon icon="i-lucide-layout-grid" />
-                  指标列表
+                  {{ i18n.global.t('common.bizHub.indicator.tabList') }}
                 </span>
               </template>
             </CompatTabPane>
@@ -136,7 +146,7 @@
               <template #label>
                 <span class="tab-label">
                   <CompatIcon icon="i-lucide-share-2" />
-                  指标树
+                  {{ i18n.global.t('common.bizHub.indicator.tabTree') }}
                 </span>
               </template>
             </CompatTabPane>
@@ -145,20 +155,20 @@
           <div class="filter-bar" v-show="activeView === 'list'">
             <CompatSelect
               v-model="filterCategory"
-              placeholder="全部分类"
+              :placeholder="i18n.global.t('common.bizHub.indicator.filterAllCategories')"
               clearable
               size="default"
               class="category-filter"
               @change="loadList"
             >
-              <CompatOption label="全部" :value="''" />
-              <CompatOption label="工厂" value="FACTORY" />
-              <CompatOption label="餐饮" value="RESTAURANT" />
-              <CompatOption label="质量" value="QUALITY" />
+              <CompatOption :label="i18n.global.t('common.bizHub.indicator.filterAll')" :value="''" />
+              <CompatOption :label="i18n.global.t('common.bizHub.indicator.catFactory')" value="FACTORY" />
+              <CompatOption :label="i18n.global.t('common.bizHub.indicator.catRestaurant')" value="RESTAURANT" />
+              <CompatOption :label="i18n.global.t('common.bizHub.indicator.catQuality')" value="QUALITY" />
             </CompatSelect>
             <CompatInput
               v-model="searchKey"
-              placeholder="搜索名称或编码"
+              :placeholder="i18n.global.t('common.bizHub.indicator.searchPlaceholder')"
               clearable
               size="default"
               prefix-icon="i-lucide-search"
@@ -177,7 +187,7 @@
         <CompatEmpty
           v-else-if="filteredIndicators.length === 0"
           :image-size="100"
-          :description="searchKey || filterCategory ? '无匹配指标' : '暂无指标数据'"
+          :description="searchKey || filterCategory ? i18n.global.t('common.bizHub.indicator.emptyNoMatch') : i18n.global.t('common.bizHub.indicator.emptyNoData')"
         />
 
         <CompatRow v-else :gutter="16" class="card-grid">
@@ -345,7 +355,13 @@ const selectedPeriod = computed<DateRange | null>(() => {
   }
   return isValidPeriod(customPeriodRange.value) ? customPeriodRange.value : null;
 });
-const periodLabel = computed(() => periodPreset.value === 'all' ? i18n.global.t('common.bizHub.indicator.periodAllLabel', { date: calendarToday.value }) : selectedPeriod.value ? selectedPeriod.value.join(' 至 ') : '请选择完整日期');
+const periodLabel = computed(() =>
+  periodPreset.value === 'all'
+    ? i18n.global.t('common.bizHub.indicator.periodAllLabel', { date: calendarToday.value })
+    : selectedPeriod.value
+      ? `${selectedPeriod.value[0]} ${i18n.global.t('common.bizHub.indicator.rangeSeparator')} ${selectedPeriod.value[1]}`
+      : i18n.global.t('common.bizHub.indicator.selectFullDate')
+);
 const treeRef = ref<InstanceType<typeof IndicatorTreeViewer> | null>(null);
 const mounted = ref(false);
 let requestSeq = 0;

@@ -18,6 +18,8 @@
  */
 import { computed } from 'vue';
 import { Refresh } from '@element-plus/icons-vue';
+import CompatButton from '@/components/compat/CompatButton.vue';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -74,7 +76,7 @@ function onEmptyAction(): void {
 </script>
 
 <template>
-  <el-card shadow="never" class="widget-base">
+  <UCard class="widget-base">
     <template #header>
       <div class="widget-base-header">
         <div class="widget-base-title-block">
@@ -83,7 +85,7 @@ function onEmptyAction(): void {
             {{ subtitle || lastUpdatedText }}
           </div>
         </div>
-        <el-button
+        <CompatButton
           v-if="showRefresh"
           text
           size="small"
@@ -98,25 +100,25 @@ function onEmptyAction(): void {
     <div v-loading="loading" class="widget-base-body">
       <!-- Error state -->
       <div v-if="error" class="widget-base-error">
-        <el-empty :image-size="60" :description="error">
-          <el-button size="small" type="primary" @click="onRefresh">
+        <CompatEmpty :image-size="60" :description="error">
+          <CompatButton size="small" type="primary" @click="onRefresh">
             重试
-          </el-button>
-        </el-empty>
+          </CompatButton>
+        </CompatEmpty>
       </div>
 
       <!-- Empty state (防呆 R5) -->
       <div v-else-if="empty && !loading" class="widget-base-empty">
-        <el-empty :image-size="60" :description="emptyMessage">
-          <el-button
+        <CompatEmpty :image-size="60" :description="emptyMessage">
+          <CompatButton
             v-if="emptyActionLabel"
             size="small"
             type="primary"
             @click="onEmptyAction"
           >
             {{ emptyActionLabel }}
-          </el-button>
-        </el-empty>
+          </CompatButton>
+        </CompatEmpty>
       </div>
 
       <!-- Body content -->
@@ -124,7 +126,7 @@ function onEmptyAction(): void {
         <slot />
       </div>
     </div>
-  </el-card>
+  </UCard>
 </template>
 
 <style scoped>

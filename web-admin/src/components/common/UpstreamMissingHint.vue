@@ -7,6 +7,7 @@
  */
 import { computed } from 'vue';
 import { useCreateAndReturn } from '@/composables/useCreateAndReturn';
+import CompatButton from '@/components/compat/CompatButton.vue';
 
 const props = withDefaults(defineProps<{
   description: string;
@@ -25,13 +26,13 @@ const allowed = computed(() => canReach(props.targetModule, { write: props.requi
 <template>
   <div class="upstream-missing-hint">
     <span class="upstream-missing-hint__desc">{{ description }}</span>
-    <el-button
+    <CompatButton
       v-if="allowed"
       type="primary"
       link
       size="small"
       @click="emit('action')"
-    >{{ actionText }} →</el-button>
+    >{{ actionText }} →</CompatButton>
     <span v-else class="upstream-missing-hint__contact">{{ contactText }}</span>
   </div>
 </template>

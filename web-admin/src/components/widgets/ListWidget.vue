@@ -5,6 +5,8 @@
  *
  * Config: { items: Array<{ id, label, subLabel?, status?, href? }> }
  */
+import CompatTag from '@/components/compat/CompatTag.vue';
+
 defineProps<{
   config: { items?: Array<{ id: string; label: string; subLabel?: string; status?: string; href?: string }> };
   title?: string;
@@ -12,7 +14,7 @@ defineProps<{
 </script>
 
 <template>
-  <el-card shadow="never" class="list-widget">
+  <UCard class="list-widget">
     <div class="list-widget-title">{{ title || '列表' }}</div>
     <div v-if="!config.items?.length" class="list-widget-empty">暂无数据</div>
     <ul v-else class="list-widget-items">
@@ -20,12 +22,12 @@ defineProps<{
         <a v-if="item.href" :href="item.href">{{ item.label }}</a>
         <span v-else>{{ item.label }}</span>
         <span v-if="item.subLabel" class="list-widget-item-sub">{{ item.subLabel }}</span>
-        <el-tag v-if="item.status" size="small" type="info" class="list-widget-item-tag">
+        <CompatTag v-if="item.status" size="small" type="info" class="list-widget-item-tag">
           {{ item.status }}
-        </el-tag>
+        </CompatTag>
       </li>
     </ul>
-  </el-card>
+  </UCard>
 </template>
 
 <style scoped>

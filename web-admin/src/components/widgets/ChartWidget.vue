@@ -20,7 +20,7 @@ const max = computed(() => {
 </script>
 
 <template>
-  <el-card shadow="never" class="chart-widget">
+  <UCard class="chart-widget">
     <div class="chart-widget-title">{{ title || '图表' }}</div>
     <div v-if="!config.series?.length" class="chart-widget-empty">暂无数据</div>
     <div v-else class="chart-widget-bars">
@@ -32,7 +32,7 @@ const max = computed(() => {
         <span class="chart-widget-bar-value">{{ item.value }}</span>
       </div>
     </div>
-  </el-card>
+  </UCard>
 </template>
 
 <style scoped>

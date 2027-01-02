@@ -10,7 +10,7 @@ defineProps<{
 </script>
 
 <template>
-  <el-card shadow="never" class="kpi-widget">
+  <UCard class="kpi-widget">
     <div class="kpi-widget-label">{{ title || config.label || 'KPI' }}</div>
     <div class="kpi-widget-value">
       {{ config.value ?? '—' }}<span v-if="config.suffix" class="kpi-widget-suffix">{{ config.suffix }}</span>
@@ -21,7 +21,7 @@ defineProps<{
       <span v-else>—</span>
       {{ Math.abs(config.trend).toFixed(1) }}%
     </div>
-  </el-card>
+  </UCard>
 </template>
 
 <style scoped>

@@ -21,10 +21,10 @@
       class="qr-canvas"
       :style="{ width: size + 'px', height: size + 'px' }" />
     <div v-if="renderError" class="qr-error">
-      <el-text type="danger" size="small">{{ renderError }}</el-text>
+      <CompatText type="danger" size="small">{{ renderError }}</CompatText>
     </div>
     <div v-else-if="showLabel" class="qr-label">
-      <el-text size="small" type="info">{{ labelText || value }}</el-text>
+      <CompatText size="small" type="info">{{ labelText || value }}</CompatText>
     </div>
   </div>
 </template>
@@ -32,6 +32,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, nextTick } from 'vue';
 import QRCode from 'qrcode';
+import CompatText from '@/components/compat/CompatText.vue';
 
 interface Props {
   /** Payload to encode (URL, token, JSON, plain text) */

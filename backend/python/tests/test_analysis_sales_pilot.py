@@ -568,6 +568,25 @@ async def test_customer_ranking_caps_at_top_10(monkeypatch, q1_range):
 
 
 @pytest.mark.asyncio
+async def test_gold_pie_preserves_product_names_and_amounts(monkeypatch, q1_range):
+    async def products(pool, factory_id, date_range, *, top_n):
+        return {"top_products": [
+            {"product_name": "牛肉", "revenue": 32.5},
+            {"name": "鱼片", "revenue": 20},
+            {"product_name": None, "revenue": 3},
+        ]}
+
+    monkeypatch.setattr(mod, "_call_top_products", products)
+    chart = await mod._fetch_gold_category_chart("F006", q1_range)
+    assert chart["xaxisField"] == "category"
+    assert chart["data"] == [
+        {"category": "牛肉", "amount": 32.5},
+        {"category": "鱼片", "amount": 20},
+        {"category": "未分类", "amount": 3},
+    ]
+
+
+@pytest.mark.asyncio
 async def test_trend_chart_day_period_happy(monkeypatch, q1_range):
     """DAY period — buckets by order_date, returns LINE ChartConfig with data."""
     rows = [

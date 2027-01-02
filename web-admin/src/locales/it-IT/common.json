@@ -3603,5 +3603,6 @@
   "common.bizHub.cost.emptyHint": "Inserisci i costi dei materiali e della manodopera durante la registrazione della produzione per visualizzare l’analisi.",
   "common.bizHub.cost.yieldHint": "La registrazione della produzione deve includere le quantità prodotte per almeno due giorni.",
   "common.bizHub.cost.emptyRange": "Nessun costo nel periodo. Inserisci i costi dei materiali e della manodopera durante la registrazione della produzione.",
-  "common.bizHub.cost.emptyBreakdown": "Ripartizione non disponibile. Alcuni costi potrebbero mancare nella registrazione della produzione."
+  "common.bizHub.cost.emptyBreakdown": "Ripartizione non disponibile. Alcuni costi potrebbero mancare nella registrazione della produzione.",
+  "common.chartExplorer.unknownUnit": "Unità non indicata"
 }

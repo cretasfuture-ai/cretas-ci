@@ -9,9 +9,11 @@ vi.mock('./common', () => ({ pythonFetch: vi.fn(), PYTHON_LLM_TIMEOUT_MS: 300000
 const root = '/api/smartbi/factory/explorer';
 const factoryId = 'F /&';
 const spec: FactoryChartSpec = {
+  version: 1,
   dataset: 'native_production', x: { dimension: 'date', timeGrain: 'week' },
-  y: [{ metric: 'output', axis: 'left' }], seriesBy: 'none', chartType: 'bar',
-  filters: { unit: 'kg', productTypeIds: ['A'] }, sort: { by: 'x', direction: 'asc' }, topN: null,
+  y: [{ metric: 'output', axis: 'left', seriesType: 'auto' }], seriesBy: 'none', chartType: 'bar',
+  filters: { unit: 'kg', productTypeIds: ['A'], processNames: [], onlyCosted: false },
+  sort: { by: 'x', order: 'asc' }, topN: null,
 };
 
 describe('factory explorer wire contract', () => {

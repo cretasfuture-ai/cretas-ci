@@ -44,7 +44,8 @@ const detailError = ref('');
 let revision = 0;
 let detailRevision = 0;
 
-const kind = computed(() => catalog.value?.datasets.find(d => d.id === catalog.value?.dataset)?.kind ?? props.defaultDatasetKind ?? 'production');
+const kind = computed<ExplorerDatasetKind>(() =>
+  (catalog.value?.dataset === 'external_cost' ? 'cost' : props.defaultDatasetKind ?? 'production'));
 const metricIds = computed(() => spec.value?.y.map(y => y.metric) ?? []);
 const examples = computed(() => [1, 2, 3].map(n => t(kind.value + 'Example' + n)));
 const coverage = computed(() => {
@@ -94,7 +95,7 @@ async function runQuery(next: FactoryChartSpec, result?: ExplorerQueryData | nul
     const data = result ?? unwrap(await queryFactoryExplorer({ factoryId: props.factoryId, spec: next }));
     if (id !== revision) return;
     queryData.value = data;
-    if (data.status === 'ok') spec.value = data.resolvedSpec;
+    if (data.status === 'ok' && data.resolvedSpec) spec.value = data.resolvedSpec;
   } catch (error) {
     if (id === revision) failure.value = errorMessage(error);
   } finally {
@@ -114,7 +115,9 @@ async function loadCatalog(dataset?: string, restore?: FactoryChartSpec) {
     if (!props.factoryId || !startDate || !endDate) throw new Error(t('missingRange'));
     const data = unwrap(await getFactoryExplorerCatalog({ factoryId: props.factoryId, startDate, endDate, dataset }));
     if (id !== revision) return;
-    const preferred = data.datasets.find(d => d.kind === props.defaultDatasetKind);
+    const preferred = props.defaultDatasetKind === 'cost'
+      ? data.datasets.find(d => d.id === 'external_cost')
+      : data.datasets.find(d => d.id !== 'external_cost');
     if (!dataset && preferred && preferred.id !== data.dataset) return loadCatalog(preferred.id);
     const metrics = data.metrics.filter(m => !m.requiresPrice || props.canViewPrice);
     const available = { ...data, metrics, presets: data.presets.filter(p =>
@@ -163,7 +166,7 @@ function changeMetrics(ids: string[]) {
   const available = catalog.value;
   if (!current || !available || !ids.length || ids.length > 3) return;
   const y = ids.map(metric => current.y.find(item => item.metric === metric) ?? {
-    metric, axis: available.metrics.find(m => m.id === metric)?.defaultAxis ?? 'left',
+    metric, axis: 'auto' as const, seriesType: 'auto' as const,
   });
   void change({ y });
 }
@@ -205,13 +208,37 @@ async function edit() {
   }
 }
 
-async function drill(params: { dataIndex: number; name: string; seriesName?: string }) {
+async function drill(params: {
+  dataIndex?: number;
+  seriesIndex?: number;
+  name?: string;
+  seriesName?: string;
+  data?: unknown;
+}) {
   const data = queryData.value;
-  if (data?.status !== 'ok') return;
-  const xValue = data.xKeys[params.dataIndex] ?? params.name;
-  const seriesValue = data.resolvedSpec.seriesBy !== 'none' ? params.seriesName : undefined;
+  if (data?.status !== 'ok' || !data.resolvedSpec) return;
+  const xKeys = data.xKeys ?? [];
+  const seriesKeys = data.seriesKeys ?? [];
+  let xValue = params.dataIndex != null ? xKeys[params.dataIndex] : undefined;
+  let seriesValue: string | null | undefined;
+  const chart = data.resolvedSpec.chartType;
+  if (chart === 'heatmap' && Array.isArray(params.data)) {
+    const [xi, si] = params.data as [number, number];
+    xValue = xKeys[xi];
+    seriesValue = seriesKeys[si] ?? undefined;
+  } else if (chart === 'scatter' && params.data && typeof params.data === 'object') {
+    const point = params.data as { xValue?: string; seriesValue?: string | null };
+    xValue = point.xValue ?? xValue;
+    seriesValue = point.seriesValue ?? undefined;
+  } else if (data.resolvedSpec.seriesBy !== 'none') {
+    const series = (data.echartsOption?.series as Array<{ seriesValue?: string | null }> | undefined) ?? [];
+    const rawSeries = params.seriesIndex != null ? series[params.seriesIndex]?.seriesValue : undefined;
+    seriesValue = rawSeries ?? undefined;
+  }
+  xValue = xValue ?? params.name ?? '';
+  if (!xValue) return;
   const id = ++detailRevision;
-  bucket.value = [params.name || xValue, seriesValue].filter(Boolean).join(' · ');
+  bucket.value = [params.name || xValue, params.seriesName || seriesValue].filter(Boolean).join(' · ');
   detail.value = undefined;
   detailError.value = '';
   drawer.value = true;
@@ -266,7 +293,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div v-if="catalog.presets.length" class="row">
-        <CompatButton v-for="p in catalog.presets" :key="p.id" :title="p.description" size="small" round
+        <CompatButton v-for="p in catalog.presets" :key="p.id" size="small" round
           @click="replaceSpec(p.spec)">{{ p.label }}</CompatButton>
       </div>
       <div class="controls">
@@ -288,7 +315,7 @@ onBeforeUnmount(() => {
         </label>
         <label :class="{ pulse: highlightedControls.includes('seriesBy') }">{{ t('seriesBy') }}
           <CompatSelect :model-value="spec.seriesBy" @update:model-value="change({ seriesBy: $event })">
-            <CompatOption v-for="o in catalog.seriesByOptions" :key="o.id" :label="o.label" :value="o.id" />
+            <CompatOption v-for="o in catalog.seriesBy" :key="o.id" :label="o.label" :value="o.id" />
           </CompatSelect>
         </label>
         <label :class="{ pulse: highlightedControls.includes('chartType') }">{{ t('chartType') }}
@@ -298,25 +325,25 @@ onBeforeUnmount(() => {
         </label>
         <label :class="{ pulse: highlightedControls.includes('unit') }">{{ t('unit') }}
           <CompatSelect :model-value="spec.filters.unit" clearable :placeholder="t('all')"
-            @update:model-value="change({ filters: { unit: $event || null } })">
-            <CompatOption v-for="o in catalog.units" :key="o.value" :label="o.label + ' (' + o.count + ')'" :value="o.value" />
+            @update:model-value="change({ filters: { unit: $event ?? null } })">
+            <CompatOption v-for="o in catalog.units" :key="o.unit" :label="(o.unit || t('unknownUnit')) + ' (' + o.rowCount + ')'" :value="o.unit" />
           </CompatSelect>
         </label>
         <label v-if="catalog.products.length" :class="{ pulse: highlightedControls.includes('productTypeIds') }">{{ t('products') }}
           <CompatSelect :model-value="spec.filters.productTypeIds ?? []" multiple filterable collapse-tags clearable
             :placeholder="t('all')" @update:model-value="change({ filters: { productTypeIds: $event } })">
-            <CompatOption v-for="o in catalog.products" :key="o.id" :label="o.label" :value="o.id" />
+            <CompatOption v-for="o in catalog.products" :key="o.code" :label="o.name" :value="o.code" />
           </CompatSelect>
         </label>
         <label v-if="catalog.processes.length" :class="{ pulse: highlightedControls.includes('processNames') }">{{ t('processes') }}
           <CompatSelect :model-value="spec.filters.processNames ?? []" multiple filterable collapse-tags clearable
             :placeholder="t('all')" @update:model-value="change({ filters: { processNames: $event } })">
-            <CompatOption v-for="o in catalog.processes" :key="o.id" :label="o.label" :value="o.id" />
+            <CompatOption v-for="name in catalog.processes" :key="name" :label="name" :value="name" />
           </CompatSelect>
         </label>
         <label :class="{ pulse: highlightedControls.includes('sort') }">{{ t('sort') }}
-          <CompatSelect :model-value="spec.sort.by + '-' + spec.sort.direction"
-            @update:model-value="change({ sort: { by: $event.startsWith('x-') ? 'x' : 'metric', direction: $event.endsWith('asc') ? 'asc' : 'desc' } })">
+          <CompatSelect :model-value="(spec.sort.by === 'x' ? 'x' : 'metric') + '-' + spec.sort.order"
+            @update:model-value="change({ sort: { by: $event.startsWith('x-') ? 'x' : 'y', order: $event.endsWith('asc') ? 'asc' : 'desc' } })">
             <CompatOption v-for="key in ['x-asc', 'x-desc', 'metric-desc', 'metric-asc']" :key="key" :value="key" :label="t(key)" />
           </CompatSelect>
         </label>
@@ -339,7 +366,7 @@ onBeforeUnmount(() => {
         <template v-else-if="queryData.status === 'needs_action'">
           <CompatAlert type="warning" :closable="false" :title="queryData.message" />
           <div class="row">
-            <CompatButton v-for="a in queryData.suggestedActions" :key="a.id" @click="change(a.patch)">{{ a.label }}</CompatButton>
+            <CompatButton v-for="a in queryData.suggestedActions ?? []" :key="a.id" @click="change(a.patch)">{{ a.label }}</CompatButton>
           </div>
         </template>
         <CompatAlert v-else-if="queryData.status === 'forbidden'" type="error" :closable="false" :title="queryData.message" />
@@ -347,11 +374,11 @@ onBeforeUnmount(() => {
         <div class="row footer">
           <span v-if="coverage">{{ coverage }}</span>
           <span v-if="scopeText(queryData.costScope)">{{ scopeText(queryData.costScope) }}</span>
-          <CompatButton v-if="queryData.status === 'ok' && queryData.columns.length" class="actions" size="small"
+          <CompatButton v-if="queryData.status === 'ok' && queryData.columns?.length" class="actions" size="small"
             :aria-expanded="showTable" @click="showTable = !showTable">{{ t(showTable ? 'hideTable' : 'showTable') }}</CompatButton>
         </div>
-        <div v-if="showTable && queryData.status === 'ok'" class="table-wrap">
-          <CompatTable :data="queryData.rows" stripe size="small">
+        <div v-if="showTable && queryData.status === 'ok' && queryData.columns?.length" class="table-wrap">
+          <CompatTable :data="queryData.rows ?? []" stripe size="small">
             <CompatTableColumn v-for="col in queryData.columns" :key="col.key" :prop="col.key" :label="col.label" min-width="120" />
           </CompatTable>
         </div>

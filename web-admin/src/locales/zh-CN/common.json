@@ -3477,5 +3477,6 @@
   "common.bizHub.cost.emptyHint": "报工时填写材料、人工成本后，生产成本分析将在此处展示。",
   "common.bizHub.cost.yieldHint": "（需有 ≥ 2 天的报工记录且记录了实际产出量）",
   "common.bizHub.cost.emptyRange": "该时间范围暂无成本数据，请在报工时填写材料/人工成本后再来查看",
-  "common.bizHub.cost.emptyBreakdown": "暂无成本拆分数据（可能报工时未填写各项成本）"
+  "common.bizHub.cost.emptyBreakdown": "暂无成本拆分数据（可能报工时未填写各项成本）",
+  "common.chartExplorer.unknownUnit": "未填写单位"
 }

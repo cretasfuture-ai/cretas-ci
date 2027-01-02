@@ -1,49 +1,55 @@
 import { pythonFetch, PYTHON_LLM_TIMEOUT_MS } from './common';
 
 export type ExplorerDatasetKind = 'production' | 'cost';
-export type ExplorerAxis = 'left' | 'right';
+export type ExplorerAxis = 'auto' | 'left' | 'right';
+export type ExplorerSeriesType = 'auto' | 'bar' | 'line';
 export interface ExplorerOption { id: string; label: string }
 export interface ExplorerMetric extends ExplorerOption {
-  format: 'qty' | 'money' | 'percent' | 'count';
-  defaultAxis: ExplorerAxis;
   requiresPrice: boolean;
   unitSensitive: boolean;
+  unit: string;
 }
 export interface FactoryChartSpec {
+  version: number;
   dataset: string;
-  x: { dimension: string; timeGrain?: string | null };
-  y: Array<{ metric: string; axis: ExplorerAxis }>;
+  x: { dimension: string; timeGrain: string };
+  y: Array<{ metric: string; axis: ExplorerAxis; seriesType: ExplorerSeriesType }>;
   seriesBy: string;
   chartType: string;
   filters: {
-    startDate?: string;
-    endDate?: string;
+    startDate?: string | null;
+    endDate?: string | null;
     unit?: string | null;
-    productTypeIds?: string[];
-    processNames?: string[];
-    onlyCosted?: boolean;
+    productTypeIds: string[];
+    processNames: string[];
+    onlyCosted: boolean;
   };
-  sort: { by: string; direction: 'asc' | 'desc' };
+  sort: { by: string; order: 'asc' | 'desc' };
   topN: number | null;
 }
 
-export type ExplorerPatch = Partial<Omit<FactoryChartSpec, 'x' | 'sort'>> & {
+export type ExplorerPatch = Partial<Omit<FactoryChartSpec, 'x' | 'filters' | 'sort' | 'y'>> & {
   x?: Partial<FactoryChartSpec['x']>;
+  filters?: Partial<FactoryChartSpec['filters']>;
   sort?: Partial<FactoryChartSpec['sort']>;
+  y?: Array<{ metric: string; axis?: ExplorerAxis; seriesType?: ExplorerSeriesType }>;
 };
 export interface ExplorerCatalogData {
   dataset: string;
-  datasets: Array<ExplorerOption & { kind: ExplorerDatasetKind }>;
-  dimensions: Array<ExplorerOption & { supportsTimeGrain?: boolean }>;
+  locale: string;
+  canViewPrice: boolean;
+  datasets: ExplorerOption[];
+  dimensions: ExplorerOption[];
   metrics: ExplorerMetric[];
-  seriesByOptions: ExplorerOption[];
+  seriesBy: ExplorerOption[];
   chartTypes: ExplorerOption[];
   timeGrains: ExplorerOption[];
-  units: Array<{ value: string; label: string; count: number }>;
-  products: ExplorerOption[];
-  processes: ExplorerOption[];
-  presets: Array<ExplorerOption & { description?: string; spec: FactoryChartSpec }>;
+  units: Array<{ unit: string; rowCount: number }>;
+  products: Array<{ code: string; name: string }>;
+  processes: string[];
+  presets: Array<ExplorerOption & { spec: FactoryChartSpec }>;
   defaultSpec: FactoryChartSpec;
+  costScope?: ExplorerCostScope | null;
 }
 export interface ExplorerCoverage {
   totalRows?: number;
@@ -57,15 +63,19 @@ export interface ExplorerTable {
   rows: Array<Record<string, unknown>>;
   costScope?: ExplorerCostScope | null;
 }
-export interface ExplorerQueryData extends ExplorerTable {
+export interface ExplorerQueryData {
   status: 'ok' | 'empty' | 'needs_action' | 'forbidden';
   code?: string | null;
-  message: string;
-  resolvedSpec: FactoryChartSpec;
-  echartsOption: Record<string, unknown> | null;
-  xKeys: string[];
+  message?: string;
+  resolvedSpec?: FactoryChartSpec;
+  echartsOption?: Record<string, unknown> | null;
+  xKeys?: string[];
+  seriesKeys?: Array<string | null>;
+  costScope?: ExplorerCostScope | null;
+  suggestedActions?: Array<ExplorerOption & { patch: ExplorerPatch }>;
+  columns?: Array<{ key: string; label: string; format?: string }>;
+  rows?: Array<Record<string, unknown>>;
   coverage?: ExplorerCoverage | null;
-  suggestedActions: Array<ExplorerOption & { patch: ExplorerPatch }>;
 }
 export interface ExplorerAiEditData {
   patch: ExplorerPatch;

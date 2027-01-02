@@ -8,7 +8,11 @@ export function applySpecPatch(base: FactoryChartSpec, patch: ExplorerPatch): Fa
     x: { ...base.x, ...patch.x },
     filters: { ...base.filters, ...patch.filters },
     sort: { ...base.sort, ...patch.sort },
-    y: (patch.y ?? base.y).map(item => ({ ...item })),
+    y: (patch.y ?? base.y).map(item => ({
+      metric: item.metric,
+      axis: item.axis ?? 'auto',
+      seriesType: item.seriesType ?? 'auto',
+    })),
   };
 }
 
@@ -51,23 +55,28 @@ export function sanitizeSpecForCatalog(spec: FactoryChartSpec, catalog: Explorer
   const dimension = choose(catalog.dimensions, spec.x.dimension, defaults.x.dimension);
   const x = { ...spec.x, dimension };
   if (dimension === 'date' && catalog.timeGrains.length) {
-    x.timeGrain = choose(catalog.timeGrains, x.timeGrain ?? '', defaults.x.timeGrain ?? '');
+    x.timeGrain = choose(catalog.timeGrains, x.timeGrain || 'day', defaults.x.timeGrain || 'day');
+  } else if (!x.timeGrain) {
+    x.timeGrain = defaults.x.timeGrain || 'day';
   }
   const y = spec.y.filter(item => valid(catalog.metrics, item.metric)).slice(0, 3);
   if (!y.length) y.push(...defaults.y.filter(item => valid(catalog.metrics, item.metric)).slice(0, 3));
   const first = catalog.metrics[0];
-  if (!y.length && first) y.push({ metric: first.id, axis: first.defaultAxis });
-  const filters = { ...spec.filters };
-  if (filters.unit && !catalog.units.some(unit => unit.value === filters.unit)) filters.unit = null;
-  if (filters.productTypeIds) filters.productTypeIds = filters.productTypeIds.filter(id => valid(catalog.products, id));
-  if (filters.processNames) filters.processNames = filters.processNames.filter(id => valid(catalog.processes, id));
-  if (catalog.dataset !== spec.dataset) filters.onlyCosted = defaults.filters.onlyCosted;
+  if (!y.length && first) y.push({ metric: first.id, axis: 'auto', seriesType: 'auto' });
+  const filters = {
+    ...spec.filters,
+    productTypeIds: (spec.filters.productTypeIds ?? []).filter(id => catalog.products.some(p => p.code === id)),
+    processNames: (spec.filters.processNames ?? []).filter(id => catalog.processes.includes(id)),
+    onlyCosted: catalog.dataset !== spec.dataset ? defaults.filters.onlyCosted : Boolean(spec.filters.onlyCosted),
+  };
+  if (filters.unit != null && !catalog.units.some(unit => unit.unit === filters.unit)) filters.unit = null;
   const by = spec.sort.by;
-  const sort = by === 'x' || by === 'metric' || y.some(item => item.metric === by)
-    ? spec.sort : { by: 'x', direction: 'asc' as const };
+  const sort = by === 'x' || by === 'y' || y.some(item => item.metric === by)
+    ? spec.sort : { by: 'x', order: 'asc' as const };
   return applySpecPatch(spec, {
+    version: 1,
     dataset: catalog.dataset, x, y, filters, sort,
-    seriesBy: choose(catalog.seriesByOptions, spec.seriesBy, defaults.seriesBy),
+    seriesBy: choose(catalog.seriesBy, spec.seriesBy, defaults.seriesBy),
     chartType: choose(catalog.chartTypes, spec.chartType, defaults.chartType),
   });
 }

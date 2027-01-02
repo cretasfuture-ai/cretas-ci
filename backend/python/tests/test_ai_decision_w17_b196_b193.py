@@ -31,6 +31,18 @@ def test_scheduling_and_line_rank_scopes_disambiguate_runtime_prompts():
     assert any("不查排班或排产计划" in lbl for lbl in labels)
 
 
+def test_factory_config_agent_and_shipment_stats_scopes_disambiguate():
+    cfg = _row("FACTORY_CONFIG_AGENT", "工厂配置助手")
+    ship = _row("SHIPMENT_STATS", "出货统计")
+    cfg_text = intent_text(cfg)
+    ship_text = intent_text(ship)
+    assert "销售/采购统计口径" in cfg_text and "需预览确认" in cfg_text
+    assert "不修改工厂销售统计口径配置" in ship_text
+    labels = _local_labels([cfg, ship])
+    assert any("销售/采购统计口径" in lbl for lbl in labels)
+    assert any("不修改工厂销售统计口径配置" in lbl for lbl in labels)
+
+
 @pytest.mark.asyncio
 async def test_suspended_task_retained_in_decision_candidates_when_shortlist_drops_it(monkeypatch):
     visible = [

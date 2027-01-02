@@ -78,10 +78,16 @@ export default function FinishedGoodsListScreen() {
   };
 
   const handlers = useMemo(() => ({
-    'view-detail': (e: RowContext) => { if (ownsLiveData()) Alert.alert('查看详情', `批次 ${e.id}`); },
-    transfer: (e: RowContext) => { if (ownsLiveData()) Alert.alert('调拨', `调拨批次 ${e.id} (待接调拨流程)`); },
-    'view-price-history': (e: RowContext) => { if (ownsLiveData()) Alert.alert('价格历史', `批次 ${e.id}`); },
-  }), [ownerKey, ownsRenderedData]);
+    'view-detail': (e: RowContext) => {
+      if (ownsLiveData()) Alert.alert(t('finishedGoods.actions.viewDetail'), t('finishedGoods.actions.batchLabel', { id: e.id }));
+    },
+    transfer: (e: RowContext) => {
+      if (ownsLiveData()) Alert.alert(t('finishedGoods.actions.transfer'), t('finishedGoods.actions.transferPending', { id: e.id }));
+    },
+    'view-price-history': (e: RowContext) => {
+      if (ownsLiveData()) Alert.alert(t('finishedGoods.actions.priceHistory'), t('finishedGoods.actions.batchLabel', { id: e.id }));
+    },
+  }), [ownerKey, ownsRenderedData, t]);
 
   const sheetCtx: RowContext = selectedBatch
     ? { status: deriveStockStatus(selectedBatch), id: selectedBatch.id }
@@ -220,7 +226,7 @@ export default function FinishedGoodsListScreen() {
         visible={ownsRenderedData && actionSheetVisible}
         onClose={() => setActionSheetVisible(false)}
         actions={rowActions}
-        title={selectedBatch ? `成品 ${selectedBatch.batchNumber}` : ''}
+        title={selectedBatch ? t('finishedGoods.actions.sheetTitle', { batchNumber: selectedBatch.batchNumber }) : ''}
         aiTriggerEnabled
         onAITrigger={() => {
           if (!selectedBatch || !ownsLiveData()) return;

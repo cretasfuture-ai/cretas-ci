@@ -1200,7 +1200,12 @@
     "suggestions": "Suggerimenti",
     "items": "voci",
     "noReports": "Nessun report",
-    "noReportsHint": "Nessun report di analisi"
+    "noReportsHint": "Nessun report di analisi",
+    "loadNetworkError": "Impossibile caricare i report. Verificare la rete e ricaricare.",
+    "dailyReport": "Report giornaliero",
+    "generationFailed": "Generazione non riuscita",
+    "generationFailedHint": "La generazione del report non è riuscita. Rigenerare.",
+    "reload": "Ricaricare"
   },
   "intentSuggestions": {
     "createIntent": "Creare intento",
@@ -1416,5 +1421,12 @@
     "selectLanguage": "Seleziona lingua",
     "logout": "Esci",
     "cancel": "Annulla"
+  },
+  "factoryReadiness": {
+    "loadFailed": "Impossibile leggere lo stato di preparazione dello stabilimento",
+    "readonlyHint": "Legge solo la preparazione operativa dello stabilimento; non modifica dati né documenti.",
+    "noBlueprint": "Dati ufficiali mancanti: nessuno schema formale dello stabilimento disponibile",
+    "noDomains": "Impossibile determinare: il report non contiene dati sulla preparazione operativa",
+    "missingCheck": "{{label}}: {{state}} ({{detail}}) → Completare in \"{{remedy}}\""
   }
 }

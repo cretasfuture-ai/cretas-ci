@@ -148,7 +148,9 @@
     "confirmTitle": "退出登录",
     "confirmMessage": "确定要退出登录吗？",
     "confirm": "确定",
-    "cancel": "取消"
+    "cancel": "取消",
+    "confirmWithAccount": "确定退出 {{account}} 吗？",
+    "confirmAction": "退出"
   },
   "messages": {
     "saveSuccess": "保存成功",

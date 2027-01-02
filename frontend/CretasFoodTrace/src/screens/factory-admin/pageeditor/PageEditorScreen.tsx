@@ -7,6 +7,7 @@
  */
 import React, { useCallback, useMemo } from 'react';
 import { Alert } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -30,6 +31,7 @@ const PAGE_TYPE_FROM_PARAM: Record<
 };
 
 export function PageEditorScreen() {
+  const { t } = useTranslation('common');
   const route = useRoute<ScreenRouteProp>();
   const navigation = useNavigation<ScreenNavigationProp>();
   const params = route.params;
@@ -55,7 +57,7 @@ export function PageEditorScreen() {
   }, [navigation]);
 
   if (!factoryId) {
-    Alert.alert('未登录', '请先登录工厂管理员账号再使用页面编辑器。');
+    Alert.alert(t('pageEditor.notLoggedInTitle'), t('pageEditor.notLoggedInMessage'));
     return null;
   }
 

@@ -404,18 +404,18 @@
     "submitInspectionFailed": "提交质检失败",
     "putawayFailed": "上架失败",
     "loadListFailed": "加载入库列表失败",
-    "loadBatchDetailFailed": "加载批次详情失败"
-    ,"retry": "重试",
+    "loadBatchDetailFailed": "加载批次详情失败",
+    "retry": "重试",
     "factoryUnavailable": "无法确认当前工厂，请重新登录",
     "batchIdentityMissing": "缺少批次或物料身份，无法安全加载",
     "batchIdentityMismatch": "批次身份与当前工厂不匹配，未显示数据",
     "traceBatchNumberMissing": "该批次没有有效批号，无法查询追溯",
     "traceIdentityMismatch": "追溯响应工厂不匹配，未显示数据",
-  "loadInventoryDetailFailed": "库存详情加载失败，请重试",
-  "loadTraceFailed": "追溯数据加载失败，请重试",
-  "printIdentityMismatch": "标签响应与当前批次或工厂不匹配，未执行打印",
-  "printLabelUnavailable": "没有可信标签二维码，未执行打印，请重试",
-  "parentNavigationUnavailable": "暂时无法打开召回管理，请返回后重试"
+    "loadInventoryDetailFailed": "库存详情加载失败，请重试",
+    "loadTraceFailed": "追溯数据加载失败，请重试",
+    "printIdentityMismatch": "标签响应与当前批次或工厂不匹配，未执行打印",
+    "printLabelUnavailable": "没有可信标签二维码，未执行打印，请重试",
+    "parentNavigationUnavailable": "暂时无法打开召回管理，请返回后重试"
   },
   "profile": {
     "title": "我的",
@@ -888,8 +888,8 @@
     "movingAvgPrice": "移动均价",
     "status": "库存状态",
     "statusUnavailable": "暂无可信库存阈值",
-  "totalFromApi": "按相同计量单位汇总的实际库存",
-  "loadedSummary": "已加载批次的实际库存汇总",
+    "totalFromApi": "按相同计量单位汇总的实际库存",
+    "loadedSummary": "已加载批次的实际库存汇总",
     "mixedUnits": "单位不同，分别显示",
     "unknownUnit": "单位未知",
     "unassignedLocation": "未登记库位",
@@ -976,6 +976,14 @@
     "productionDate": "生产日期",
     "expiryDate": "有效期",
     "unitCost": "单位成本",
-    "storageLocation": "库位"
+    "storageLocation": "库位",
+    "actions": {
+      "viewDetail": "查看详情",
+      "transfer": "调拨",
+      "priceHistory": "价格历史",
+      "batchLabel": "批次 {{id}}",
+      "transferPending": "调拨批次 {{id}} (待接调拨流程)",
+      "sheetTitle": "成品 {{batchNumber}}"
+    }
   }
 }

@@ -16,7 +16,10 @@ jest.mock('../../../store/authStore', () => ({
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => key === 'aiReport.totalCost' ? '总成本' : key,
+    t: (key: string) => ({
+      'aiReport.totalCost': '总成本',
+      'aiReport.generationFailed': '生成失败',
+    } as Record<string, string>)[key] ?? key,
     i18n: { language: 'zh-CN' },
   }),
 }));

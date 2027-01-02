@@ -982,6 +982,14 @@
     "productionDate": "Data di produzione",
     "expiryDate": "Scadenza",
     "unitCost": "Costo unitario",
-    "storageLocation": "Ubicazione"
+    "storageLocation": "Ubicazione",
+    "actions": {
+      "viewDetail": "Visualizza dettagli",
+      "transfer": "Trasferimento",
+      "priceHistory": "Storico prezzi",
+      "batchLabel": "Lotto {{id}}",
+      "transferPending": "Trasferisci lotto {{id}} (flusso di trasferimento in sospeso)",
+      "sheetTitle": "Prodotto finito {{batchNumber}}"
+    }
   }
 }

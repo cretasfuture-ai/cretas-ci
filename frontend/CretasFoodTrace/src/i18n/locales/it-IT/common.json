@@ -66,7 +66,8 @@
   },
   "attachment": {
     "video": "Video",
-    "openFailed": "Impossibile aprire l’allegato. Riprova."
+    "openFailed": "Impossibile aprire l’allegato. Riprova.",
+    "sectionTitle": "Allegati"
   },
   "status": {
     "loading": "Caricamento…",
@@ -640,5 +641,12 @@
     "qualityCheckRetry": "Riprova",
     "conversationClosed": "Operazione riuscita"
   },
-  "amountsHidden": "Gli importi non sono visibili con le autorizzazioni attuali."
+  "amountsHidden": "Gli importi non sono visibili con le autorizzazioni attuali.",
+  "pageEditor": {
+    "notLoggedInTitle": "Accesso non effettuato",
+    "notLoggedInMessage": "Accedere con un account amministratore di stabilimento prima di utilizzare l’editor di pagina."
+  },
+  "modulePropsEditor": {
+    "noConfigurableFields": "Nessuna opzione configurabile per questo modulo"
+  }
 }

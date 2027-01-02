@@ -305,7 +305,7 @@ export function MaterialBatchDetailScreen() {
 
         {/* 附件 (C-ATT-1) — 现场照片 / 单据扫描 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>附件</Text>
+          <Text style={styles.sectionTitle}>{t('common:attachment.sectionTitle')}</Text>
           <AttachmentList
             entityType="PRODUCTION_BATCH"
             entityId={String(batchId)}

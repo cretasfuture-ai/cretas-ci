@@ -148,7 +148,9 @@
     "confirmTitle": "Uscire",
     "confirmMessage": "Uscire dall’account?",
     "confirm": "Confermare",
-    "cancel": "Annullare"
+    "cancel": "Annullare",
+    "confirmWithAccount": "Uscire da {{account}}?",
+    "confirmAction": "Esci"
   },
   "messages": {
     "saveSuccess": "Salvataggio riuscito",

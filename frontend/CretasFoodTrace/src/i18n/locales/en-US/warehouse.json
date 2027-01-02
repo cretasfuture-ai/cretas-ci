@@ -933,7 +933,15 @@
     "productionDate": "Production Date",
     "expiryDate": "Expiry Date",
     "unitCost": "Unit Cost",
-    "storageLocation": "Location"
+    "storageLocation": "Location",
+    "actions": {
+      "viewDetail": "View Details",
+      "transfer": "Transfer",
+      "priceHistory": "Price History",
+      "batchLabel": "Batch {{id}}",
+      "transferPending": "Transfer batch {{id}} (transfer workflow pending)",
+      "sheetTitle": "Finished Good {{batchNumber}}"
+    }
   },
   "conversion": {
     "title": "Conversion rate analysis",

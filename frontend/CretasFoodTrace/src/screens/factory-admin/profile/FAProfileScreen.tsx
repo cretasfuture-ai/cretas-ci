@@ -53,10 +53,10 @@ export function FAProfileScreen() {
       : `@${user?.username ?? ''}（${roleName}）`;
     appAlert(
       t('menu.logout'),
-      `确定退出 ${accountLabel} 吗？`,
+      t('logout.confirmWithAccount', { account: accountLabel }),
       [
-        { text: '取消', style: 'cancel' },
-        { text: '退出', style: 'destructive', onPress: logout },
+        { text: t('common:buttons.cancel'), style: 'cancel' },
+        { text: t('logout.confirmAction'), style: 'destructive', onPress: logout },
       ]
     );
   };

@@ -1,14 +1,15 @@
 <template>
   <div class="not-found-wrap">
-    <el-empty :image-size="200" :description="description || '记录不存在或已被删除'">
-      <!-- default slot replaces description's bottom area in current Element Plus -->
-      <el-button type="primary" @click="goBack">{{ returnLabel }}</el-button>
-    </el-empty>
+    <CompatEmpty :image-size="200" :description="description || '记录不存在或已被删除'">
+      <CompatButton type="primary" @click="goBack">{{ returnLabel }}</CompatButton>
+    </CompatEmpty>
   </div>
 </template>
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
+import CompatButton from '@/components/compat/CompatButton.vue';
 
 const props = withDefaults(defineProps<{
   description?: string;

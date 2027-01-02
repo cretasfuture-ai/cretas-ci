@@ -11,6 +11,10 @@ import {
   newWidget,
 } from '@/types/dashboardWidget';
 import { widgetRegistry, widgetRegistrationList } from './widgetRegistry';
+import CompatButton from '@/components/compat/CompatButton.vue';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
+import CompatPopover from '@/components/compat/CompatPopover.vue';
+import CompatTag from '@/components/compat/CompatTag.vue';
 
 /**
  * C-WIDGET-1 — dashboard grid container.
@@ -76,9 +80,9 @@ function widgetSpanStyle(w: DashboardWidget): Record<string, string> {
 <template>
   <div class="dashboard-grid-wrapper">
     <div class="dashboard-grid-toolbar">
-      <el-popover v-model:visible="paletteVisible" placement="bottom-end" :width="360" trigger="click">
+      <CompatPopover v-model:visible="paletteVisible" placement="bottom-end" :width="360" trigger="click">
         <template #reference>
-          <el-button type="primary" :icon="Plus">添加 widget</el-button>
+          <CompatButton type="primary" :icon="Plus">添加 widget</CompatButton>
         </template>
         <div class="dashboard-grid-palette">
           <button
@@ -90,15 +94,15 @@ function widgetSpanStyle(w: DashboardWidget): Record<string, string> {
             @click="addWidget(reg.kind)"
           >
             <span>{{ reg.defaultTitle }}</span>
-            <el-tag v-if="reg.comingSoon" size="small" type="info">尚未开放</el-tag>
+            <CompatTag v-if="reg.comingSoon" size="small" type="info">尚未开放</CompatTag>
           </button>
         </div>
-      </el-popover>
+      </CompatPopover>
       <span class="dashboard-grid-hint">布局自动保存到本地</span>
     </div>
 
     <div v-if="!widgets.length" class="dashboard-grid-empty">
-      <el-empty description="还没有 widget — 点击 添加 widget 开始" :image-size="120" />
+      <CompatEmpty description="还没有 widget — 点击 添加 widget 开始" :image-size="120" />
     </div>
     <div v-else class="dashboard-grid">
       <div
@@ -108,7 +112,7 @@ function widgetSpanStyle(w: DashboardWidget): Record<string, string> {
         :style="widgetSpanStyle(w)"
       >
         <div class="dashboard-grid-cell-chrome">
-          <el-button
+          <CompatButton
             text
             size="small"
             :icon="Delete"

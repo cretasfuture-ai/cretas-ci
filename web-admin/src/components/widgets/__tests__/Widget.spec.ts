@@ -9,18 +9,24 @@ import { mount } from '@vue/test-utils';
 import Widget from '../Widget.vue';
 
 const globalStubs = {
-  'el-card': {
-    template: '<div class="el-card"><div class="el-card__header"><slot name="header"/></div><div class="el-card__body"><slot/></div></div>',
+  UCard: {
+    template: '<div class="u-card"><div class="u-card__header"><slot name="header"/></div><div class="u-card__body"><slot/></div></div>',
   },
-  'el-button': {
-    props: ['icon', 'loading', 'text', 'size', 'type', 'title'],
-    template: '<button class="el-button" :disabled="loading" @click="$emit(`click`)"><slot/></button>',
+  UButton: {
+    props: ['icon', 'loading', 'variant', 'size', 'color', 'disabled', 'type'],
+    template: '<button class="u-button" :disabled="disabled || loading" @click="$emit(\'click\')"><slot name="leading"/><slot/></button>',
     emits: ['click'],
   },
-  'el-empty': {
-    props: ['description', 'imageSize'],
-    template: '<div class="el-empty"><span class="desc">{{ description }}</span><slot/></div>',
+  UEmpty: {
+    props: ['description', 'icon'],
+    template: '<div class="u-empty"><span class="desc">{{ description }}</span><slot name="actions"/><slot/></div>',
   },
+  UIcon: true,
+};
+
+const globalOpts = {
+  stubs: globalStubs,
+  directives: { loading: () => {} },
 };
 
 describe('Widget.vue', () => {
@@ -28,7 +34,7 @@ describe('Widget.vue', () => {
     const wrapper = mount(Widget, {
       props: { title: '测试标题' },
       slots: { default: '<div class="body">body</div>' },
-      global: { stubs: globalStubs },
+      global: globalOpts,
     });
     expect(wrapper.text()).toContain('测试标题');
     expect(wrapper.find('.body').exists()).toBe(true);
@@ -38,7 +44,7 @@ describe('Widget.vue', () => {
     const wrapper = mount(Widget, {
       props: { title: 'X', error: '加载失败,请稍后' },
       slots: { default: '<div class="body">body</div>' },
-      global: { stubs: globalStubs },
+      global: globalOpts,
     });
     expect(wrapper.find('.widget-base-error').exists()).toBe(true);
     expect(wrapper.text()).toContain('加载失败,请稍后');
@@ -54,7 +60,7 @@ describe('Widget.vue', () => {
         emptyActionLabel: '录入第一条',
       },
       slots: { default: '<div class="body">body</div>' },
-      global: { stubs: globalStubs },
+      global: globalOpts,
     });
     expect(wrapper.find('.widget-base-empty').exists()).toBe(true);
     expect(wrapper.text()).toContain('今日还没有数据');
@@ -66,10 +72,10 @@ describe('Widget.vue', () => {
     const wrapper = mount(Widget, {
       props: { title: 'X' },
       slots: { default: '<div>body</div>' },
-      global: { stubs: globalStubs },
+      global: globalOpts,
     });
-    // header has the refresh el-button
-    const buttons = wrapper.findAll('button.el-button');
+    // header has the refresh button
+    const buttons = wrapper.findAll('button.u-button');
     expect(buttons.length).toBeGreaterThan(0);
     await buttons[0].trigger('click');
     expect(wrapper.emitted('refresh')).toBeTruthy();
@@ -79,10 +85,10 @@ describe('Widget.vue', () => {
     const wrapper = mount(Widget, {
       props: { title: 'X', empty: true, emptyActionLabel: '录第一条' },
       slots: { default: '<div>body</div>' },
-      global: { stubs: globalStubs },
+      global: globalOpts,
     });
     // find the CTA button by text
-    const buttons = wrapper.findAll('button.el-button');
+    const buttons = wrapper.findAll('button.u-button');
     const cta = buttons.find((b) => b.text() === '录第一条');
     expect(cta?.exists()).toBe(true);
     await cta!.trigger('click');
@@ -93,7 +99,7 @@ describe('Widget.vue', () => {
     const wrapper = mount(Widget, {
       props: { title: 'X' },
       slots: { default: '<div class="body">my body content</div>' },
-      global: { stubs: globalStubs },
+      global: globalOpts,
     });
     expect(wrapper.find('.body').exists()).toBe(true);
     expect(wrapper.text()).toContain('my body content');
@@ -105,7 +111,7 @@ describe('Widget.vue', () => {
     const wrapper = mount(Widget, {
       props: { title: 'X', error: '错误', empty: true, emptyActionLabel: 'cta' },
       slots: { default: '<div>body</div>' },
-      global: { stubs: globalStubs },
+      global: globalOpts,
     });
     expect(wrapper.find('.widget-base-error').exists()).toBe(true);
     expect(wrapper.find('.widget-base-empty').exists()).toBe(false);

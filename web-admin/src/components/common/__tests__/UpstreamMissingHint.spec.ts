@@ -21,7 +21,7 @@ describe('UpstreamMissingHint', () => {
     mockCanReach = true;
     const wrapper = mount(UpstreamMissingHint, {
       props: { ...baseProps, requireWrite: true },
-      global: { stubs: { 'el-button': { template: '<button @click="$emit(\'click\')"><slot/></button>' } } },
+      global: { stubs: { UButton: { template: '<button @click="$emit(\'click\')"><slot/></button>' }, UIcon: true } },
     });
     expect(wrapper.text()).toContain('去添加产品行');
     expect(wrapper.text()).not.toContain('请联系销售补充');
@@ -33,7 +33,7 @@ describe('UpstreamMissingHint', () => {
     mockCanReach = false;
     const wrapper = mount(UpstreamMissingHint, {
       props: baseProps,
-      global: { stubs: { 'el-button': { template: '<button><slot/></button>' } } },
+      global: { stubs: { UButton: { template: '<button><slot/></button>' }, UIcon: true } },
     });
     expect(wrapper.text()).toContain('请联系销售补充');
     expect(wrapper.find('button').exists()).toBe(false);

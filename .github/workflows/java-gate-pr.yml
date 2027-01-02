@@ -72,9 +72,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # 三点 diff 要 merge-base; 只要提交与树, blob 按需取。
+          # Three-dot diffs need full history, but only the filter and routing scripts need a working tree.
           fetch-depth: 0
-          filter: blob:none
+          sparse-checkout: scripts/ci
       # Run only code from the protected base, before the candidate's path filter.
       - id: route
         if: ${{ github.event.label.name != 'ci-hosted' && ((vars.MINI_POOL_V2_ENABLED == '1' && github.event.pull_request.base.ref == 'main') || ((vars.MINI_POOL_V2_ENABLED == '0' || vars.MINI_POOL_V2_ENABLED == '1') && github.event.merge_group.base_ref == 'refs/heads/main')) }}
@@ -213,7 +213,8 @@ jobs:
       - id: bundle
         working-directory: backend/java/cretas-api
         env:
-          MAVEN_OPTS: -Xmx2g
+          # Only javac runs here. This hosted VM has no concurrent Surefire fork or database.
+          MAVEN_OPTS: -Xms2g -Xmx6g -XX:+UseParallelGC
         run: |
           set -euo pipefail
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
@@ -402,6 +403,8 @@ jobs:
         working-directory: backend/java/cretas-api
         env:
           MAVEN_OPTS: -Xmx2g
+          # Limit JIT warmup for short-lived hosted test forks. Keep the full suite unchanged.
+          TEST_JIT: ${{ runner.environment == 'github-hosted' && '-XX:TieredStopAtLevel=1' || '' }}
         run: |
           set -euo pipefail
           MVN_OUT="$RUNNER_TEMP/mvn-shard.out"
@@ -435,7 +438,7 @@ jobs:
             -Dtest="$TESTS" \
             -Dsurefire.failIfNoSpecifiedTests=false \
             -Dspring.profiles.active=test \
-            -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx${CRETAS_JAVA_FORK_XMX:-3g} -XX:+ExitOnOutOfMemoryError -XX:MaxMetaspaceSize=1g -XX:MaxDirectMemorySize=512m -Dspring.test.context.cache.maxSize=8" \
+            -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx${CRETAS_JAVA_FORK_XMX:-3g} $TEST_JIT -XX:+ExitOnOutOfMemoryError -XX:MaxMetaspaceSize=1g -XX:MaxDirectMemorySize=512m -Dspring.test.context.cache.maxSize=8" \
             2>&1 | tee "$MVN_OUT" || rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
             echo "::error::fast-contracts 分片失败 rc=$rc; 最后运行的测试类: $(grep -a 'Running com\.' "$MVN_OUT" | tail -1 | sed 's/.*Running //')"
@@ -623,6 +626,7 @@ jobs:
         working-directory: backend/java/cretas-api
         env:
           MAVEN_OPTS: -Xmx2g
+          TEST_JIT: ${{ runner.environment == 'github-hosted' && '-XX:TieredStopAtLevel=1' || '' }}
         run: |
           set -euo pipefail
           echo "READING: JAVA_FORK_XMX=${CRETAS_JAVA_FORK_XMX:-3g} runner=${RUNNER_NAME:-?}"
@@ -648,7 +652,7 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/run-with-test-postgres.sh" "$MVN" -B "${goals[@]}" \
             -Dtest="$TESTS" \
             -Dspring.profiles.active=test \
-            -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx${CRETAS_JAVA_FORK_XMX:-3g} -Xlog:gc:file=$gc_log:uptime:filecount=0"
+            -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx${CRETAS_JAVA_FORK_XMX:-3g} $TEST_JIT -Xlog:gc:file=$gc_log:uptime:filecount=0"
 
       - name: Prove activity event migration and committed JDBC writes
         if: ${{ matrix.shard == 0 }}

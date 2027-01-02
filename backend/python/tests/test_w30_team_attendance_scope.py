@@ -3,7 +3,7 @@ from ai.matcher.decision import _LOCAL_SCOPE, _SHORT_SCOPES, intent_text
 
 
 def test_attendance_stats_by_dept_scope_covers_team_and_dept_headcount():
-    expected = "按各部门/各班组分别统计今日或指定区间的出勤人数，供多部门比较（非查个人打卡）"
+    expected = "按各部门/各班组分别统计今日或指定区间的出勤人数，供多个部门比较（非查个人打卡）"
     assert _SHORT_SCOPES["ATTENDANCE_STATS_BY_DEPT"] == expected
     assert _LOCAL_SCOPE["ATTENDANCE_STATS_BY_DEPT"] == expected
 
@@ -15,11 +15,12 @@ def test_attendance_stats_by_dept_scope_covers_team_and_dept_headcount():
     }
     text = intent_text(row)
     assert "各部门/各班组" in text
+    assert "多个部门" in text
     assert "非查个人打卡" in text
 
 
 def test_attendance_today_scope_remains_strictly_personal():
-    expected = "仅限个人今天的到岗离岗时间、打卡记录及工时，不查各部门或各班组人数汇总"
+    expected = "仅限今天的个人到岗和离岗时间、打卡记录及工时，默认查本人，历史日期不适用，不查各部门或各班组人数汇总"
     assert _SHORT_SCOPES["ATTENDANCE_TODAY"] == expected
     assert _LOCAL_SCOPE["ATTENDANCE_TODAY"] == expected
 
@@ -30,7 +31,9 @@ def test_attendance_today_scope_remains_strictly_personal():
         "factory_id": None,
     }
     text = intent_text(row)
-    assert "仅限个人今天" in text
+    assert "仅限今天的个人" in text
+    assert "默认查本人" in text
+    assert "历史日期不适用" in text
     assert "不查各部门或各班组人数汇总" in text
 
 

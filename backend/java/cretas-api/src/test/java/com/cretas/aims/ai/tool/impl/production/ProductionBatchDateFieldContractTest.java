@@ -8,6 +8,9 @@ import com.cretas.aims.security.FactoryModuleAccess;
 import com.cretas.aims.service.execution.ToolDispatchService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.Clock;
@@ -23,6 +26,43 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class ProductionBatchDateFieldContractTest {
+    @ParameterizedTest
+    @CsvSource({
+            "period, 11月, 2026-11-01, 2026-11-30",
+            "period, 2026-11, 2026-11-01, 2026-11-30",
+            "startDate, 2024-02, 2024-02-01, 2024-02-29",
+            "startDate, 1月, 2027-01-01, 2027-01-31"
+    })
+    void monthOnlyArgumentsReturnInclusiveDates(String key, String value, String start, String end) throws Exception {
+        var repository = mock(ProductionBatchRepository.class);
+        var result = invokeMonth(repository, Map.of(key, value));
+        assertThat(result.findValue("startDate").asText()).isEqualTo(start);
+        assertThat(result.findValue("endDate").asText()).isEqualTo(end);
+        verify(repository).countVisibleCreatedBatches("F006", LocalDateTime.parse(start + "T00:00"),
+                LocalDateTime.parse(end + "T00:00").plusDays(1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2026-13-99", "abc", "2026-02-29", "2026-13", "13月", "0月", "2026-11-xx"})
+    void malformedMonthOrDateNeverRunsAnUnfilteredCount(String value) throws Exception {
+        var repository = mock(ProductionBatchRepository.class);
+        for (var params : java.util.List.of(Map.of("period", value), Map.of("startDate", value),
+                Map.of("startDate", "2026-11", "endDate", value))) {
+            assertThat(invokeMonth(repository, params).path("errorCode").asInt()).isEqualTo(400);
+        }
+        verifyNoInteractions(repository);
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode invokeMonth(ProductionBatchRepository repository,
+                                                               Map<String, String> params) throws Exception {
+        var tool = new ProductionBatchCountTool(repository, mock(FactoryModuleAccess.class),
+                Clock.fixed(Instant.parse("2027-01-02T02:11:23Z"), ZoneOffset.UTC));
+        var mapper = new ObjectMapper();
+        org.springframework.test.util.ReflectionTestUtils.setField(tool, "objectMapper", mapper);
+        return mapper.readTree(invoke(tool, mock(WriteGuardService.class), Map.of("factoryId", "F006", "userId", 7L),
+                mapper.writeValueAsString(params)));
+    }
+
     @Test
     void completionAndDefaultCreationUseDifferentAxesAtToolEntry() throws Exception {
         var repository = mock(ProductionBatchRepository.class);

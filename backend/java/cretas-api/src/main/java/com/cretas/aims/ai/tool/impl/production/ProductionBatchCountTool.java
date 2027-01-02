@@ -8,6 +8,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,11 +48,52 @@ public class ProductionBatchCountTool extends AbstractBusinessTool {
         return Map.of("type", "object", "properties", properties, ToolDispatchService.EXTRACT_OPTIONAL_FLAG, true);
     }
 
+    /** Normalize before dispatch's period enum check and at direct tool entry.
+     * A month echoed by extraction must not overwrite an already bound day range. */
+    public static void normalizeMonths(Map<String, Object> params, LocalDate today, boolean rangeBound) {
+        YearMonth period = calendarMonth(params.get("period"), today);
+        YearMonth start = calendarMonth(params.get("startDate"), today);
+        YearMonth end = calendarMonth(params.get("endDate"), today);
+        if (period != null) params.remove("period");
+        if (rangeBound) {
+            if (start != null) params.remove("startDate");
+            if (end != null) params.remove("endDate");
+            return;
+        }
+        if (params.get("startDate") == null && params.get("endDate") == null) start = period;
+        if (start != null) {
+            params.put("startDate", start.atDay(1).toString());
+            params.putIfAbsent("endDate", start.atEndOfMonth().toString());
+        }
+        if (end != null) params.put("endDate", end.atEndOfMonth().toString());
+    }
+
+    /** A complete extracted month value only. As in TimeNormalizationRules, a bare month never points ahead. */
+    private static YearMonth calendarMonth(Object raw, LocalDate today) {
+        if (!(raw instanceof String value)) return null;
+        if (value.endsWith("月") && (value.length() == 2 || value.length() == 3)) {
+            String digits = value.substring(0, value.length() - 1);
+            if (!digits.chars().allMatch(Character::isDigit)) return null;
+            int month = Integer.parseInt(digits);
+            if (month < 1 || month > 12) return null;
+            return YearMonth.of(month > today.getMonthValue() ? today.getYear() - 1 : today.getYear(), month);
+        }
+        if (value.length() != 7 || value.charAt(4) != '-') return null;
+        try {
+            return YearMonth.parse(value);
+        } catch (DateTimeParseException invalid) {
+            return null;
+        }
+    }
+
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) {
         modules.requireForExecution(factoryId, "production_plan");
+        LocalDate today = ProductionReadWindow.today(clock);
+        params = new LinkedHashMap<>(params);
+        normalizeMonths(params, today, false);
         var window = ProductionReadWindow.resolve(getString(params, "period", "month"), getString(params, "startDate"),
-                getString(params, "endDate"), ProductionReadWindow.today(clock));
+                getString(params, "endDate"), today);
         String dateField = getString(params, "dateField", "created");
         if (!Set.of("created", "completed").contains(dateField)) {
             throw new IllegalArgumentException("dateField 必须为 created 或 completed");

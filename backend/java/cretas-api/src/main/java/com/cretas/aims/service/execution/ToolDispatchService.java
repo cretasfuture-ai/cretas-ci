@@ -17,6 +17,7 @@ import com.cretas.aims.ai.tool.ToolParameterGroups;
 import com.cretas.aims.ai.tool.ToolExecutor;
 import com.cretas.aims.controller.finance.PaymentWritePermission;
 import com.cretas.aims.ai.tool.impl.hr.LeaveRequestWithdrawTool;
+import com.cretas.aims.ai.tool.impl.production.ProductionBatchCountTool;
 import com.cretas.aims.ai.tool.ToolRbacEnforcer;
 import com.cretas.aims.ai.tool.ToolRegistry;
 import com.cretas.aims.ai.tool.gateway.AuthenticatedToolPrincipalFactory;
@@ -1148,6 +1149,9 @@ public class ToolDispatchService {
                         .executedAt(LocalDateTime.now()).build();
             }
             if (readTurn) {
+                if (tool instanceof ProductionBatchCountTool) {
+                    ProductionBatchCountTool.normalizeMonths(llmExtractedParams, factoryToday, normalizedPeriod != null);
+                }
                 List<String> unsupported = unsupportedPeriods(parametersSchema, llmExtractedParams);
                 if (!unsupported.isEmpty()) return unsupportedReadFilter(intent, unsupported);
                 llmExtractedParams = withoutModelPaging(llmExtractedParams, readSources);

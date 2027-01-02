@@ -2,7 +2,7 @@
  "version": 3,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "248238c303ae6267695ddad735ef7fc2021c5b92",
+ "source_head": "043496d1bca45de868ceb51a447e22fe253680ab",
  "fingerprint": "f8e0ace691fed11d40c742f70afdffe7e1dd9bd4d509f9975b63f85d2140b75e",
  "purpose": "v3（Steve 口径）：只有缺了必填且无合理默认、或对象确实指不定时才 NEED_CLARIFY，其余按默认执行；老师一致仍只是银标。",
  "rules": [
@@ -4271,16 +4271,16 @@
     {
      "param": "dateField",
      "description": "统计日期口径：明确查询完工批次时选 completed（完工时间且状态已完工）；创建批次或未明确时选 created。",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:43",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:46",
      "default": "created"
     }
    ],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:40"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:43"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:71"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/production/ProductionBatchCountTool.java:115"
    ]
   },
   "PRODUCTION_DELIVERY_WARN_QUERY": {

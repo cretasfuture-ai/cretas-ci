@@ -160,8 +160,9 @@ class PurchaseOrderPeriodEntryContractTest {
         }
     }
 
-    @Test
-    void countAndRecentListUseTheRecognizedOrderDate() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"最近有哪些采购订单", "帮我看下最近7天采购单，别太多，先看前20条"})
+    void countAndRecentListUseTheRecognizedOrderDate(String listQuestion) throws Exception {
         LocalDate today = SHANGHAI_TODAY;
         LocalDate monthStart = today.withDayOfMonth(1);
         LocalDate monthEnd = monthStart.plusMonths(1).minusDays(1);
@@ -181,7 +182,7 @@ class PurchaseOrderPeriodEntryContractTest {
         verify(purchases).searchPurchaseOrdersForChat(eq(actor.factoryId()), isNull(), eq(monthStart), eq(monthEnd),
                 isNull(), anyBoolean(), eq(1), eq(20));
 
-        JsonNode recent = execute(list, "最近有哪些采购订单");
+        JsonNode recent = execute(list, listQuestion);
         assertPeriod(recent, today.minusDays(6), today);
         assertThat(bodyText(recent)).contains("PO-B413-01", "南星供应商", today.toString(), "已完成")
                 .doesNotContain("不限时间");
@@ -223,7 +224,8 @@ class PurchaseOrderPeriodEntryContractTest {
     void catalogDescribesPlatformListWithoutOverwritingFactoryDescriptions() {
         var platform = AIIntentConfig.builder().intentCode("PURCHASE_ORDER_LIST")
                 .toolName("purchase_order_list").description("旧描述").build();
-        assertThat(FactoryIntentCatalog.project(platform).getDescription()).contains("orderDate", "单数");
+        assertThat(FactoryIntentCatalog.project(platform).getDescription())
+                .contains("列出已有采购单", "最近几天的前几条", "orderDate", "单数");
         assertThat(platform.getDescription()).isEqualTo("旧描述");
         platform.setFactoryId(actor.factoryId());
         assertThat(FactoryIntentCatalog.project(platform).getDescription()).isEqualTo("旧描述");

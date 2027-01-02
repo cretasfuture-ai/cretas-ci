@@ -201,7 +201,9 @@ class SkillRouteGuardTest {
 
         when(f.toolRegistry.isToolEnabledForFactory(FACTORY, "query_online_staff_count")).thenReturn(false);
         assertThat(f.dynamic.skillPreemptionBlocker(orphan, FACTORY, ADMIN_ID, ADMIN))
-                .hasValueSatisfying(reason -> assertThat(reason).contains("query_online_staff_count"));
+                .hasValueSatisfying(reason -> assertThat(reason)
+                        .contains("您没有权限使用此功能")
+                        .doesNotContain("denied tools:", "query_online_staff_count"));
     }
 
     @Test

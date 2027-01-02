@@ -143,7 +143,7 @@
       <h3 class="empty-title">{{ computedTitle }}</h3>
       <p class="empty-description">{{ computedDescription }}</p>
 
-      <el-button
+      <CompatButton
         v-if="showAction"
         type="primary"
         :icon="computedActionIcon"
@@ -151,7 +151,7 @@
         class="empty-action"
       >
         {{ computedActionText }}
-      </el-button>
+      </CompatButton>
     </div>
   </div>
 </template>
@@ -159,6 +159,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Upload, RefreshRight, Connection, Search, DocumentAdd } from '@element-plus/icons-vue';
+import CompatButton from '@/components/compat/CompatButton.vue';
 
 interface Props {
   type: 'no-data' | 'no-upload' | 'no-charts' | 'no-analysis' | 'error' | 'loading-failed' | 'read-only';

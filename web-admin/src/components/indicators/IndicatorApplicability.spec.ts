@@ -11,11 +11,11 @@ const report = (factoryId: string, reason = '配置口径满足质量指标换�
   products: [{ productId: 'p1', productName: '猪肉', profile: { unit: 'kg', inputUnit: null, gramsPerUnit: null, multiOutput: null }, metrics: [{ code: 'FACTORY_LU_YIELD_RATE', name: '实际出成率', status: 'NEEDS_CONFIRMATION' as const, reason, requiredFacts: ['确认投入单位'] }] }],
 });
 const stubs = {
-  'el-card': { template: '<section><slot name="header"/><slot/></section>' },
-  'el-button': { template: '<button><slot/></button>' },
-  'el-tag': { props: ['type'], template: '<span class="tag"><slot/></span>' },
-  'el-table': { template: '<div><slot/></div>' }, 'el-table-column': { template: '<span />' },
-  'el-skeleton': { template: '<div class="skeleton" />' }, 'el-alert': { props: ['title'], template: '<div class="alert">{{ title }}</div>' },
+  UCard: { template: '<section><slot name="header"/><slot/></section>' },
+  CompatButton: { template: '<button><slot/></button>' },
+  CompatTag: { props: ['type'], template: '<span class="tag"><slot/></span>' },
+  CompatTable: { template: '<div><slot/></div>' }, CompatTableColumn: { template: '<span />' },
+  CompatSkeleton: { template: '<div class="skeleton" />' }, CompatAlert: { props: ['title'], template: '<div class="alert">{{ title }}</div>' },
 };
 
 describe('IndicatorApplicability', () => {

@@ -1,23 +1,22 @@
 <template>
   <div class="attachment-upload">
-    <el-upload
-      ref="uploadRef"
-      :show-file-list="false"
-      :auto-upload="true"
-      :before-upload="handleBefore"
-      :http-request="customUpload"
-      :disabled="uploading"
+    <input
+      ref="fileInputRef"
+      type="file"
+      class="attachment-upload__input"
       :accept="accept"
+      :disabled="uploading"
+      @change="handleFileChange"
+    />
+    <CompatButton
+      :type="buttonType"
+      :icon="Paperclip"
+      :loading="uploading"
+      :disabled="uploading"
+      @click="openPicker"
     >
-      <el-button
-        :type="buttonType"
-        :icon="Paperclip"
-        :loading="uploading"
-        :disabled="uploading"
-      >
-        {{ buttonLabel ?? t('common.attachmentUpload.add') }}
-      </el-button>
-    </el-upload>
+      {{ buttonLabel ?? t('common.attachmentUpload.add') }}
+    </CompatButton>
   </div>
 </template>
 
@@ -26,6 +25,7 @@ import { ref } from 'vue';
 import { useT } from '@/i18n-pilot/useT';
 import { ElMessage } from 'element-plus';
 import { Paperclip } from '@element-plus/icons-vue';
+import CompatButton from '@/components/compat/CompatButton.vue';
 import {
   uploadAndRegister,
   type Attachment,
@@ -56,7 +56,21 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{ uploaded: [att: Attachment] }>();
 
 const uploading = ref(false);
-const uploadRef = ref();
+const fileInputRef = ref<HTMLInputElement>();
+
+function openPicker(): void {
+  if (uploading.value) return;
+  fileInputRef.value?.click();
+}
+
+function handleFileChange(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  if (!handleBefore(file)) return;
+  void customUpload({ file });
+}
 
 function handleBefore(file: File): boolean {
   if (file.size > props.maxSize) {
@@ -99,5 +113,8 @@ function formatSize(b: number): string {
 <style scoped>
 .attachment-upload {
   display: inline-block;
+}
+.attachment-upload__input {
+  display: none;
 }
 </style>

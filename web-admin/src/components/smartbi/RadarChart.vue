@@ -12,6 +12,7 @@ import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
 import echarts from '@/utils/echarts';
 import type { EChartsOption, ECharts } from 'echarts';
 import { defaultTooltip } from './chart-helpers';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
 
 // Types
 export interface RadarIndicator {
@@ -388,7 +389,7 @@ defineExpose({
     >
       <div ref="chartRef" role="img" :aria-label="title || '雷达图'" class="chart-inner"></div>
       <div v-if="!loading && series.length === 0" class="chart-empty">
-        <el-empty description="暂无数据" :image-size="80" />
+        <CompatEmpty description="暂无数据" :image-size="80" />
       </div>
     </div>
   </div>

@@ -7,6 +7,7 @@ import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
 import echarts from '@/utils/echarts';
 import type { EChartsOption, ECharts } from 'echarts';
 import { processEChartsOptions } from '@/utils/echarts-fmt';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
 
 // Types
 export interface SankeyNode {
@@ -409,7 +410,7 @@ defineExpose({
         style="width: 100%; height: 100%"
       ></div>
       <div v-if="!loading && nodes.length === 0 && !(echartsOption && Object.keys(echartsOption).length > 0)" class="chart-empty">
-        <el-empty description="暂无数据" :image-size="80" />
+        <CompatEmpty description="暂无数据" :image-size="80" />
       </div>
     </div>
   </div>

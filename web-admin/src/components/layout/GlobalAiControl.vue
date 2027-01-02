@@ -11,6 +11,12 @@ import {
   pageAgentState as state, installPageAgent, startGlobalPageAgent,
   pauseGlobalPageAgent, continueGlobalPageAgent, nextGlobalPageModule, endGlobalPageAgent,
 } from '@/ai/pageAgentRuntime';
+import CompatAlert from '@/components/compat/CompatAlert.vue';
+import CompatButton from '@/components/compat/CompatButton.vue';
+import CompatCheckbox from '@/components/compat/CompatCheckbox.vue';
+import CompatDialog from '@/components/compat/CompatDialog.vue';
+import CompatInput from '@/components/compat/CompatInput.vue';
+import CompatPopover from '@/components/compat/CompatPopover.vue';
 
 const props = defineProps<{ bootstrapReady: boolean }>();
 const router = useRouter();
@@ -83,12 +89,12 @@ onBeforeUnmount(() => { resize?.disconnect(); dispose?.(); document.body.classLi
   <section v-if="(canUse || hasTask) && !nativePlayback.enabled" ref="toolbar" class="global-ai-control" :class="{ 'is-active': hasTask }" data-ai-page-agent data-testid="global-ai-control" :data-agent-phase="state.phase" :data-agent-step="state.moduleStep" :data-agent-pending="state.businessPending" :aria-busy="busy">
     <template v-if="!scopeMatches">
       <strong>{{ t('common.globalAiControl.scopeChanged') }}</strong>
-      <el-button size="small" :disabled="state.businessPending" @click="end(false)">{{ t('common.globalAiControl.handBack') }}</el-button>
+      <CompatButton size="small" :disabled="state.businessPending" @click="end(false)">{{ t('common.globalAiControl.handBack') }}</CompatButton>
     </template>
     <template v-else-if="!hasTask">
       <strong>{{ t('common.globalAiControl.phase.idle') }}</strong>
       <span class="idle-hint">{{ t('common.globalAiControl.idleHint') }}</span>
-      <el-button type="primary" size="small" :disabled="!props.bootstrapReady" data-testid="global-ai-open" @click="showStart">{{ t('common.globalAiControl.start') }}</el-button>
+      <CompatButton type="primary" size="small" :disabled="!props.bootstrapReady" data-testid="global-ai-open" @click="showStart">{{ t('common.globalAiControl.start') }}</CompatButton>
     </template>
     <template v-else>
       <div class="agent-status" role="status" aria-live="polite">
@@ -97,11 +103,11 @@ onBeforeUnmount(() => { resize?.disconnect(); dispose?.(); document.body.classLi
         <span class="agent-stage">{{ localError || state.error || state.stage }}<template v-if="state.remaining"> · {{ t('common.globalAiControl.seconds', { seconds: state.remaining }) }}</template></span>
       </div>
       <div class="agent-buttons">
-        <el-button v-if="canContinue" type="primary" size="small" data-testid="global-ai-continue" @click="continueTask">{{ t('common.globalAiControl.continue') }}</el-button>
-        <el-button v-else size="small" :disabled="!state.active || busy || waiting || state.phase === 'complete'" data-testid="global-ai-pause" @click="pauseGlobalPageAgent">{{ t('common.globalAiControl.pause') }}</el-button>
-        <el-button type="success" size="small" :disabled="!waiting || busy || state.uncertain" data-testid="global-ai-next" @click="nextGlobalPageModule">{{ t('common.globalAiControl.nextModule') }}</el-button>
-        <el-popover placement="bottom-end" :width="520" trigger="click" popper-class="global-ai-event-popover" :teleported="false">
-          <template #reference><el-button size="small" data-testid="global-ai-history">{{ t('common.globalAiControl.historyBtn', { count: state.events.length }) }}</el-button></template>
+        <CompatButton v-if="canContinue" type="primary" size="small" data-testid="global-ai-continue" @click="continueTask">{{ t('common.globalAiControl.continue') }}</CompatButton>
+        <CompatButton v-else size="small" :disabled="!state.active || busy || waiting || state.phase === 'complete'" data-testid="global-ai-pause" @click="pauseGlobalPageAgent">{{ t('common.globalAiControl.pause') }}</CompatButton>
+        <CompatButton type="success" size="small" :disabled="!waiting || busy || state.uncertain" data-testid="global-ai-next" @click="nextGlobalPageModule">{{ t('common.globalAiControl.nextModule') }}</CompatButton>
+        <CompatPopover placement="bottom-end" :width="520" trigger="click" :teleported="false">
+          <template #reference><CompatButton size="small" data-testid="global-ai-history">{{ t('common.globalAiControl.historyBtn', { count: state.events.length }) }}</CompatButton></template>
           <div data-ai-page-agent class="agent-history" :aria-label="t('common.globalAiControl.historyAria')">
             <p class="history-goal">{{ t('common.globalAiControl.historyGoal', { goal: state.goal }) }}</p>
             <ol>
@@ -113,28 +119,28 @@ onBeforeUnmount(() => { resize?.disconnect(); dispose?.(); document.body.classLi
             </ol>
             <p v-if="!events.length">{{ t('common.globalAiControl.historyEmpty') }}</p>
           </div>
-        </el-popover>
-        <el-button v-if="!state.uncertain && (state.phase === 'error' || state.phase === 'needs-input' || state.phase === 'paused')" size="small" :disabled="busy" @click="end(false)">{{ t('common.globalAiControl.handBack') }}</el-button>
-        <el-button type="warning" size="small" :loading="state.phase === 'ending'" :disabled="busy" data-testid="global-ai-end" @click="end()">{{ state.scope?.sandboxId ? t('common.globalAiControl.endClearSandbox') : t('common.globalAiControl.endOperation') }}</el-button>
+        </CompatPopover>
+        <CompatButton v-if="!state.uncertain && (state.phase === 'error' || state.phase === 'needs-input' || state.phase === 'paused')" size="small" :disabled="busy" @click="end(false)">{{ t('common.globalAiControl.handBack') }}</CompatButton>
+        <CompatButton type="warning" size="small" :loading="state.phase === 'ending'" :disabled="busy" data-testid="global-ai-end" @click="end()">{{ state.scope?.sandboxId ? t('common.globalAiControl.endClearSandbox') : t('common.globalAiControl.endOperation') }}</CompatButton>
       </div>
       <div v-if="state.phase === 'needs-input' || state.phase === 'paused'" class="agent-answer">
-        <el-input v-model="answer" :aria-label="t('common.globalAiControl.answerAria')" :placeholder="t('common.globalAiControl.answerPlaceholder')" :maxlength="3000" @keyup.enter="continueTask" />
+        <CompatInput v-model="answer" :aria-label="t('common.globalAiControl.answerAria')" :placeholder="t('common.globalAiControl.answerPlaceholder')" :maxlength="3000" @keyup.enter="continueTask" />
       </div>
     </template>
-    <el-dialog v-model="open" :title="t('common.globalAiControl.dialogTitle')" width="min(620px, 94vw)" :close-on-click-modal="false" :close-on-press-escape="state.phase !== 'preparing'" :show-close="state.phase !== 'preparing'" data-ai-page-agent append-to-body>
+    <CompatDialog v-model="open" :title="t('common.globalAiControl.dialogTitle')" width="min(620px, 94vw)" :close-on-click-modal="false" :close-on-press-escape="state.phase !== 'preparing'" :show-close="state.phase !== 'preparing'" data-ai-page-agent append-to-body>
       <div data-ai-page-agent>
         <p class="dialog-intro">{{ t('common.globalAiControl.dialogIntro') }}</p>
-        <el-input v-model="prompt" type="textarea" :rows="5" :maxlength="3000" show-word-limit :aria-label="t('common.globalAiControl.taskAria')" :placeholder="t('common.globalAiControl.taskPlaceholder')" :disabled="state.phase === 'preparing'" />
-        <el-checkbox v-if="canSandbox" v-model="sandbox" disabled>{{ t('common.globalAiControl.sandboxLabel') }}</el-checkbox>
+        <CompatInput v-model="prompt" type="textarea" :rows="5" :maxlength="3000" show-word-limit :aria-label="t('common.globalAiControl.taskAria')" :placeholder="t('common.globalAiControl.taskPlaceholder')" :disabled="state.phase === 'preparing'" />
+        <CompatCheckbox v-if="canSandbox" v-model="sandbox" disabled>{{ t('common.globalAiControl.sandboxLabel') }}</CompatCheckbox>
         <p class="scope-hint">{{ t('common.globalAiControl.sandboxHint') }}</p>
-        <el-alert v-if="localError" :title="localError" type="error" :closable="false" />
+        <CompatAlert v-if="localError" :title="localError" type="error" :closable="false" />
         <p v-if="state.phase === 'preparing'" role="status">{{ state.stage }}</p>
       </div>
       <template #footer>
-        <el-button :disabled="state.phase === 'preparing'" @click="open = false">{{ t('common.globalAiControl.cancel') }}</el-button>
-        <el-button type="primary" :disabled="!prompt.trim() || !props.bootstrapReady" :loading="state.phase === 'preparing'" data-testid="global-ai-start" @click="start">{{ t('common.globalAiControl.startExec') }}</el-button>
+        <CompatButton :disabled="state.phase === 'preparing'" @click="open = false">{{ t('common.globalAiControl.cancel') }}</CompatButton>
+        <CompatButton type="primary" :disabled="!prompt.trim() || !props.bootstrapReady" :loading="state.phase === 'preparing'" data-testid="global-ai-start" @click="start">{{ t('common.globalAiControl.startExec') }}</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </section>
   </Teleport>
 </template>

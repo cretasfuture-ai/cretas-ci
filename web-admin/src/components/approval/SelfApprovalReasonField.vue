@@ -6,6 +6,7 @@
  */
 import { ref, watch } from 'vue';
 import { SELF_APPROVAL_PRESET_REASONS, SELF_APPROVAL_REASON_MAX, composeSelfApprovalReason } from '@/utils/selfApproval';
+import { CompatAlert, CompatInput, CompatOption, CompatSelect } from '@/components/compat';
 
 defineProps<{
   /** 对话框里这一步叫什么, 例如「审批」「登记付款」, 用于提示文案。 */
@@ -24,7 +25,7 @@ watch([selected, extra], () => {
 
 <template>
   <div class="self-approval-field" data-testid="self-approval-reason">
-    <el-alert
+    <CompatAlert
       type="warning"
       :closable="false"
       show-icon
@@ -35,14 +36,14 @@ watch([selected, extra], () => {
         只有本厂在「工厂配置」里打开了「允许本人审批」才能办理；必须写明原因，系统会在审批记录上标注为本人审批。
         没有打开时请换另一位有权限的同事处理。
       </template>
-    </el-alert>
+    </CompatAlert>
     <div class="self-approval-field__label">
       本人{{ actionLabel || '审批' }}原因<span class="self-approval-field__required">*</span>
     </div>
-    <el-select v-model="selected" style="width: 100%; margin-bottom: 8px" data-testid="self-approval-reason-select">
-      <el-option v-for="r in SELF_APPROVAL_PRESET_REASONS" :key="r" :label="r" :value="r" />
-    </el-select>
-    <el-input
+    <CompatSelect v-model="selected" style="width: 100%; margin-bottom: 8px" data-testid="self-approval-reason-select">
+      <CompatOption v-for="r in SELF_APPROVAL_PRESET_REASONS" :key="r" :label="r" :value="r" />
+    </CompatSelect>
+    <CompatInput
       v-model="extra"
       type="textarea"
       :rows="2"

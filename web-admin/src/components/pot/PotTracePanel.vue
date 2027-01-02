@@ -13,6 +13,10 @@ import {
   isPotPending, listPotsForBatches, tracePotConsumers,
   type MaterialPotTrace, type PotView,
 } from '@/api/productionPot';
+import {
+  CompatAlert, CompatButton, CompatOption, CompatSelect,
+  CompatTable, CompatTableColumn, CompatTag,
+} from '@/components/compat';
 
 interface ChainNode { nodeType: string; nodeId?: string | null; batchNumber?: string | null; name?: string | null }
 
@@ -79,56 +83,56 @@ function label(n: { batchNumber?: string | null; nodeId?: string | null }) {
 </script>
 
 <template>
-  <el-card shadow="never" class="content-card" data-testid="pot-trace-card">
+  <UCard class="content-card" data-testid="pot-trace-card">
     <template #header>
       <span class="card-title">{{ t('traceability.potTrace.title') }}</span>
       <span v-if="pots.length > 0" class="card-title__trailing">{{ pots.length }} {{ t('production.pot_productionpotspanel.text_9599983cb948') }}</span>
     </template>
-    <el-alert v-if="loadError !== null" type="error" :title="loadError || t('production.pot_productionpotspanel.text_4cbc62f5d5cd')" :closable="false" show-icon />
+    <CompatAlert v-if="loadError !== null" type="error" :title="loadError || t('production.pot_productionpotspanel.text_4cbc62f5d5cd')" :closable="false" show-icon />
     <p v-else-if="loading" class="muted">{{ t('production.pot_productionpotspanel.text_4927a53bcc88') }}</p>
     <p v-else-if="pots.length === 0" class="muted" data-testid="pot-trace-empty">{{ t('traceability.potTrace.empty') }}</p>
-    <el-table v-else :data="pots" size="small" data-testid="pot-trace-table">
-      <el-table-column :label="t('production.pot_productionpotspanel.text_9599983cb948')" width="90"><template #default="{ row }">{{ t('traceability.potTrace.number', { number: row.potNumber }) }}</template></el-table-column>
-      <el-table-column :label="t('production.batches_detail.label_648cd106a0b7')" min-width="100"><template #default="{ row }">{{ row.processName || row.processCode || '-' }}</template></el-table-column>
-      <el-table-column :label="t('traceability.potTrace.times')" min-width="200">
+    <CompatTable v-else :data="pots" size="small" data-testid="pot-trace-table">
+      <CompatTableColumn :label="t('production.pot_productionpotspanel.text_9599983cb948')" width="90"><template #default="{ row }">{{ t('traceability.potTrace.number', { number: row.potNumber }) }}</template></CompatTableColumn>
+      <CompatTableColumn :label="t('production.batches_detail.label_648cd106a0b7')" min-width="100"><template #default="{ row }">{{ row.processName || row.processCode || '-' }}</template></CompatTableColumn>
+      <CompatTableColumn :label="t('traceability.potTrace.times')" min-width="200">
         <template #default="{ row }">
           {{ row.startedAt ? formatDateTime(row.startedAt) : t('production.pot_productionpotspanel.text_4d8c1c5b4283') }} → {{ row.endedAt ? formatDateTime(row.endedAt) : t('production.pot_productionpotspanel.text_4d8c1c5b4283') }}
-          <el-tag v-if="isPotPending(row)" type="warning" size="small">{{ t('production.pot_productionpotspanel.text_a8b0bd9c65f7') }}</el-tag>
+          <CompatTag v-if="isPotPending(row)" type="warning" size="small">{{ t('production.pot_productionpotspanel.text_a8b0bd9c65f7') }}</CompatTag>
         </template>
-      </el-table-column>
-      <el-table-column :label="t('production.pot_productionpotspanel.text_c88ec5182114')" min-width="160">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('production.pot_productionpotspanel.text_c88ec5182114')" min-width="160">
         <template #default="{ row }">
           <span v-if="row.inputs.length === 0" class="muted">{{ t('production.pot_productionpotspanel.text_0e340100dce9') }}</span>
           <div v-for="i in row.inputs" :key="i.nodeId">{{ label(i) }} {{ Number(i.quantity) }} {{ i.unit || '' }}</div>
         </template>
-      </el-table-column>
-      <el-table-column :label="t('traceability.potTrace.destination')" min-width="160">
+      </CompatTableColumn>
+      <CompatTableColumn :label="t('traceability.potTrace.destination')" min-width="160">
         <template #default="{ row }">
           <span v-if="row.outputs.length === 0" class="muted">{{ t('production.pot_productionpotspanel.text_0e340100dce9') }}</span>
           <div v-for="o in row.outputs" :key="o.nodeId">{{ label(o) }} {{ Number(o.quantity) }} {{ o.unit || '' }}</div>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <div v-if="materialNodes.length > 0" class="pot-trace-query">
       <span>{{ t('traceability.potTrace.question') }}</span>
-      <el-select v-model="pickedMaterial" :placeholder="t('traceability.potTrace.select')" size="small" style="width: 240px" data-testid="pot-trace-material">
-        <el-option v-for="n in materialNodes" :key="n.nodeId!" :label="`${label(n)}${n.name ? ' ' + n.name : ''}`" :value="n.nodeId!" />
-      </el-select>
-      <el-button size="small" type="primary" :disabled="!pickedMaterial" :loading="tracing" @click="traceMaterial">{{ t('traceability.index.action_bcd6771e08ec') }}</el-button>
+      <CompatSelect v-model="pickedMaterial" :placeholder="t('traceability.potTrace.select')" size="small" style="width: 240px" data-testid="pot-trace-material">
+        <CompatOption v-for="n in materialNodes" :key="n.nodeId!" :label="`${label(n)}${n.name ? ' ' + n.name : ''}`" :value="n.nodeId!" />
+      </CompatSelect>
+      <CompatButton size="small" type="primary" :disabled="!pickedMaterial" :loading="tracing" @click="traceMaterial">{{ t('traceability.index.action_bcd6771e08ec') }}</CompatButton>
     </div>
     <div v-if="materialTrace" class="pot-trace-result" data-testid="pot-trace-result">
       <p v-if="materialTrace.batches.length === 0" class="muted">{{ t('traceability.potTrace.noBatches') }}</p>
       <div v-for="s in materialTrace.batches" :key="s.productionBatchId" class="pot-trace-scope">
         <div>
           {{ t('traceability.individualdrawer.label_c675b0572236') }} <b>{{ s.productionBatchNumber || s.productionBatchId }}</b>:
-          <el-tag :type="s.narrowed ? 'success' : 'warning'" size="small">{{ s.narrowed ? t('traceability.potTrace.narrowed') : t('traceability.potTrace.whole') }}</el-tag>
+          <CompatTag :type="s.narrowed ? 'success' : 'warning'" size="small">{{ s.narrowed ? t('traceability.potTrace.narrowed') : t('traceability.potTrace.whole') }}</CompatTag>
           <span class="muted">{{ s.reason }}</span>
         </div>
         <div v-if="s.affectedPots.length > 0">{{ t('traceability.potTrace.affected') }}
           <span v-for="p in s.affectedPots" :key="p.potId" class="pot-chip">
             {{ t('traceability.potTrace.number', { number: p.potNumber }) }}<template v-if="p.inputQuantity != null">({{ Number(p.inputQuantity) }} {{ p.inputUnit || '' }})</template>
-            <el-tag v-if="p.pending" type="warning" size="small">{{ t('production.pot_productionpotspanel.text_a8b0bd9c65f7') }}</el-tag>
+            <CompatTag v-if="p.pending" type="warning" size="small">{{ t('production.pot_productionpotspanel.text_a8b0bd9c65f7') }}</CompatTag>
           </span>
         </div>
         <div>{{ t('traceability.potTrace.outputs') }}<span v-for="o in s.affectedOutputs" :key="o.nodeId" class="pot-chip">{{ label(o) }}</span>
@@ -138,7 +142,7 @@ function label(n: { batchNumber?: string | null; nodeId?: string | null }) {
           <span v-if="s.downstreamFinishedGoods.length === 0" class="muted">{{ t('traceability.potTrace.noneYet') }}</span></div>
       </div>
     </div>
-  </el-card>
+  </UCard>
 </template>
 
 <style scoped>

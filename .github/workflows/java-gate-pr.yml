@@ -404,7 +404,8 @@ jobs:
         env:
           MAVEN_OPTS: -Xmx2g
           # Limit JIT warmup for short-lived hosted test forks. Keep the full suite unchanged.
-          TEST_JIT: ${{ runner.environment == 'github-hosted' && '-XX:TieredStopAtLevel=1' || '' }}
+          # C1 alone defaults to 48 MiB on JDK 21, insufficient for Spring/Mockito adapters.
+          TEST_JIT: ${{ runner.environment == 'github-hosted' && '-XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=256m' || '' }}
         run: |
           set -euo pipefail
           MVN_OUT="$RUNNER_TEMP/mvn-shard.out"
@@ -626,7 +627,7 @@ jobs:
         working-directory: backend/java/cretas-api
         env:
           MAVEN_OPTS: -Xmx2g
-          TEST_JIT: ${{ runner.environment == 'github-hosted' && '-XX:TieredStopAtLevel=1' || '' }}
+          TEST_JIT: ${{ runner.environment == 'github-hosted' && '-XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=256m' || '' }}
         run: |
           set -euo pipefail
           echo "READING: JAVA_FORK_XMX=${CRETAS_JAVA_FORK_XMX:-3g} runner=${RUNNER_NAME:-?}"

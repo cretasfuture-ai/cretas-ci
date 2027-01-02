@@ -82,27 +82,33 @@ function select(tab: string, section?: string) {
 
 <template>
   <div>
-    <h1>{{ t('nav.menu.smartbi_production_cost') }}</h1>
-    <nav v-for="group in (['production', 'cost'] as const)" :key="group" class="bi-tab-group">
-      <strong>{{ group === 'production' ? t('common.smartBiNav.production') : t('common.smartBiNav.cost') }}</strong>
-      <CompatButton v-for="tab in tabs.filter(tab => tab.group === group)" :key="tab.key"
-        :type="active === tab.key ? 'primary' : 'default'" :aria-current="active === tab.key ? 'page' : undefined"
-        @click="select(tab.key, tab.defaultSection === tab.key ? undefined : tab.defaultSection)">{{ t(tab.titleKey) }}</CompatButton>
-    </nav>
-    <nav v-if="active === 'data-analysis' && legacySectionsAllowed && canSee('workshop-report')" class="bi-tab-group">
-      <CompatButton :type="section === 'data-analysis' ? 'primary' : 'default'" @click="select(active)">{{ t('common.smartBiNav.productionAnalysis') }}</CompatButton>
-      <CompatButton :type="section === 'workshop-report' ? 'primary' : 'default'" @click="select(active, 'workshop-report')">{{ t('common.smartBiNav.workshopReport') }}</CompatButton>
-    </nav>
-    <nav v-if="active === 'labor-efficiency' && canSee('analytics-efficiency')" class="bi-tab-group">
-      <CompatButton v-if="canSee('labor-efficiency')" :type="section === 'labor-efficiency' ? 'primary' : 'default'" @click="select(active)">{{ t('common.smartBiNav.laborEfficiency') }}</CompatButton>
-      <CompatButton :type="section === 'analytics-efficiency' ? 'primary' : 'default'" @click="select(active, 'analytics-efficiency')">{{ t('common.blacklakeFixed.module.labor') }}</CompatButton>
-    </nav>
-    <nav v-if="active === 'cost-summary'" class="bi-tab-group">
-      <CompatButton v-if="canSee('cost-summary')" :type="section === 'cost-summary' ? 'primary' : 'default'" @click="select(active)">{{ t('common.smartBiNav.costSummary') }}</CompatButton>
-      <CompatButton v-if="canSee('factory-cost')" :type="section === 'factory-cost' ? 'primary' : 'default'" @click="select(active, 'factory-cost')">{{ t('common.smartBiNav.costAnalysis') }}</CompatButton>
-      <CompatButton v-if="canSee('cost-by-product')" :type="section === 'cost-by-product' ? 'primary' : 'default'" @click="select(active, 'cost-by-product')">{{ t('nav.menu.cost_by_product') }}</CompatButton>
-      <CompatButton v-if="canSee('yield-cost')" :type="section === 'yield-cost' ? 'primary' : 'default'" @click="select(active, 'yield-cost')">{{ t('common.smartBiNav.outboundCosting') }}</CompatButton>
-    </nav>
+    <header class="pc-header">
+      <div class="pc-primary">
+        <h1 class="pc-title">{{ t('nav.menu.smartbi_production_cost') }}</h1>
+        <div class="pc-groups">
+          <nav v-for="group in (['production', 'cost'] as const)" :key="group" class="bi-tab-group">
+            <strong>{{ group === 'production' ? t('common.smartBiNav.production') : t('common.smartBiNav.cost') }}</strong>
+            <CompatButton v-for="tab in tabs.filter(tab => tab.group === group)" :key="tab.key" size="small"
+              :type="active === tab.key ? 'primary' : 'default'" :aria-current="active === tab.key ? 'page' : undefined"
+              @click="select(tab.key, tab.defaultSection === tab.key ? undefined : tab.defaultSection)">{{ t(tab.titleKey) }}</CompatButton>
+          </nav>
+        </div>
+      </div>
+      <nav v-if="active === 'data-analysis' && legacySectionsAllowed && canSee('workshop-report')" class="bi-tab-group pc-subnav">
+        <CompatButton size="small" :type="section === 'data-analysis' ? 'primary' : 'default'" @click="select(active)">{{ t('common.smartBiNav.productionAnalysis') }}</CompatButton>
+        <CompatButton size="small" :type="section === 'workshop-report' ? 'primary' : 'default'" @click="select(active, 'workshop-report')">{{ t('common.smartBiNav.workshopReport') }}</CompatButton>
+      </nav>
+      <nav v-if="active === 'labor-efficiency' && canSee('analytics-efficiency')" class="bi-tab-group pc-subnav">
+        <CompatButton v-if="canSee('labor-efficiency')" size="small" :type="section === 'labor-efficiency' ? 'primary' : 'default'" @click="select(active)">{{ t('common.smartBiNav.laborEfficiency') }}</CompatButton>
+        <CompatButton size="small" :type="section === 'analytics-efficiency' ? 'primary' : 'default'" @click="select(active, 'analytics-efficiency')">{{ t('common.blacklakeFixed.module.labor') }}</CompatButton>
+      </nav>
+      <nav v-if="active === 'cost-summary'" class="bi-tab-group pc-subnav">
+        <CompatButton v-if="canSee('cost-summary')" size="small" :type="section === 'cost-summary' ? 'primary' : 'default'" @click="select(active)">{{ t('common.smartBiNav.costSummary') }}</CompatButton>
+        <CompatButton v-if="canSee('factory-cost')" size="small" :type="section === 'factory-cost' ? 'primary' : 'default'" @click="select(active, 'factory-cost')">{{ t('common.smartBiNav.costAnalysis') }}</CompatButton>
+        <CompatButton v-if="canSee('cost-by-product')" size="small" :type="section === 'cost-by-product' ? 'primary' : 'default'" @click="select(active, 'cost-by-product')">{{ t('nav.menu.cost_by_product') }}</CompatButton>
+        <CompatButton v-if="canSee('yield-cost')" size="small" :type="section === 'yield-cost' ? 'primary' : 'default'" @click="select(active, 'yield-cost')">{{ t('common.smartBiNav.outboundCosting') }}</CompatButton>
+      </nav>
+    </header>
     <PageAiChatHost v-if="section === 'cost-by-product' && showSection"><ProductCostByProduct /></PageAiChatHost>
     <FixedBiSourcePage v-else-if="section && section !== 'cost-by-product' && showSection" v-slot="{ hasExternalSource }" :page="modules[section]">
       <QualityResults v-if="section === 'quality'" analysis-only />
@@ -115,5 +121,60 @@ function select(tab: string, section?: string) {
 </template>
 
 <style scoped>
-.bi-tab-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px; }
+.pc-header {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+.pc-primary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.pc-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+}
+.pc-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  flex: 1;
+  min-width: 0;
+}
+.bi-tab-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-block: 0;
+  padding: 3px 6px 3px 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+}
+.bi-tab-group strong {
+  font-size: 12px;
+  color: #64748b;
+  white-space: nowrap;
+  margin-inline-end: 2px;
+}
+.pc-subnav {
+  gap: 6px;
+  margin: 0;
+  padding: 8px 0 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid #f1f5f9;
+  border-radius: 0;
+}
 </style>

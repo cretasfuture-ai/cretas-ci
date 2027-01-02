@@ -238,7 +238,18 @@ const collectedAt = computed(() => {
 <template>
   <section class="blacklake-board" data-testid="blacklake-fixed-board" :aria-label="t(module.titleKey)">
     <header class="scope" data-tour="dashboard.kpi" data-tour-data="empty">
-      <div data-tour="supply.overview"><h2 data-tour="supply.flow">{{ t(module.titleKey) }}</h2><p>{{ t('common.blacklakeFixed.board.snapshot', { time: collectedAt }) }}</p></div>
+      <div class="scope-title" data-tour="supply.overview"><h2 data-tour="supply.flow">{{ t(module.titleKey) }}</h2><p>{{ t('common.blacklakeFixed.board.snapshot', { time: collectedAt }) }}</p></div>
+      <CompatTabs v-if="supportsExplorer" v-model="boardTab" class="board-tabs">
+        <template v-if="props.module === 'cost'">
+          <CompatTabPane name="summary" :label="t('production.costLaborReview.summaryTab')" />
+          <CompatTabPane name="labor" :label="t('production.costLaborReview.title')" />
+          <CompatTabPane name="explorer" :label="t('common.chartExplorer.tabLabel')" />
+        </template>
+        <template v-else>
+          <CompatTabPane name="summary" :label="t('common.chartExplorer.overview')" />
+          <CompatTabPane name="explorer" :label="t('common.chartExplorer.tabLabel')" />
+        </template>
+      </CompatTabs>
       <div class="filters" data-tour="supply.price">
         <CompatButton v-if="!hasPageAiHost" type="primary" plain data-testid="blacklake-board-ask"
           aria-haspopup="dialog" @click="openAi()">{{ t('common.blacklakeFixed.board.ask') }}</CompatButton>
@@ -251,19 +262,8 @@ const collectedAt = computed(() => {
             @click="useComparisonPeriod">{{ t('common.blacklakeFixed.board.matchPeriod') }}</CompatButton>
         </template>
       </div>
-      <p v-if="compareError && !showingLabor && !showingExplorer" role="alert">{{ t('common.blacklakeFixed.board.comparisonFailed') }}</p>
+      <p v-if="compareError && !showingLabor && !showingExplorer" class="scope-error" role="alert">{{ t('common.blacklakeFixed.board.comparisonFailed') }}</p>
     </header>
-    <CompatTabs v-if="supportsExplorer" v-model="boardTab">
-      <template v-if="props.module === 'cost'">
-        <CompatTabPane name="summary" :label="t('production.costLaborReview.summaryTab')" />
-        <CompatTabPane name="labor" :label="t('production.costLaborReview.title')" />
-        <CompatTabPane name="explorer" :label="t('common.chartExplorer.tabLabel')" />
-      </template>
-      <template v-else>
-        <CompatTabPane name="summary" :label="t('common.chartExplorer.overview')" />
-        <CompatTabPane name="explorer" :label="t('common.chartExplorer.tabLabel')" />
-      </template>
-    </CompatTabs>
     <FactoryChartExplorer v-if="showingExplorer && factoryId" :factory-id="factoryId"
       :date-range="selection ?? initialReviewPeriod"
       :default-dataset-kind="props.module === 'cost' ? 'cost' : 'production'"
@@ -320,15 +320,30 @@ const collectedAt = computed(() => {
 </template>
 
 <style scoped>
-.blacklake-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.board-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.scope { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.filters { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+.blacklake-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.board-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+.scope-title { min-width: 0; }
+.board-tabs { margin: 0; min-width: 0; }
+.board-tabs :deep(.el-tabs__header) { margin: 0; }
+.board-tabs :deep(.el-tabs__nav-wrap::after) { display: none; }
+.board-tabs :deep([role="tablist"]) { border-bottom: 0; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; min-width: 0; max-width: 100%; }
 .filters :deep(.el-date-editor) { max-width: 100%; }
+.scope-error { flex-basis: 100%; margin: 0; }
 .cost-details-toggle { margin-block: 12px; }
 h2, h3, h4 { margin: 0; }
-h2 { font-size: 22px; }
-.scope p { margin: 4px 0 0; color: var(--el-text-color-secondary); }
+h2 { font-size: 17px; font-weight: 700; line-height: 1.25; }
+.scope p { margin: 2px 0 0; font-size: 12px; color: #64748b; }
 .synthesis { background: var(--el-fill-color-light); border: 1px solid var(--el-border-color-light); border-radius: 12px; padding: 16px 20px; }
 .synthesis h3 { font-size: 17px; }
 .synthesis p, .synthesis ul { margin: 7px 0 10px; }

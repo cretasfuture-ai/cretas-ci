@@ -302,6 +302,8 @@ async def metrics_response_hook(response: httpx.Response) -> None:
         host = urlparse(url).netloc
         auth_header = request.headers.get("Authorization") or request.headers.get("authorization")
         provider = _guess_provider(host, auth_header)
+        if provider == "other" and request.extensions.get("cretas_account"):
+            provider = request.extensions["cretas_account"]
 
         # Parse usage from response body (OpenAI-compatible schema)
         # In event_hook, body may not yet be read; call .aread() first

@@ -39,10 +39,12 @@ import FactoryChartRecommendations from '../FactoryChartRecommendations.vue';
 import FactoryChartGuide from '../FactoryChartGuide.vue';
 import PeriodSelector from '@/components/smartbi/PeriodSelector.vue';
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 const response = (overrides: Record<string, unknown> = {}) => ({
   success: true,
   data: {
-    factoryId: 'F006', source: 'business', uploadId: null, sourceLabel: '业务系统', period: { label: '全部历史', year: 2026, periodType: 'all', startMonth: 1, endMonth: 12 },
+    factoryId: 'F006', source: 'business', uploadId: null, sourceLabel: '业务系统', period: { label: '全部历史', year: CURRENT_YEAR, periodType: 'all', startMonth: 1, endMonth: 12 },
     analysisSubject: null,
     ranking: { mode: 'rule', reason: '按规则优先级排序，未经AI排序' },
     recommendations: [
@@ -138,13 +140,13 @@ describe('FactoryChartRecommendations mounted workflow', () => {
     vm.source = 'upload';
     vm.uploadId = 42;
     vm.analysisSubject = 'sku-butter';
-    vm.periodSelection = { type: 'month_range', year: 2026, value: ['2026-03', '2026-05'], compareEnabled: false, allHistory: false };
+    vm.periodSelection = { type: 'month_range', year: CURRENT_YEAR, value: [`${CURRENT_YEAR}-03`, `${CURRENT_YEAR}-05`], compareEnabled: false, allHistory: false };
     h.route.query = { q: 'legacy question' };
     await page!.get('[data-testid="factory-chart-ai-entry"]').trigger('click');
     expect(h.push).toHaveBeenCalledWith({
       path: '/smart-bi/analysis',
       query: {
-        tab: 'query', mode: 'factory', source: 'upload', upload_id: '42', year: '2026',
+        tab: 'query', mode: 'factory', source: 'upload', upload_id: '42', year: String(CURRENT_YEAR),
         period_type: 'month_range', start_month: '3', end_month: '5', analysis_subject: 'sku-butter',
       },
     });
@@ -167,12 +169,12 @@ describe('FactoryChartRecommendations mounted workflow', () => {
     h.api.getFactoryChartSelection.mockImplementationOnce(() => new Promise(resolve => { resolvePreference = resolve; }));
     const page = await mountPage();
     h.api.getFactoryChartRecommendations.mockResolvedValueOnce(response({ recommendations: [response().data.recommendations[1]] }));
-    page!.findComponent(PeriodSelector).vm.$emit('change', { type: 'year', year: 2026, value: '2026', allHistory: false, compareEnabled: false });
+    page!.findComponent(PeriodSelector).vm.$emit('change', { type: 'year', year: CURRENT_YEAR, value: String(CURRENT_YEAR), allHistory: false, compareEnabled: false });
     await flushPromises();
     resolvePreference({ success: true, data: { factoryId: 'F006', source: 'business', selectedIds: ['yield'], updatedAt: 'now' } });
     await flushPromises();
     expect(page!.find('.chart-stub').attributes('data-title')).toBe('毛利趋势');
-    page!.findComponent(PeriodSelector).vm.$emit('change', { type: 'year', year: 2026, value: '2026', allHistory: true, compareEnabled: false });
+    page!.findComponent(PeriodSelector).vm.$emit('change', { type: 'year', year: CURRENT_YEAR, value: String(CURRENT_YEAR), allHistory: true, compareEnabled: false });
     await flushPromises();
     expect(page!.findAll('.chart-stub')).toHaveLength(1);
     expect(page!.find('.chart-stub').attributes('data-title')).toBe('产量趋势');
@@ -258,10 +260,10 @@ describe('FactoryChartRecommendations mounted workflow', () => {
     const key = 'smartbi.factory-chart-selection:F006:business';
     expect(localStorage.getItem(key)).toBeNull();
     h.api.getFactoryChartRecommendations.mockResolvedValueOnce(response({ recommendations: [response().data.recommendations[1]] }));
-    page!.findComponent(PeriodSelector).vm.$emit('change', { type: 'year', year: 2026, value: '2026', allHistory: false, compareEnabled: false });
+    page!.findComponent(PeriodSelector).vm.$emit('change', { type: 'year', year: CURRENT_YEAR, value: String(CURRENT_YEAR), allHistory: false, compareEnabled: false });
     await flushPromises();
     expect(localStorage.getItem(key)).toBeNull();
-    page!.findComponent(PeriodSelector).vm.$emit('change', { type: 'year', year: 2026, value: '2026', allHistory: true, compareEnabled: false });
+    page!.findComponent(PeriodSelector).vm.$emit('change', { type: 'year', year: CURRENT_YEAR, value: String(CURRENT_YEAR), allHistory: true, compareEnabled: false });
     await flushPromises();
     expect(page!.findAll('.chart-stub')).toHaveLength(1);
     expect(page!.find('.chart-stub').attributes('data-title')).toBe('产量趋势');
@@ -336,7 +338,7 @@ describe('FactoryChartRecommendations mounted workflow', () => {
   it('maps period changes into the request', async () => {
     const page = await mountPage();
     const period = page!.findComponent(PeriodSelector);
-    period.vm.$emit('update:modelValue', { type: 'month', year: 2026, value: '2026-03', compareEnabled: false });
+    period.vm.$emit('update:modelValue', { type: 'month', year: CURRENT_YEAR, value: `${CURRENT_YEAR}-03`, compareEnabled: false });
     await flushPromises();
     expect(h.api.getFactoryChartRecommendations.mock.calls.at(-1)?.[0]).toMatchObject({ period_type: 'month_range', start_month: 3, end_month: 3 });
   });

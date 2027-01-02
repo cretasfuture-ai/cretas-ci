@@ -19,6 +19,8 @@ import pytest_asyncio
 from fastapi import FastAPI
 
 from auth_middleware import JWTAuthMiddleware
+from common import llm_client, llm_egress_audit, llm_metrics, llm_router
+from common.ai_failures import AiFailureLocaleMiddleware, failure_text
 from common.llm_client import _egress_factory
 from food_kb.api import knowledge as knowledge_api
 from food_kb.services.document_ingester import DocumentIngester
@@ -168,6 +170,8 @@ def install_model(monkeypatch, frames, status=200, slow=False):
 
     async def handler(req):
         observed["requests"].append(req)
+        if isinstance(status, Exception):
+            raise status
         return httpx.Response(status, stream=Lines(frames, slow), request=req)
 
     def factory(**kwargs):
@@ -187,6 +191,8 @@ def collect(thinking=False):
 
 
 def test_real_deltas_terminal_usage_and_fixed_server_model(monkeypatch):
+    chat = AsyncMock()
+    monkeypatch.setattr(llm_router, "call_chain", chat)
     observed = install_model(monkeypatch, [frame("先检查"), frame("温度。", done=True,
                             prompt_eval_count=10, eval_count=4, done_reason="stop")])
     events = collect(True)
@@ -203,6 +209,7 @@ def test_real_deltas_terminal_usage_and_fixed_server_model(monkeypatch):
     audit = observed["audits"][0]
     assert audit.factory_id == "F006" and audit.status_code == 200
     assert audit.prompt_sha256 and not hasattr(audit, "prompt")
+    chat.assert_not_awaited()
 
 
 def test_system_prompt_sent_to_model_is_factory_persona_without_business_numbers(monkeypatch):
@@ -229,10 +236,12 @@ def test_missing_usage_remains_unknown_not_zero(monkeypatch):
 
 @pytest.mark.parametrize("frames,status", [([], 200), ([frame("半个回答")], 200),
     ([frame(done=True)], 200), ([{"error": "sensitive upstream detail"}], 200),
-    ([frame("答案", model="other", done=True)], 200), ([], 500),
+    ([frame("答案", model="other", done=True)], 200), ([], 403), ([], 429),
     ([frame("x", message={"tool_calls": [{}]})], 200),
     ([frame("答案", done=True, prompt_eval_count=-1, eval_count=2)], 200)])
-def test_stream_failures_do_not_report_completion_or_cloud_fallback(monkeypatch, frames, status):
+def test_rejected_or_invalid_stream_does_not_retry(monkeypatch, frames, status):
+    chat = AsyncMock()
+    monkeypatch.setattr(llm_router, "call_chain", chat)
     observed = install_model(monkeypatch, frames, status)
     events = collect()
     assert events[-1]["type"] == "error"
@@ -241,6 +250,7 @@ def test_stream_failures_do_not_report_completion_or_cloud_fallback(monkeypatch,
     assert len(observed["requests"]) == 1
     assert observed["metrics"] == []
     assert "sensitive upstream detail" not in str(events)
+    chat.assert_not_awaited()
 
 
 @pytest.mark.parametrize("reason", ["missing", None, 13, "length", "unexpected"])
@@ -425,6 +435,144 @@ def _sse_events(response):
     assert response.status_code == 200
     return [json.loads(line.removeprefix("data: ")) for line in response.text.splitlines()
             if line.startswith("data: ")]
+
+
+@pytest.mark.parametrize("failure", [httpx.ConnectError("offline"), httpx.ConnectTimeout("slow"), 503])
+@pytest.mark.asyncio
+async def test_mini_outage_routes_chat_with_real_usage_and_audit(
+    monkeypatch, caplog, failure, egress_as_factory_request,
+):
+    account, model = "local_aurora_27b", "gemma4-26b-a4b-iq3s:latest"
+    question = "你觉得我们厂怎么样"
+    answer = "需要先查一下真实数据，你想查哪一项？"
+    api = _authenticated_app(monkeypatch)
+    observed = install_model(monkeypatch, [], status=failure)
+    requests, usage = [], []
+
+    async def upstream(req):
+        requests.append(json.loads(req.content))
+        return httpx.Response(200, json={
+            "model": model, "choices": [{"message": {"content": answer}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 9, "completion_tokens": 5, "total_tokens": 14},
+        })
+
+    monkeypatch.setenv("LLM_LOCAL_AURORA_FALLBACK_ENABLED", "1")
+    monkeypatch.setenv("LLM_LOCAL_AURORA_27B_MODEL", model)
+    monkeypatch.setattr(llm_router, "_provider_config", lambda _: ("http://127.0.0.1:11441/v1", "test"))
+    monkeypatch.setattr(llm_router, "_request_chain", lambda slot, level: [(account, model)]
+                        if slot is llm_router.SLOT.CHAT else [])
+    monkeypatch.setattr(llm_router, "_log_cache_and_record_budget", lambda *_: None)
+    monkeypatch.setattr(llm_client, "_egress_redaction_on", AsyncMock(return_value=True))
+    monkeypatch.setattr(llm_metrics, "_enabled", True)
+    monkeypatch.setattr(llm_metrics, "_enqueue", usage.append)
+    monkeypatch.setattr(llm_egress_audit, "record_egress", observed["audits"].append)
+    async with ASGI_CLIENT(transport=httpx.MockTransport(upstream),
+                           event_hooks={"response": [llm_metrics.metrics_response_hook]}) as http:
+        client = llm_client._RedactingLLMClient(http)
+        monkeypatch.setattr(llm_router, "_client_for", lambda _: client)
+        with caplog.at_level("INFO", logger=provider.logger.name):
+            events = _sse_events(await request_async(api, headers(), {"question": question}))
+    assert [e["type"] for e in events] == ["meta", "delta", "done"]
+    assert events[0]["slot"] == "chat" and events[0]["thinking"] is False
+    assert events[0]["correlationId"] == events[2]["correlationId"]
+    for event in (events[0], events[2]):
+        assert (event["provider"], event["model"]) == (account, model)
+    assert events[1]["content"] == events[2]["content"] == answer
+    assert events[2]["usage"] == {"inputTokens": 9, "outputTokens": 5, "totalTokens": 14}
+    assert len(requests) == len(observed["requests"]) == 1
+    assert requests[0]["messages"] == json.loads(observed["requests"][0].content)["messages"]
+    assert "不得给出任何业务数字或业务事实" in requests[0]["messages"][0]["content"]
+    assert [(a.provider, a.model, a.status_code) for a in observed["audits"]] == [
+        ("mac-mini", provider.MODEL, 504 if isinstance(failure, httpx.TimeoutException) else 502),
+        (account, model, 200)]
+    assert observed["metrics"] == [] and len(usage) == 1
+    assert (usage[0]["provider"], usage[0]["model"], usage[0]["total_tokens"]) == (account, model, 14)
+    assert usage[0]["caller"] == "f006_boss_question" and usage[0]["factory_id"] == "F006"
+    assert f"provider={account} model={model} factory=F006 status=200" in caplog.text
+
+
+@pytest.mark.parametrize("locale", ["zh-CN", "en-US", "it-IT"])
+def test_both_unavailable_return_only_localized_failure(monkeypatch, locale):
+    api = _authenticated_app(monkeypatch)
+    api.add_middleware(AiFailureLocaleMiddleware)
+    install_model(monkeypatch, [], status=httpx.ConnectError("private 502"))
+    chat = AsyncMock(side_effect=RuntimeError("销售额35万，同比增长8%"))
+    monkeypatch.setattr(llm_router, "call_chain", chat)
+    events = _sse_events(request(api, headers(**{"Accept-Language": locale}), {"question": "你觉得我们厂怎么样"}))
+    chat.assert_awaited_once()
+    assert chat.await_args.args[0] is llm_router.SLOT.CHAT
+    assert events == [{"type": "error", "code": "MINI_UNAVAILABLE",
+                       "message": failure_text("MINI_UNAVAILABLE", locale)}]
+    assert not any(c.isdigit() for c in events[0]["message"])
+
+
+def test_chat_keeps_gateway_knowledge_prompt_and_verified_reference(monkeypatch, gateway, knowledge_search):
+    knowledge_search.docs = [kb.KnowledgeDocument({
+        "title": "食品召回管理办法", "source": RECALL_SOURCE, "content": RECALL_EXCERPT,
+    })]
+    observed = install_model(monkeypatch, [], status=500)
+
+    async def chat(slot, payload, *, total_timeout):
+        assert not provider._inflight.locked()
+        provider.acquire_host_lease().close()
+        assert 0 < total_timeout <= provider.TOTAL_TIMEOUT_S
+        assert payload["messages"] == gateway.validate_request(observed["requests"][0].content)["messages"]
+        llm_router._note_served("openai", "gpt-5.4-nano")
+        return {"choices": [{"message": {"content": f"{RECALL_EXCERPT}\n[KB1] {RECALL_EXCERPT}"},
+                             "finish_reason": "stop"}]}
+
+    monkeypatch.setattr(llm_router, "call_chain", chat)
+    events = _sse_events(request(_authenticated_app(monkeypatch), headers(), {"question": RECALL_QUESTION}))
+    assert events[-1]["provider"] == "openai" and events[-1]["model"] == "gpt-5.4-nano"
+    assert events[-1]["usageAvailable"] is False and events[-1]["usage"] is None
+    assert events[-1]["content"] == events[1]["content"] == (
+        f"{RECALL_EXCERPT}\n\n{REFERENCE_LABEL}食品召回管理办法；{RECALL_SOURCE}{REFERENCE_LIMITATION}")
+
+
+@pytest.mark.parametrize("invalid", ["unattributed", "truncated", "tools", "bad_usage"])
+def test_chat_invalid_completion_cannot_emit_a_partial_answer(monkeypatch, invalid):
+    install_model(monkeypatch, [], status=502)
+
+    async def chat(*args, **kwargs):
+        if invalid != "unattributed":
+            llm_router._note_served("openai", "gpt-5.4-nano")
+        message = {"content": "private partial answer"}
+        if invalid == "tools":
+            message["tool_calls"] = [{}]
+        return {"choices": [{"message": message, "finish_reason": "length" if invalid == "truncated" else "stop"}],
+                "usage": {"prompt_tokens": -1, "completion_tokens": 2} if invalid == "bad_usage" else None}
+
+    monkeypatch.setattr(llm_router, "call_chain", chat)
+    assert collect() == [{"type": "error", "code": "MINI_UNAVAILABLE", "message": failure_text("MINI_UNAVAILABLE")}]
+
+
+@pytest.mark.parametrize("after_delta", [False, True])
+def test_broken_connection_only_retries_before_output(monkeypatch, after_delta):
+    async def broken(self):
+        if after_delta:
+            yield (json.dumps(frame("半个回答")) + "\n").encode()
+        raise httpx.ReadError("disconnected")
+
+    monkeypatch.setattr(Lines, "__aiter__", broken)
+    install_model(monkeypatch, [])
+    chat = AsyncMock(side_effect=RuntimeError("unavailable"))
+    monkeypatch.setattr(llm_router, "call_chain", chat)
+    events = collect()
+    assert chat.await_count == (0 if after_delta else 1)
+    assert [e["type"] for e in events] == (["meta", "delta", "error"] if after_delta else ["error"])
+
+
+def test_unreadable_rejection_body_still_cannot_fall_back(monkeypatch):
+    async def broken(self):
+        yield b"rejected"
+        raise httpx.ReadError("disconnected")
+
+    monkeypatch.setattr(Lines, "__aiter__", broken)
+    install_model(monkeypatch, [], status=403)
+    chat = AsyncMock()
+    monkeypatch.setattr(llm_router, "call_chain", chat)
+    assert collect()[-1]["code"] == "MINI_UNAVAILABLE"
+    chat.assert_not_awaited()
 
 
 def test_recall_answer_is_grounded_at_the_gateway_and_cites_the_retrieved_source(

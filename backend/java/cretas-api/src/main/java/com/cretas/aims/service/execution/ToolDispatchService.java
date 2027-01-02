@@ -152,30 +152,17 @@ public class ToolDispatchService {
             "description", "仅当用户明确指定带编号的周次（如 W41、week 41、第41周）时按原文填写，不要改为相对周期或默认周期。"
                     + "本周、这周、上周、下周、近一周、最近7天等相对时间由已有时间参数处理，绝不填入 week。未指定编号周次时省略此字段。");
 
-    // Only budget an otherwise absent extraction for a possible ISO week number.
-    // Numeric evidence is not a classification (a batch number can overlap). Only the
-    // model can assign the week field. Include embedded digits, e.g. alphanumeric IDs.
+    // Only budget the optional field for numbered-week notation. This never selects
+    // a tool or assigns a value: the model must still return a grounded week.
+    private static final String WEEK_NUMBER = "(?:0?[1-9]|[1-4][0-9]|5[0-3])";
+    private static final java.util.regex.Pattern NUMBERED_WEEK = java.util.regex.Pattern.compile(
+            "(?i)(?<![a-z0-9_])(?:w|week|settimana|[0-9]{4}w)\\s*" + WEEK_NUMBER + "(?![a-z0-9_]|\\.[0-9])"
+            + "|(?<![0-9.])" + WEEK_NUMBER + "\\s*周"
+            + "|第\\s*(?:[一二三四五六七八九]|[二三四]?十[一二三四五六七八九]?|五十[一二三]?)\\s*周");
+
     private static boolean mayNeedWeekExtraction(String input) {
-        if (input == null) return false;
-        // Already resolved calendar days are not unbound numbers. Keep the rest
-        // of the utterance intact so a date cannot hide a separate week.
-        for (var day : com.cretas.aims.service.FormRelativeDateResolver.findAll(
-                input, LlmParameterGrounding.relativeDateToday())) {
-            input = input.replace(day.phrase(), " ");
-        }
-        int number = 0;
-        for (int i = 0; i < input.length(); i++) {
-            int digit = Character.digit(input.charAt(i), 10);
-            if (digit >= 0) {
-                number = Math.min(54, number * 10 + digit);
-            } else {
-                if (number > 0 && number <= 53) return true;
-                number = 0;
-            }
-        }
-        return (number > 0 && number <= 53) || LlmParameterGrounding.numberMentions(input).stream()
-                .map(LlmParameterGrounding.Evidence::value)
-                .anyMatch(n -> n.signum() > 0 && n.scale() <= 0 && n.compareTo(java.math.BigDecimal.valueOf(53)) <= 0);
+        return input != null && NUMBERED_WEEK.matcher(
+                java.text.Normalizer.normalize(input, java.text.Normalizer.Form.NFKC)).find();
     }
 
     private static boolean isEmptyOrDefaultFilterValue(Object value) {

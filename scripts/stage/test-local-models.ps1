@@ -91,3 +91,25 @@ foreach ($case in 'foreign','public','busy','wrong','incomplete') {
     if ($case -ne 'wrong') { Assert-Model (!$probes) "Sent key to untrusted endpoint for $case" }
 }
 'PASS Qwen pinned and follow-main, loopback ownership, wrong model, incomplete file, occupied port'
+
+# Exercise the real reranker launcher's environment separately from the Qwen mocks.
+& {
+    . "$PSScriptRoot/local-model.ps1"
+    function Test-StagePort { $false }
+    function Test-Path($Path) { $Path -like '*/model.safetensors' }
+    function Get-StageSecret { 'fixture' }
+    function Wait-StageListener { }
+    function Invoke-RestMethod { @{ scores = @(1, 0) } }
+    function Start-StageProcess($Name, $Exe, $Arguments, $Working, $Run, $State, $Environment) {
+        Assert-Model ($Name -eq 'reranker' -and $Environment.RERANK_PACKED_XLMR -ceq $expected) 'Packed mode'
+        $State.processes.reranker = @{ pid = 1 }
+    }
+    foreach ($expected in '1', '0') {
+        $settings = @{}
+        if ($expected -eq '0') { $settings.CRETAS_STAGE_RERANK_PACKED = '0' }
+        $state = @{ processes = @{} }
+        Start-StageReranker $state $run @{} python 'rerank-service'
+        Assert-Model ($state.processes.reranker.pid -eq 1) 'Reranker not launched'
+    }
+}
+'PASS packed reranker default and rollback'

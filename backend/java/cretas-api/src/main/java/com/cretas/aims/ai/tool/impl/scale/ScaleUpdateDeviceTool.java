@@ -187,6 +187,7 @@ public class ScaleUpdateDeviceTool extends AbstractBusinessTool {
         // 记录更新的字段
         List<String> updatedFields = new ArrayList<>();
         Map<String, Object> changes = new LinkedHashMap<>();
+        var visibility = new ScaleProtocolVisibility(factoryId, protocolRepository, objectMapper);
 
         // 更新设备名称
         String equipmentName = getString(params, "equipmentName");
@@ -216,12 +217,13 @@ public class ScaleUpdateDeviceTool extends AbstractBusinessTool {
         String protocolId = getString(params, "protocolId");
         if (protocolId != null && !protocolId.isEmpty()) {
             // 只认全局协议或本厂私有协议; 别厂私有协议与不存在不可区分 (同 REST requireUsableProtocol)
-            if (protocolRepository.findById(protocolId)
-                    .filter(p -> p.getFactoryId() == null || p.getFactoryId().equals(factoryId))
-                    .isEmpty()) {
+            if (visibility.lookup(protocolId).isEmpty()) {
                 throw new IllegalArgumentException("指定的协议不存在: " + protocolId);
             }
-            changes.put("protocolId", Map.of("from", device.getScaleProtocolId(), "to", protocolId));
+            Map<String, String> change = new LinkedHashMap<>();
+            visibility.lookup(device.getScaleProtocolId()).ifPresent(old -> change.put("from", old.getId()));
+            change.put("to", protocolId);
+            changes.put("protocolId", change);
             device.setScaleProtocolId(protocolId);
             updatedFields.add("协议");
         }
@@ -277,7 +279,7 @@ public class ScaleUpdateDeviceTool extends AbstractBusinessTool {
             }
 
             device.setScaleConnectionParams(objectMapper.writeValueAsString(connectionParams));
-            changes.put("connectionParams", connectionParams);
+            changes.put("connectionParams", visibility.connection(connectionParams));
         }
 
         // 检查是否有实际更新

@@ -183,34 +183,24 @@ class DefectRateTopN(AnalysisTemplate):
         }
 
         # Insight + action recommendation
-        if bottom and top["defect_rate_pct"] - bottom["defect_rate_pct"] > 1.0:
+        comparison = "仅有一组有效记录，无法比较组间差异。"
+        if bottom:
             gap_pp = top["defect_rate_pct"] - bottom["defect_rate_pct"]
-            insight_text = (
-                f"## 结论\n"
-                f"**{dim_col} Top 1 不良率: {top['dim_value']} = {top['defect_rate_pct']}%** "
-                f"(共 {top['defect_count']:,}/{top['total_count']:,}), "
-                f"与 Top {len(ranking)} 末位 {bottom['dim_value']} ({bottom['defect_rate_pct']}%) 相差 {gap_pp:.1f} pp.\n\n"
-                f"## 关键发现\n"
-                f"- Top 1 与末位 {dim_col} 不良率相差 {gap_pp:.1f} pp, "
-                f"显示工艺/设备/操作差异显著.\n"
-                f"- 全 Top {len(ranking)} 平均不良率 = {sum(r['defect_rate_pct'] for r in ranking)/len(ranking):.2f}%.\n\n"
-                f"## 行动建议\n"
-                f"- 立即对 **{top['dim_value']}** (不良率 {top['defect_rate_pct']}%) 启动 "
-                f"工艺改善 + 操作复盘, 复制 {bottom['dim_value']} ({bottom['defect_rate_pct']}%) "
-                f"标杆 SOP, **预计可降不良率 {gap_pp*0.5:.1f}-{gap_pp*0.8:.1f} pp** "
-                f"(由质量主管负责, 30 天内出阶段报告).\n"
-                f"- 排查 Top 3 {dim_col} 共同失效模式 (FMEA), 14 天内提交根因分析报告."
+            comparison = (
+                f"榜内末位 {bottom['dim_value']} 的不良率为 {bottom['defect_rate_pct']}%"
+                f"（{bottom['defect_count']:,}/{bottom['total_count']:,}），与首位相差 {gap_pp:.2f} 个百分点。"
             )
-        else:
-            insight_text = (
-                f"## 结论\n"
-                f"**{dim_col} 不良率最高: {top['dim_value']} = {top['defect_rate_pct']}%** "
-                f"({top['defect_count']:,}/{top['total_count']:,}).\n\n"
-                f"## 关键发现\n"
-                f"- 全 Top {len(ranking)} 不良率分布较平均 (差距 ≤ 1pp), 工艺一致性较好.\n\n"
-                f"## 行动建议\n"
-                f"- 建议从行业最佳实践对标, 找改善空间."
-            )
+        avg_rate = round(sum(r["defect_rate_pct"] for r in ranking) / len(ranking), 2)
+        insight_text = (
+            f"## 结论\n"
+            f"**{dim_col} {top['dim_value']} 的不良率最高，为 {top['defect_rate_pct']}%**"
+            f"（{top['defect_count']:,}/{top['total_count']:,}）。\n\n"
+            f"## 关键发现\n"
+            f"{comparison}榜内 {len(ranking)} 组不良率的算术平均值为 {avg_rate:.2f}%。\n\n"
+            f"## 行动建议\n"
+            f"请对照 {top['dim_value']} 的原始记录，核对不良数 {top['defect_count']:,} "
+            f"和总数 {top['total_count']:,} 是否采用相同的统计范围和检验标准。"
+        )
 
         return TemplateResult(
             code=self.code,
@@ -227,9 +217,7 @@ class DefectRateTopN(AnalysisTemplate):
                 "top_defect_rate_pct": top["defect_rate_pct"],
                 "top_defect_count": top["defect_count"],
                 "dim_count": len(ranking),
-                "avg_defect_rate_pct": round(
-                    sum(r["defect_rate_pct"] for r in ranking) / len(ranking), 2
-                ),
+                "avg_defect_rate_pct": avg_rate,
             },
             insight_text=insight_text,
         )

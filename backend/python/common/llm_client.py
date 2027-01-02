@@ -75,16 +75,19 @@ _egress_platform_caller: _contextvars.ContextVar[bool] = _contextvars.ContextVar
 # A decision grant lasts for one routed send and one exact URL. In particular
 # redirects and direct callers never inherit a host-wide exemption.
 _decision_target: ContextVar[Optional[httpx.URL]] = ContextVar("decision_target", default=None)
+_routed_target: ContextVar[tuple[str, httpx.URL] | None] = ContextVar("routed_target", default=None)
 
 
 @contextmanager
 def routed_send(account: str, url: str, *, decision: bool, glm_choice: bool = False):
     target = httpx.URL(url) if decision and account.startswith("aliyun") else None
+    route = _routed_target.set((account, httpx.URL(url)))
     grant = _glm_choice_send.set(glm_choice)
     token = _decision_target.set(target)
     try:
         yield
     finally:
+        _routed_target.reset(route)
         _decision_target.reset(token)
         _glm_choice_send.reset(grant)
 
@@ -114,6 +117,10 @@ async def _check_request(request: httpx.Request) -> None:
     # Internal httpx metadata only. Never trust a caller-supplied label to
     # distinguish generation from decisions in the post-release audit.
     request.extensions["cretas_decision"] = _decision_target.get() == request.url
+    # Loopback gateways share a hostname. Keep the router account off the wire
+    # and only attribute the exact destination, never a redirected request.
+    route = _routed_target.get()
+    request.extensions["cretas_account"] = route[0] if route and route[1] == request.url else None
 
 
 class _RedactingLLMClient:

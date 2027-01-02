@@ -60,7 +60,12 @@ vi.mock('@/composables/useProductionGold', async () => {
         hasAnyData: c(() => Boolean(productData.value?.products.length)),
         hasYieldTrend: c(() => false), hasProducts: c(() => Boolean(productData.value?.products.length)), hasCostRows: c(() => false),
         reset: () => { productData.value = null; },
-        reload: async () => { productData.value = { products: PRODUCTS }; },
+        reload: async ({ startDate }: { startDate: string }) => {
+          const products = startDate === '2026-11-20'
+            ? [product('PT-A', '卤猪蹄', 210, 1), PRODUCTS[1]]
+            : startDate === '2026-11-25' ? [PRODUCTS[1]] : PRODUCTS;
+          productData.value = { products };
+        },
       };
     },
   };
@@ -146,10 +151,36 @@ describe('生产数据分析：产品筛选 (B526) + 问 AI 上下文 (B525)', (
     expect(productCtx.dataScope).toContain('只看所选产品：卤猪蹄、鸭脖');
     expect(lastContexts().find((c) => c.key === 'trend')!.dataScope).toContain('产品筛选不作用于此图');
 
-    select.vm.$emit('update:modelValue', []);
+    await w!.get('[data-testid="production-product-filter"] button').trigger('click');
     await flushPromises();
     expect(tableProducts()).toEqual(['卤猪蹄', '酱牛肉', '鸭脖']);
+    expect(lastProductBars()![0].xAxis.data).toEqual(['PT-A', 'PT-B', 'PT-C']);
+    expect(w!.find('[data-testid="product-filter-note"]').exists()).toBe(false);
     expect(lastContexts().find((c) => c.key === 'product')!.dataScope).toContain('全部产品');
+  });
+
+  it('切换期间保留仍有产出的选择，全部失效时回到新期间的全部产品', async () => {
+    await mountPage();
+    w!.getComponent({ name: 'CompatSelect' }).vm.$emit('update:modelValue', ['PT-A', 'PT-C']);
+    await w!.get('[data-testid="page-ai-toggle"]').trigger('click');
+    const start = w!.get('input[type="date"]');
+    await start.setValue('2026-11-20');
+    await flushPromises();
+    expect(w!.getComponent({ name: 'CompatSelect' }).props('modelValue')).toEqual(['PT-A']);
+    expect(tableProducts()).toEqual(['卤猪蹄']);
+    expect(w!.get('.detail-section tbody').text()).toContain('210.0');
+    await vi.waitFor(() => expect(lastProductBars()![0].series[0].data).toEqual([210]));
+    expect(lastContexts().find(c => c.key === 'product')).toMatchObject({
+      dataScope: '2026-11-20 至 2026-11-28，只看所选产品：卤猪蹄',
+      dataSummary: expect.stringContaining('卤猪蹄 实际产出 210.0kg'),
+    });
+
+    await start.setValue('2026-11-25');
+    await flushPromises();
+    expect(w!.getComponent({ name: 'CompatSelect' }).props('modelValue')).toEqual([]);
+    expect(tableProducts()).toEqual(['酱牛肉']);
+    await vi.waitFor(() => expect(lastProductBars()![0].xAxis.data).toEqual(['PT-B']));
+    expect(lastContexts().find(c => c.key === 'product')!.dataScope).toBe('2026-11-25 至 2026-11-28，全部产品');
   });
 
   it('阴性：外部 (黑湖) 来源时页面换成黑湖分析，不出产品筛选，也不出本系统「问 AI」入口', async () => {

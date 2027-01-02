@@ -53,8 +53,18 @@ describe('productionAnalysisTab — 生产分析 hub tab 解析 (LIUSHANMEN IA �
     },
   );
 
-  it.each(['workshop-report', 'data-analysis', 'yield-cost'] as const)(
-    '3 个 analytics 系 tab (%s) 只在 LOGISTICS 放行, FACTORY/RESTAURANT 回落默认',
+  it('生产数据分析允许本系统工厂、已确认的外部来源和物流，餐厅仍需外部来源', () => {
+    const query = { tab: 'data-analysis' };
+    expect(resolveProductionAnalysisTab(query, 'FACTORY', false)).toBe('data-analysis');
+    expect(resolveProductionAnalysisTab({}, 'FACTORY', false)).toBe('bom-achievement');
+    expect(resolveProductionAnalysisTab(query, 'FACTORY', true)).toBe('data-analysis');
+    expect(resolveProductionAnalysisTab(query, 'RESTAURANT', false)).toBe('bom-achievement');
+    expect(resolveProductionAnalysisTab(query, 'RESTAURANT', true)).toBe('data-analysis');
+    expect(resolveProductionAnalysisTab(query, 'LOGISTICS')).toBe('data-analysis');
+  });
+
+  it.each(['workshop-report', 'yield-cost'] as const)(
+    '%s 在 LOGISTICS 放行, FACTORY/RESTAURANT 回落默认',
     (tab) => {
       expect(resolveProductionAnalysisTab({ tab }, 'LOGISTICS')).toBe(tab);
       expect(resolveProductionAnalysisTab({ tab }, 'FACTORY')).toBe('bom-achievement');

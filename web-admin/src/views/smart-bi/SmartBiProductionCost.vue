@@ -8,6 +8,7 @@ import { productionTabs } from '@/router/smartBiSources';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import { allowsYieldCost } from '@/router/guards';
+import { canSeeFactoryTypeGatedTabs, canSeeProductionDataAnalysis } from '@/views/production/productionAnalysisTab';
 import type { FixedBiModule } from './blacklakeFixedBi';
 import FixedBiSourcePage from './FixedBiSourcePage.vue';
 import PageAiChatHost from './components/analysis/PageAiChatHost.vue';
@@ -46,7 +47,7 @@ function canSee(key: Parameters<typeof canSeeSource>[0]) {
       || !allowsYieldCost(auth.factoryType, permissions.canViewPrice))) return false;
   return canSeeSource(key);
 }
-const legacySectionsAllowed = computed(() => auth.factoryType !== 'RESTAURANT' && auth.factoryType !== 'FACTORY');
+const legacySectionsAllowed = computed(() => canSeeFactoryTypeGatedTabs(auth.factoryType));
 type ProductionTab = (typeof productionTabs)[number]['key'];
 type ProductionSection = keyof typeof native | 'quality' | 'cost-by-product';
 const tabSections: Partial<Record<ProductionTab, readonly ProductionSection[]>> = {
@@ -105,7 +106,7 @@ function select(tab: string, section?: string) {
     <PageAiChatHost v-if="section === 'cost-by-product' && showSection"><ProductCostByProduct /></PageAiChatHost>
     <FixedBiSourcePage v-else-if="section && section !== 'cost-by-product' && showSection" v-slot="{ hasExternalSource }" :page="modules[section]">
       <QualityResults v-if="section === 'quality'" analysis-only />
-      <CompatEmpty v-else-if="section === 'data-analysis' && !legacySectionsAllowed && !hasExternalSource"
+      <CompatEmpty v-else-if="section === 'data-analysis' && !canSeeProductionDataAnalysis(auth.factoryType, hasExternalSource)"
         :description="t('common.smartBiNav.missingExternalSource')" />
       <component v-else :is="native[section]" />
     </FixedBiSourcePage>

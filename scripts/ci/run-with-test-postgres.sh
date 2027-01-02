@@ -7,7 +7,8 @@ set -euo pipefail
 # The package auto-starts a 5432 cluster; this helper uses its own cluster on a free port.
 pg_major=${CRETAS_CI_PG_MAJOR:-17}
 case "$pg_major" in 13|17) ;; *) echo "Unsupported PostgreSQL major: $pg_major" >&2; exit 2 ;; esac
-if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ ! -x "/usr/lib/postgresql/$pg_major/bin/initdb" ]; then
+if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ ! -x "/usr/lib/postgresql/$pg_major/bin/initdb" ] &&
+   { [ -z "${CRETAS_CI_PG_BIN:-}" ] || [ ! -x "$CRETAS_CI_PG_BIN/initdb" ]; }; then
     # 2026-12-14 r347 PG 分片 4/6 (job 151382354484): 下面的 PGDG 脚本会 apt-get update 全部源, 托管机镜像自带的
     # packages.microsoft.com 源返回 403 "no longer signed" ⇒ exit 100, 分片在装库这步就红 (同日 r358 也因此重跑)。
     # 本脚本只需要 PGDG 和 Ubuntu 官方源; 一次性托管机上先摘掉微软源, 再给 PGDG 脚本一次重试。摘了几个打读数。

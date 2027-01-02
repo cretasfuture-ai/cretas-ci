@@ -65,6 +65,7 @@ backend/java/*/src/test/java/**
 #    在 PR 上是**全绿**的。⇒ 闸断言谁的结构, 谁就必须在触发面里(形态 B)。
 #    ⚠️ `.github/actions/**` 现在是空目录也要留着 —— 它正是那次出事的路径。
 .github/workflows/java-gate-pr.yml
+scripts/ci/java_gate_capacity.py
 .github/workflows/java-full-nightly.yml
 .github/actions/**
 # 2026-10-25: test-public-repo-hosted-only.sh 钉「全部 job 走托管 + 原自建 job 带超时 + Java 显式堆」

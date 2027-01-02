@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 import java_nightly as nightly
+import java_gate_capacity as capacity
 import nightly_pg
 
 
@@ -16,21 +17,51 @@ AGG = FLOW["jobs"]["aggregate"]
 SUMMARY, UPLOAD = JOB["steps"][-2:]
 
 
-@pytest.mark.parametrize("job, count", [
-    ("fast-contracts-shard", 22),
-    ("postgres-reversal-concurrency-shard", 18),
+@pytest.mark.parametrize("job, suite, count, maximum", [
+    ("fast-contracts-shard", "fast", 28, 32),
+    ("postgres-reversal-concurrency-shard", "pg", 22, 26),
 ])
-def test_pr_shards_can_run_in_one_wave(job, count):
+def test_pr_shards_can_run_in_one_wave(job, suite, count, maximum):
     flow = yaml.safe_load(WORKFLOW.with_name("java-gate-pr.yml").read_text(encoding="utf-8"))
     strategy = flow["jobs"][job]["strategy"]
     assert strategy["fail-fast"] is False
-    assert strategy["matrix"]["shard"] == list(range(count))
-    assert strategy["max-parallel"] == count
-    assert flow["jobs"][job]["name"] == job + " (${{ matrix.shard }}/" + str(count) + ")"
+    expected = "${{ fromJSON(needs.shared-bytecode.outputs." + suite + " || '" + str(list(range(count))) + "') }}"
+    assert strategy["matrix"] == {"shard": expected}
+    assert strategy["max-parallel"] == maximum
+    assert flow["jobs"][job]["name"] == job + " (${{ matrix.shard }}/${{ strategy.job-total }})"
     selectors = [s["run"] for s in flow["jobs"][job]["steps"] if "shard-tests.py" in s.get("run", "")]
     assert len(selectors) == 1
-    assert f"--shards {count} " in selectors[0]
-    assert f"/{count} CLASSES=" in selectors[0]
+    assert '--shard "${{ matrix.shard }}" --shards ${{ strategy.job-total }} ' in selectors[0]
+    assert "/${{ strategy.job-total }} CLASSES=" in selectors[0]
+    producer = flow["jobs"]["shared-bytecode"]
+    assert producer["outputs"][suite] == "${{ steps.capacity.outputs." + suite + " }}"
+    assert producer["permissions"] == {"actions": "read", "contents": "read"}
+    assert producer["steps"][-1]["continue-on-error"] is True
+    for busy in range(61):
+        matrix = capacity.matrices(busy)[suite]
+        assert matrix == list(range(len(matrix))) and 0 < len(matrix) <= maximum
+
+
+def test_capacity_snapshot_counts_other_jobs_once():
+    def read(path):
+        if path.startswith("runs?"):
+            return {"total_count": 2, "workflow_runs": [{"id": 1}, {"id": 2}]}
+        if path.startswith("runs/1/"):
+            return {"total_count": 3, "jobs": [
+                {"name": n, "status": "in_progress", "labels": ["ubuntu-latest"]}
+                for n in ("shared-bytecode", "pg-runtime", "factory-restore-cli")]}
+        assert path.startswith("runs/2/")
+        return {"total_count": 22, "jobs": [
+            {"name": "shared-bytecode", "status": "queued", "labels": ["ubuntu-latest"]},
+            {"name": "mini", "status": "in_progress", "labels": ["cretas-mini"]},
+            {"name": "done", "status": "completed", "labels": ["ubuntu-latest"]},
+        ] + [{"name": "other", "status": "in_progress", "labels": ["ubuntu-latest"]}] * 19}
+
+    busy = capacity.occupied(1, read)
+    assert busy == 21
+    assert [len(x) for x in capacity.matrices(busy).values()] == [22, 17]
+    assert [len(x) for x in capacity.matrices(0).values()] == [32, 26]
+    assert [len(x) for x in capacity.matrices(100).values()] == [20, 16]
 
 
 def test_call_and_matrix():

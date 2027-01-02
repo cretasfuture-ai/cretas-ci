@@ -73,11 +73,17 @@ class JavaPrGateTieringContractTest {
         assertThat(scalar(field(producer, "if"))).contains("github.event_name == 'pull_request'",
                 "github.event.pull_request.head.repo.full_name == github.repository",
                 "github.run_attempt == '1'", "vars.JAVA_REUSE_PR == format('{0}', github.event.pull_request.number)");
+        Node runtime = field(jobs, "pg-runtime");
+        assertThat(values(field(runtime, "needs"))).containsExactly("changes");
+        assertThat(scalar(field(runtime, "if"))).contains("github.run_attempt == '1'",
+                "github.event.pull_request.head.repo.full_name == github.repository");
         for (String gate : List.of("fast-contracts", "postgres-reversal-concurrency")) {
             Node shard = field(jobs, gate + "-shard");
-            assertThat(values(field(shard, "needs"))).containsExactlyInAnyOrder("changes", "shared-bytecode");
+            List<String> prerequisites = gate.equals("fast-contracts")
+                    ? List.of("changes", "shared-bytecode") : List.of("changes", "shared-bytecode", "pg-runtime");
+            assertThat(values(field(shard, "needs"))).containsExactlyInAnyOrderElementsOf(prerequisites);
             assertThat(scalar(field(shard, "if"))).contains("!cancelled()", "needs.changes.outputs.run != 'false'")
-                    .doesNotContain("needs.shared-bytecode");
+                    .doesNotContain("needs.shared-bytecode", "needs.pg-runtime");
             String steps = ((SequenceNode) field(shard, "steps")).getValue().stream()
                     .flatMap(step -> ((MappingNode) step).getValue().stream())
                     .filter(pair -> scalar(pair.getKeyNode()).equals("run"))

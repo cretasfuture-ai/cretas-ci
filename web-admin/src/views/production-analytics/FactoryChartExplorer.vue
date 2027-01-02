@@ -459,6 +459,16 @@ const derivedTable = computed(() => {
   return deriveExplorerTable(data, labels);
 });
 
+const isEmptyChartResult = computed(() => {
+  const d = queryData.value;
+  if (!d) return false;
+  if (d.status === 'empty') return true;
+  if (d.status !== 'ok') return false;
+  if ((d.xKeys?.length ?? 0) === 0) return true;
+  const series = (d.echartsOption?.series as Array<{ data?: unknown[] }> | undefined) ?? [];
+  return series.length === 0 || series.every(s => !Array.isArray(s.data) || s.data.every(v => v == null));
+});
+
 const coverage = computed(() => {
   const c = queryData.value?.coverage;
   if (!c) return '';
@@ -1710,7 +1720,7 @@ const draftStageLabel = computed(() =>
                 </div>
               </div>
               <template v-else-if="queryData">
-                <template v-if="queryData.status === 'ok' && queryData.echartsOption">
+                <template v-if="queryData.status === 'ok' && queryData.echartsOption && !isEmptyChartResult">
                   <Transition name="explorer-reveal">
                     <div v-if="activeStoryBeat" class="story-hud" role="status" aria-live="polite">
                       <div class="story-hud-main">
@@ -1771,7 +1781,7 @@ const draftStageLabel = computed(() =>
                   </div>
                 </Transition>
                 <CompatAlert v-if="queryData.status === 'forbidden'" type="error" :closable="false" :title="queryData.message" />
-                <div v-else-if="queryData.status === 'empty'" class="actionable-empty">
+                <div v-else-if="isEmptyChartResult" class="actionable-empty">
                   <CompatEmpty :description="queryData.message || t('noChart')" />
                   <div class="empty-actions">
                     <CompatButton size="small" type="primary" plain @click="applyDatePreset('90d')">{{ t('expand90d') }}</CompatButton>

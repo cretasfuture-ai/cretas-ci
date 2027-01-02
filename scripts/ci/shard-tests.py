@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Deterministic test-class sharding for java-gate-pr.yml.
 
-Usage: shard-tests.py --list FILE [--shard I --shards N] [--test-root DIR]
+Usage: shard-tests.py (--list FILE | --jpa) [--shard I --shards N] [--test-root DIR]
+  --jpa    select *RepositoryQueryValidationTest from compiled test classes in the module
   --list   one surefire class pattern per line ('#' comments; '*' globs, explicit names allowed)
   no --shard: print the full set. Otherwise balance by historical suite duration,
   falling back to md5(name) % N when the weights file is absent.
@@ -9,9 +10,11 @@ A pattern that matches no test file is an error (explicit names: a deleted/renam
 silently drop out of the gate).
 """
 import argparse
+from collections import Counter
 import fnmatch
 import hashlib
 import os
+from pathlib import Path
 import sys
 
 DEFAULT_ROOT = "backend/java/cretas-api/src/test/java"
@@ -60,11 +63,9 @@ def read_weights(path, suite="fast"):
             if not ln or ln.startswith("#"):
                 continue
             name, secs = ln.split()
-            if name.startswith("pg:"):
-                if suite == "pg":
-                    out[name[3:]] = float(secs)
-            elif suite == "fast":
-                out[name] = float(secs)
+            prefix, _, simple = name.rpartition(":")
+            if (prefix or "fast") == suite:
+                out[simple] = float(secs)
     return out
 
 
@@ -80,30 +81,52 @@ def assign_balanced(names, n, weights):
     return owner
 
 
+def jpa_classes(module):
+    # Match the original Surefire wildcard on compiled classes, including classes
+    # declared in a differently named source file. Keep package names distinct.
+    root = module / "target/test-classes"
+    suffix = "RepositoryQueryValidationTest"
+    classes = sorted(".".join(p.relative_to(root).with_suffix("").parts)
+                     for p in root.rglob("*" + suffix + ".class"))
+    sources = Counter(p.stem for p in (module / "src/test/java").rglob("*" + suffix + ".java"))
+    missing = sources - Counter(name.rsplit(".", 1)[-1] for name in classes)
+    if not classes or missing:
+        raise ValueError(f"missing compiled JPA tests: {sorted(missing)}")
+    return classes
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--list", required=True)
+    group = ap.add_mutually_exclusive_group(required=True)
+    group.add_argument("--list")
+    group.add_argument("--jpa", action="store_true")
     ap.add_argument("--shard", type=int)
     ap.add_argument("--shards", type=int)
     ap.add_argument("--test-root", default=DEFAULT_ROOT)
     a = ap.parse_args()
-    pats = read_patterns(a.list)
-    if not pats:
-        sys.exit("ERROR: no patterns in %s" % a.list)
-    classes = all_classes(a.test_root)
-    if not classes:
-        sys.exit("ERROR: no test classes under %s" % a.test_root)
-    names, empty = matched(pats, classes)
-    if empty:
-        sys.exit("ERROR: patterns matching no test class: %s" % ", ".join(empty))
+    if a.jpa:
+        suite = "jpa"
+        names = jpa_classes(Path.cwd())
+    else:
+        suite = "pg" if os.path.basename(a.list) == "java-gate-pg-tests.txt" else "fast"
+        pats = read_patterns(a.list)
+        if not pats:
+            sys.exit("ERROR: no patterns in %s" % a.list)
+        classes = all_classes(a.test_root)
+        if not classes:
+            sys.exit("ERROR: no test classes under %s" % a.test_root)
+        names, empty = matched(pats, classes)
+        if empty:
+            sys.exit("ERROR: patterns matching no test class: %s" % ", ".join(empty))
     if a.shard is not None:
         if not a.shards or not 0 <= a.shard < a.shards:
             sys.exit("ERROR: need --shards N and 0 <= --shard < N")
-        suite = "pg" if os.path.basename(a.list) == "java-gate-pg-tests.txt" else "fast"
         weights = read_weights(WEIGHTS_FILE, suite)
         if weights is None:
             names = [n for n in names if shard_of(n, a.shards) == a.shard]
         else:
+            if a.jpa:
+                weights = {name: weights.get(name.rsplit(".", 1)[-1], DEFAULT_WEIGHT) for name in names}
             owner = assign_balanced(names, a.shards, weights)
             names = [n for n in names if owner[n] == a.shard]
         if not names:

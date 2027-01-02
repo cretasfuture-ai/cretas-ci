@@ -1203,3 +1203,112 @@ def test_build_fact_summary_category_and_scatter():
     assert ssum["bucketCount"] == 2
     assert ssum["topItems"][0]["key"] == "PB"
     assert ssum["bottomItems"][0]["key"] == "PB"
+
+
+async def test_execute_explorer_explain_orthogonal_drivers_and_privacy(deps):
+    rows = [
+        dict(FACTS[0], stat_date="2026-10-07", product_type_id="P1", product_name="猪蹄", actual_qty=60, total_cost=Decimal("600"), material_cost=450, labor_cost=150),
+        dict(FACTS[0], stat_date="2026-10-07", product_type_id="P2", product_name="牛腱", actual_qty=20, total_cost=Decimal("200"), material_cost=150, labor_cost=50),
+        dict(FACTS[0], stat_date="2026-10-08", product_type_id="P1", product_name="猪蹄", actual_qty=20, total_cost=Decimal("200"), material_cost=150, labor_cost=50),
+    ]
+    date_spec = spec("total_cost", x="date")
+    res = await engine.execute_explorer_explain("F", None, date_spec, "2026-10-07", None, FINANCE, "zh-CN", rows_override=rows)
+    assert res["status"] == "ok"
+    assert res["bucketValue"] == 800.0
+    assert res["shareOfTotalPct"] == 80.0
+    assert res["ratioToAverage"] == 1.6
+    assert res["rowCount"] == 2
+    assert "猪蹄" in res["headline"]
+    assert [d["dimension"] for d in res["drivers"]] == ["product", "cost_component"]
+    assert res["drivers"][0]["items"][0]["sharePct"] == 75.0
+    assert res["drivers"][1]["items"][0]["key"] == "material_cost"
+
+    # Non-price viewer cannot explain total_cost
+    denied = await engine.execute_explorer_explain("F", None, date_spec, "2026-10-07", None, VIEW, "en-US", rows_override=rows)
+    assert denied["status"] == "forbidden"
+
+    # Italian localization on product bucket
+    prod_spec = spec("actual_qty", x="product")
+    res_it = await engine.execute_explorer_explain("F", None, prod_spec, "P1", None, VIEW, "it-IT", rows_override=rows)
+    assert res_it["status"] == "ok"
+    assert "record." in res_it["headline"]
+    assert res_it["drivers"][0]["dimension"] == "date"
+
+
+async def test_ai_show_pareto_validation_and_coercion(deps):
+    c = await catalog(deps, REPORT, VIEW)
+    deps.llm.return_value = json.dumps({
+        "mode": "edit",
+        "patch": {},
+        "viewPatch": {"showPareto": True},
+        "summary": "Enabled Pareto curve",
+        "unsupportedReason": None,
+    })
+    res = await ai.ai_edit_chart_spec(
+        spec("good_qty", dataset=REPORT, x="product", chartType="combo"),
+        "show pareto",
+        c,
+        "en-US",
+    )
+    assert res["unsupportedReason"] is None
+    assert res["viewPatch"] == {"showPareto": True}
+    assert res["patch"]["chartType"] == "bar"
+    assert res["patch"]["sort"] == {"by": "y", "order": "desc"}
+
+
+def test_explain_and_views_routes_enforce_identity_and_roundtrip(client, deps, monkeypatch):
+    # Foreign factory denied on /explain and /views
+    assert client.post(BASE + "/explain", json=dict(factoryId="foreign", spec=spec("actual_qty"), xValue=DAY)).status_code == 403
+    assert client.get(BASE + "/views", params={"factory_id": "foreign", "dataset": NATIVE}).status_code == 403
+    assert client.post(
+        BASE + "/views",
+        json=dict(factoryId="foreign", dataset=NATIVE, name="V1", spec=spec("actual_qty")),
+    ).status_code == 403
+    assert client.delete(BASE + "/views/sv_1", params={"factory_id": "foreign", "dataset": NATIVE}).status_code == 403
+
+    store = []
+
+    async def fake_list(fid, ds):
+        return list(store)
+
+    async def fake_upsert(fid, ds, name, sp, opts, created_by=""):
+        item = {"id": "sv_1", "name": name, "spec": sp, "viewOptions": opts, "shared": True, "createdAt": 123}
+        store[:] = [item]
+        return list(store)
+
+    async def fake_delete(fid, ds, vid):
+        store[:] = [x for x in store if x["id"] != vid]
+        return list(store)
+
+    monkeypatch.setattr(api, "list_saved_views", fake_list)
+    monkeypatch.setattr(api, "upsert_saved_view", fake_upsert)
+    monkeypatch.setattr(api, "delete_saved_view", fake_delete)
+
+    saved = client.post(
+        BASE + "/views",
+        json=dict(
+            dataset=NATIVE,
+            name="Top Products",
+            spec=spec("actual_qty", x="product"),
+            viewOptions={"showPareto": True, "evil": "drop"},
+        ),
+    ).json()
+    assert saved["success"] and saved["data"][0]["name"] == "Top Products"
+    assert saved["data"][0]["viewOptions"] == {"showPareto": True}
+
+    listed = client.get(BASE + "/views", params={"dataset": NATIVE}).json()
+    assert listed["success"] and len(listed["data"]) == 1
+
+    deleted = client.delete(BASE + "/views/sv_1", params={"dataset": NATIVE}).json()
+    assert deleted["success"] and deleted["data"] == []
+
+    # Invalid dataset mismatch rejected
+    bad = client.post(
+        BASE + "/views",
+        json=dict(dataset=COST, name="Bad", spec=spec("actual_qty")),
+    )
+    assert bad.status_code == 422
+
+    # /explain happy path
+    expl = client.post(BASE + "/explain", json=dict(spec=spec("actual_qty"), xValue=DAY)).json()
+    assert expl["success"] and expl["data"]["status"] == "ok"

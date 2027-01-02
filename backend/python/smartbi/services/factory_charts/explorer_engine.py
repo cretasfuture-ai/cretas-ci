@@ -729,3 +729,231 @@ async def execute_explorer_drilldown(
         truncated=len(matching) > len(details),
         costScope=note,
     )
+
+
+def _fmt_explain_num(value: float | None, unit: str) -> str:
+    if value is None:
+        return "—"
+    if unit == "¥":
+        return f"¥{value:,.2f}"
+    if unit == "%":
+        return f"{value:.1f}%"
+    num = f"{value:,.2f}".rstrip("0").rstrip(".")
+    return f"{num} {unit}" if unit else num
+
+
+def _driver_breakdown(matching, dim, metric, dataset, locale, can_price):
+    if dim == "cost_component":
+        if dataset not in (NATIVE, COST) or not can_price or metric != "total_cost":
+            return None
+        items = []
+        total = 0.0
+        for comp in COMPONENTS:
+            if comp not in METRICS[dataset]:
+                continue
+            val = _aggregate(matching, comp, dataset)
+            if val is not None and val > 0:
+                total += float(val)
+                items.append({"key": comp, "label": label(comp, locale), "value": round(float(val), 2)})
+        if not items:
+            return None
+        items.sort(key=lambda x: -x["value"])
+        for it in items:
+            it["sharePct"] = round((it["value"] / total) * 100, 1) if total > 0 else 0.0
+        return {
+            "dimension": "cost_component",
+            "label": label("cost_component", locale),
+            "filterable": False,
+            "items": items[:5],
+        }
+
+    groups = defaultdict(list)
+    names = {}
+    for r in matching:
+        if dim == "product":
+            k = _product(r)
+            names[k] = r.get("product_name") or k
+        elif dim == "process":
+            if dataset != REPORT:
+                return None
+            k = (r.get("process_name") or "").strip()
+            names[k] = k or label("unknown", locale)
+        elif dim == "date":
+            day = _date(r.get(DATE_KEYS[dataset]))
+            k = day.isoformat() if day else ""
+            names[k] = k or label("unknown", locale)
+        else:
+            return None
+        if k:
+            groups[k].append(r)
+
+    if not groups:
+        return None
+
+    is_rate = metric in RATES or metric == "unit_cost"
+    scored = []
+    for k, grp in groups.items():
+        val = _aggregate(grp, metric, dataset)
+        if val is not None:
+            scored.append({"key": k, "label": names.get(k, k), "value": round(float(val), 2)})
+    if not scored:
+        return None
+    scored.sort(key=lambda x: (-x["value"], x["label"]))
+    total = sum(max(0.0, it["value"]) for it in scored)
+    for it in scored:
+        it["sharePct"] = None if is_rate else (round((max(0.0, it["value"]) / total) * 100, 1) if total > 0 else 0.0)
+    return {
+        "dimension": dim,
+        "label": label(dim, locale),
+        "filterable": dim in ("product", "process"),
+        "items": scored[:5],
+    }
+
+
+def _explain_headline(locale, x_value, metric_label, unit, bucket_val, ratio, share_pct, top_group, row_count):
+    val_txt = _fmt_explain_num(bucket_val, unit)
+    top_item = top_group["items"][0] if top_group and top_group.get("items") else None
+    if locale == "en-US":
+        parts = [f"{x_value}: {metric_label} {val_txt}"]
+        meta = [
+            f"{ratio:.1f}× avg" if ratio is not None else "",
+            f"{share_pct:.1f}% of total" if share_pct is not None else "",
+        ]
+        meta_txt = ", ".join(m for m in meta if m)
+        if meta_txt:
+            parts.append(f"({meta_txt})")
+        text = " ".join(parts)
+        if top_item:
+            drv = f"{top_item['sharePct']:.1f}%" if top_item.get("sharePct") is not None else _fmt_explain_num(top_item["value"], unit)
+            text += f", led by {top_item['label']} ({drv})"
+        return f"{text} · {row_count} records."
+    if locale == "it-IT":
+        parts = [f"{x_value}: {metric_label} {val_txt}"]
+        meta = [
+            f"{ratio:.1f}× media" if ratio is not None else "",
+            f"{share_pct:.1f}% del totale" if share_pct is not None else "",
+        ]
+        meta_txt = ", ".join(m for m in meta if m)
+        if meta_txt:
+            parts.append(f"({meta_txt})")
+        text = " ".join(parts)
+        if top_item:
+            drv = f"{top_item['sharePct']:.1f}%" if top_item.get("sharePct") is not None else _fmt_explain_num(top_item["value"], unit)
+            text += f", guidato da {top_item['label']} ({drv})"
+        return f"{text} · {row_count} record."
+    meta = [
+        f"为均值 {ratio:.1f} 倍" if ratio is not None else "",
+        f"占总量 {share_pct:.1f}%" if share_pct is not None else "",
+    ]
+    meta_txt = "，".join(m for m in meta if m)
+    text = f"「{x_value}」{metric_label} {val_txt}" + (f"（{meta_txt}）" if meta_txt else "")
+    if top_item:
+        drv = f"贡献 {top_item['sharePct']:.1f}%" if top_item.get("sharePct") is not None else f"{_fmt_explain_num(top_item['value'], unit)}"
+        text += f"，主要由「{top_item['label']}」{drv}"
+    return f"{text}（共 {row_count} 条记录）。"
+
+
+async def execute_explorer_explain(
+    factory_id, request, spec_dict, x_value, series_value, role, locale, *, rows_override=None
+):
+    """Deterministic orthogonal root-cause breakdown for one clicked chart bucket."""
+    spec, rows, note, error = await _prepare(factory_id, request, spec_dict, role, locale, rows_override)
+    if error:
+        return error
+    dataset, split = spec["dataset"], spec["seriesBy"]
+    if series_value is not None and (
+        split == "none"
+        or (split == "cost_component" and (series_value not in COMPONENTS or series_value not in METRICS[dataset]))
+    ):
+        return _error("invalid", locale)
+
+    x_dim = spec["x"]["dimension"]
+    match_keys = {x_value}
+    if x_value == OTHERS_KEY and spec["includeOthers"] and spec["topN"] is not None:
+        all_buckets = defaultdict(list)
+        for r in rows:
+            all_buckets[_key(r, x_dim, spec)].append(r)
+        if _include_others(spec, len(all_buckets)):
+            keys, err = _sorted_keys(all_buckets, rows, spec, locale)
+            if err:
+                return err
+            match_keys = set(keys[spec["topN"] :])
+
+    def matches(row):
+        if _key(row, x_dim, spec) not in match_keys:
+            return False
+        if series_value is None:
+            return True
+        if split == "cost_component":
+            return row.get(series_value) is not None
+        return _key(row, split, spec) == series_value
+
+    matching = [r for r in rows if matches(r)]
+    metric = spec["y"][0]["metric"]
+    can_price = role in PRICE_VIEW_ROLES
+    metric_meta = next(
+        (item for item in semantic_catalog(dataset, can_price, locale)["metrics"] if item["id"] == metric),
+        {"id": metric, "label": metric, "unit": "", "unitSensitive": False},
+    )
+    unit = metric_meta["unit"] or (spec["filters"].get("unit") if metric_meta.get("unitSensitive") else "") or ""
+    is_rate = metric in RATES or metric == "unit_cost"
+    bucket_val = _aggregate(matching, metric, dataset)
+
+    dim_buckets = defaultdict(list)
+    for r in rows:
+        k = _key(r, x_dim, spec)
+        if k != OTHERS_KEY:
+            dim_buckets[k].append(r)
+    dim_vals = [v for v in (_aggregate(grp, metric, dataset) for grp in dim_buckets.values()) if v is not None]
+    overall_avg = round(float(sum(dim_vals) / len(dim_vals)), 2) if dim_vals else None
+    ratio_to_avg = (
+        round(float(bucket_val) / overall_avg, 2)
+        if bucket_val is not None and overall_avg is not None and overall_avg > 0
+        else None
+    )
+    all_total = _aggregate(rows, metric, dataset) if not is_rate else None
+    share_of_total = (
+        round((float(bucket_val) / float(all_total)) * 100, 1)
+        if not is_rate and bucket_val is not None and all_total is not None and all_total > 0
+        else None
+    )
+
+    if x_dim == "date":
+        ortho_dims = ["product", "process" if dataset == REPORT else "cost_component"]
+    elif x_dim == "product":
+        ortho_dims = ["date", "process" if dataset == REPORT else "cost_component"]
+    else:
+        ortho_dims = ["product", "date"]
+
+    drivers = []
+    for d in ortho_dims:
+        grp = _driver_breakdown(matching, d, metric, dataset, locale, can_price)
+        if grp:
+            drivers.append(grp)
+
+    headline = _explain_headline(
+        locale,
+        label("others", locale) if x_value == OTHERS_KEY else x_value,
+        metric_meta["label"],
+        unit,
+        float(bucket_val) if bucket_val is not None else None,
+        ratio_to_avg,
+        share_of_total,
+        drivers[0] if drivers else None,
+        len(matching),
+    )
+    return {
+        "status": "ok",
+        "xValue": x_value,
+        "metric": metric,
+        "metricLabel": metric_meta["label"],
+        "unit": unit,
+        "bucketValue": round(float(bucket_val), 2) if bucket_val is not None else None,
+        "overallAverage": overall_avg,
+        "ratioToAverage": ratio_to_avg,
+        "shareOfTotalPct": share_of_total,
+        "rowCount": len(matching),
+        "headline": headline,
+        "drivers": drivers,
+        "costScope": note,
+    }

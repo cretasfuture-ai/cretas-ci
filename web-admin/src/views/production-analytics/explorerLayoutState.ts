@@ -89,6 +89,7 @@ export interface ViewDiffLabels {
   meanLine: string;
   zoom: string;
   percentStack: string;
+  pareto?: string;
   targetLine: string;
   on: string;
   off: string;
@@ -106,6 +107,7 @@ export function describeViewPatchDiff(
     ['showMeanLine', labels.meanLine],
     ['enableZoom', labels.zoom],
     ['percentStack', labels.percentStack],
+    ...(labels.pareto ? [['showPareto', labels.pareto] as [keyof ExplorerViewOptions, string]] : []),
   ];
   for (const [key, title] of boolPairs) {
     if (Boolean(prev[key]) !== Boolean(next[key])) {

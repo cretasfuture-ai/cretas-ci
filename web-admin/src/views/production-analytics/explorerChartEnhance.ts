@@ -65,6 +65,9 @@ export interface EnhanceExplorerExtras {
   horizontal?: boolean;
   xKeys?: string[];
   percentStack?: boolean;
+  showPareto?: boolean;
+  paretoLabel?: string;
+  locale?: string;
   targetLine?: number | null;
   targetLabel?: string | null;
 }
@@ -352,6 +355,34 @@ export function enhanceExplorerOption(
           },
           data: [{ xAxis: scatterMeans.x }, { yAxis: scatterMeans.y }],
         };
+        const yMetric = spec.y[1]?.metric ?? '';
+        const lowerBetter = yMetric === 'defect_rate' || yMetric === 'unit_cost';
+        const loc = (extras?.locale || '').startsWith('en') ? 'en' : (extras?.locale || '').startsWith('it') ? 'it' : 'zh';
+        const qLabels = lowerBetter
+          ? {
+              zh: { tr: '高产高本 · 优先改善', br: '高产优效 · 核心标杆', tl: '小批高耗 · 待复核', bl: '小批低耗' },
+              en: { tr: 'High vol / High cost', br: 'High vol / Efficient', tl: 'Low vol / High cost', bl: 'Low vol / Low cost' },
+              it: { tr: 'Alto vol. / Alto costo', br: 'Alto vol. / Efficiente', tl: 'Basso vol. / Alto costo', bl: 'Basso vol. / Basso costo' },
+            }[loc]
+          : {
+              zh: { tr: '高产标杆', br: '高产待改善', tl: '小批优质', bl: '低产观察' },
+              en: { tr: 'Star (High / High)', br: 'Fix yield (High / Low)', tl: 'Niche (Low / High)', bl: 'Monitor (Low / Low)' },
+              it: { tr: 'Top (Alto / Alta)', br: 'Migliorare (Alto / Bassa)', tl: 'Nicchia (Basso / Alta)', bl: 'Osservare (Basso / Bassa)' },
+            }[loc];
+        const pillStyle = (fill: string, stroke: string) => ({
+          fill, font: '600 11px sans-serif',
+          backgroundColor: stroke, borderRadius: 4, padding: [3, 7],
+        });
+        enhanced.graphic = [
+          { type: 'text', silent: true, z: 2, right: narrow ? 26 : 48, top: hasLegend ? 54 : 36,
+            style: { text: qLabels.tr, ...pillStyle(lowerBetter ? '#b45309' : '#047857', lowerBetter ? 'rgba(255,251,235,0.88)' : 'rgba(236,253,245,0.88)') } },
+          { type: 'text', silent: true, z: 2, right: narrow ? 26 : 48, bottom: 72,
+            style: { text: qLabels.br, ...pillStyle(lowerBetter ? '#047857' : '#b45309', lowerBetter ? 'rgba(236,253,245,0.88)' : 'rgba(255,251,235,0.88)') } },
+          { type: 'text', silent: true, z: 2, left: narrow ? 56 : 68, top: hasLegend ? 54 : 36,
+            style: { text: qLabels.tl, ...pillStyle('#475569', 'rgba(241,245,249,0.86)') } },
+          { type: 'text', silent: true, z: 2, left: narrow ? 56 : 68, bottom: 72,
+            style: { text: qLabels.bl, ...pillStyle('#64748b', 'rgba(248,250,252,0.86)') } },
+        ];
       }
       if (!reducedMotion) {
         s.animationDuration = 680;
@@ -425,6 +456,80 @@ export function enhanceExplorerOption(
       },
     };
   });
+
+  // Pareto 80/20 cumulative percentage line on single-metric vertical bars
+  const wantsPareto = Boolean(
+    extras?.showPareto
+    && category
+    && !horizontal
+    && !isRate(0)
+    && type === 'bar'
+    && nonCompSeries.length === 1
+    && count >= 2
+    && Array.isArray(nonCompSeries[0].data),
+  );
+  if (wantsPareto) {
+    const rawVals = (nonCompSeries[0].data as unknown[]).map(d => {
+      const v = pointValue(d);
+      return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
+    });
+    const total = rawVals.reduce((a, b) => a + b, 0);
+    if (total > 0) {
+      let running = 0;
+      const cumData = rawVals.map(v => {
+        running += v;
+        return Number(((running / total) * 100).toFixed(1));
+      });
+      const leftAxis = y[0] ?? { type: 'value' };
+      enhanced.yAxis = [
+        leftAxis,
+        {
+          type: 'value',
+          position: 'right',
+          min: 0,
+          max: 100,
+          name: '%',
+          nameGap: 10,
+          splitLine: { show: false },
+          axisLabel: { formatter: (v: number) => `${v}%` },
+        },
+      ];
+      enhanced.legend = { ...enhanced.legend, type: 'scroll', top: 6, itemGap: 14 };
+      enhanced.grid = { ...enhanced.grid, top: 46, right: narrow ? 40 : 58 };
+      enhanced.series = [
+        ...(enhanced.series ?? []),
+        {
+          name: extras?.paretoLabel || 'Cumulative %',
+          type: 'line',
+          yAxisIndex: 1,
+          smooth: 0.2,
+          symbolSize: 6,
+          lineStyle: { color: '#6366f1', width: 2.2 },
+          itemStyle: { color: '#6366f1' },
+          data: cumData,
+          markLine: {
+            silent: true,
+            symbol: ['none', 'none'],
+            lineStyle: { type: 'dashed', color: '#8b5cf6', width: 1.3 },
+            label: {
+              position: 'insideEndTop',
+              color: '#6d28d9',
+              fontSize: 11,
+              fontWeight: 600,
+              backgroundColor: 'rgba(255,255,255,0.94)',
+              borderColor: '#ddd6fe',
+              borderWidth: 1,
+              borderRadius: 4,
+              padding: [2, 5],
+              formatter: () => '80%',
+            },
+            data: [{ yAxis: 80 }],
+          },
+          tooltip: { valueFormatter: (v: unknown) => formatValue(v, true) },
+        },
+      ];
+    }
+  }
   return enhanced;
 }
 

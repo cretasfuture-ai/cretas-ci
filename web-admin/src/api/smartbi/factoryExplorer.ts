@@ -11,8 +11,45 @@ export interface ExplorerViewOptions {
   showMeanLine?: boolean;
   enableZoom?: boolean;
   percentStack?: boolean;
+  showPareto?: boolean;
   targetLine?: number | null;
   targetLabel?: string | null;
+}
+export interface ExplorerDriverItem {
+  key: string;
+  label: string;
+  value: number;
+  sharePct: number | null;
+}
+export interface ExplorerDriverGroup {
+  dimension: string;
+  label: string;
+  filterable: boolean;
+  items: ExplorerDriverItem[];
+}
+export interface ExplorerExplainData {
+  status: 'ok' | 'empty' | 'forbidden' | 'needs_action';
+  message?: string;
+  xValue?: string;
+  metric?: string;
+  metricLabel?: string;
+  unit?: string;
+  bucketValue?: number | null;
+  overallAverage?: number | null;
+  ratioToAverage?: number | null;
+  shareOfTotalPct?: number | null;
+  rowCount?: number;
+  headline?: string;
+  drivers?: ExplorerDriverGroup[];
+  costScope?: ExplorerCostScope | null;
+}
+export interface ExplorerSharedView {
+  id: string;
+  name: string;
+  spec: FactoryChartSpec;
+  viewOptions?: ExplorerViewOptions;
+  shared?: boolean;
+  createdAt: number;
 }
 export interface ExplorerHistoryTurn {
   role: 'user' | 'assistant';
@@ -160,5 +197,37 @@ export function drilldownFactoryExplorer(args: {
 }) {
   return pythonFetch<ExplorerResponse<ExplorerDrilldownData>>(root + '/drilldown', {
     method: 'POST', body: JSON.stringify(args),
+  });
+}
+
+export function explainFactoryExplorer(args: {
+  factoryId: string; spec: FactoryChartSpec; xValue: string; seriesValue?: string | null;
+}) {
+  return pythonFetch<ExplorerResponse<ExplorerExplainData>>(root + '/explain', {
+    method: 'POST', body: JSON.stringify(args),
+  });
+}
+
+export function listFactoryExplorerViews(args: { factoryId: string; dataset: string }) {
+  const params = new URLSearchParams({ factory_id: args.factoryId, dataset: args.dataset });
+  return pythonFetch<ExplorerResponse<ExplorerSharedView[]>>(`${root}/views?${params}`, { method: 'GET' });
+}
+
+export function saveFactoryExplorerView(args: {
+  factoryId: string;
+  dataset: string;
+  name: string;
+  spec: FactoryChartSpec;
+  viewOptions?: ExplorerViewOptions;
+}) {
+  return pythonFetch<ExplorerResponse<ExplorerSharedView[]>>(root + '/views', {
+    method: 'POST', body: JSON.stringify(args),
+  });
+}
+
+export function deleteFactoryExplorerView(args: { factoryId: string; dataset: string; id: string }) {
+  const params = new URLSearchParams({ factory_id: args.factoryId, dataset: args.dataset });
+  return pythonFetch<ExplorerResponse<ExplorerSharedView[]>>(`${root}/views/${encodeURIComponent(args.id)}?${params}`, {
+    method: 'DELETE',
   });
 }

@@ -7,12 +7,22 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from common.tenant_identity import require_same_factory
-from smartbi.services.factory_charts.explorer_ai import ai_edit_chart_spec, build_fact_summary
+from smartbi.services.factory_charts.explorer_ai import (
+    _normalize_view_patch,
+    ai_edit_chart_spec,
+    build_fact_summary,
+)
 from smartbi.services.factory_charts.explorer_catalog import FactoryChartSpec, deep_merge_patch, label
 from smartbi.services.factory_charts.explorer_engine import (
     build_catalog_payload,
     execute_explorer_drilldown,
+    execute_explorer_explain,
     execute_explorer_query,
+)
+from smartbi.services.factory_charts.explorer_views import (
+    delete_saved_view,
+    list_saved_views,
+    upsert_saved_view,
 )
 from smartbi_compat._rbac_role import ANALYTICS_READ_ROLES
 from smartbi_compat.finance_locale import request_language
@@ -47,6 +57,13 @@ class EditBody(Body):
     instruction: str = Field(min_length=1, max_length=4000)
     locale: Literal["zh-CN", "en-US", "it-IT"] | None = None
     history: list[ChatHistoryTurn] | None = Field(default=None, max_length=12)
+    viewOptions: dict | None = None
+
+
+class SaveViewBody(Body):
+    dataset: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=32)
+    spec: dict
     viewOptions: dict | None = None
 
 
@@ -145,3 +162,41 @@ async def _edit(tenant, request, body, role, locale):
 async def ai_edit(request: Request, body: EditBody):
     tenant, role, locale = _identity(request, body.factoryId)
     return await _respond(_edit(tenant, request, body, role, body.locale or locale), body.locale or locale)
+
+
+@router.post("/explain")
+async def explain(request: Request, body: DrillBody):
+    tenant, role, locale = _identity(request, body.factoryId)
+    return await _respond(
+        execute_explorer_explain(tenant, request, body.spec, body.xValue, body.seriesValue, role, locale),
+        locale,
+    )
+
+
+@router.get("/views")
+async def get_views(request: Request, dataset: str, factory_id: str | None = None):
+    tenant, _, locale = _identity(request, factory_id)
+    return await _respond(list_saved_views(tenant, dataset), locale)
+
+
+@router.post("/views")
+async def create_view(request: Request, body: SaveViewBody):
+    tenant, _, locale = _identity(request, body.factoryId)
+    try:
+        validated = FactoryChartSpec.model_validate(body.spec).model_dump(mode="json")
+    except ValidationError:
+        raise HTTPException(422, label("invalid", locale)) from None
+    if validated["dataset"] != body.dataset:
+        raise HTTPException(422, label("invalid", locale))
+    clean_opts = _normalize_view_patch(body.viewOptions or {})
+    created_by = str(getattr(request.state, "username", "") or getattr(request.state, "user_id", "") or "")
+    return await _respond(
+        upsert_saved_view(tenant, body.dataset, body.name, validated, clean_opts, created_by),
+        locale,
+    )
+
+
+@router.delete("/views/{view_id}")
+async def remove_view(request: Request, view_id: str, dataset: str, factory_id: str | None = None):
+    tenant, _, locale = _identity(request, factory_id)
+    return await _respond(delete_saved_view(tenant, dataset, view_id), locale)

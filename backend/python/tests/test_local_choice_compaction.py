@@ -131,6 +131,7 @@ def test_attendance_detail_and_monthly_totals_have_distinct_scopes():
         {"intent_code": "ATTENDANCE_HISTORY"}, {"intent_code": "ATTENDANCE_MONTHLY"}
     ])
     assert "逐日" in history and "打卡时间" in history
+    assert "历史日期或多日区间" in history
     assert "整月" in monthly and "缺勤天数" in monthly and "迟到早退次数" in monthly
     anomaly, = d._local_labels([{"intent_code": "ATTENDANCE_ANOMALY"}])
     assert "逐条" in anomaly and "漏打卡" in anomaly
@@ -144,6 +145,7 @@ def test_local_attendance_scope_distinguishes_groups_and_individuals():
     assert "一个部门" in one and "多个部门" in groups
     assert "总体指标" in overall and "此刻" in current
     assert "仅限今天" in today and "默认查本人" in today and "历史日期不适用" in today
+    assert "到岗和离岗时间" in today
 
 
 def test_local_inventory_labels_preserve_batch_filter_capability():

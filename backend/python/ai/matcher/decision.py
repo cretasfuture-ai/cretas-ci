@@ -404,7 +404,7 @@ def parse_shortlist(raw: str, visible_codes: set, size: int = 8) -> Optional[Lis
 # Model-neutral descriptions for local inference. These are candidate metadata,
 # never predicates over the user text. Keep the catalog and retrieval unchanged.
 _LOCAL_SCOPE = {
-    "ATTENDANCE_HISTORY": "个人一段时间内逐日考勤明细、上下班打卡时间",
+    "ATTENDANCE_HISTORY": "查历史日期或多日区间的个人逐日考勤明细、上下班打卡时间",
     "ATTENDANCE_MONTHLY": "个人整月考勤统计，汇总出勤与缺勤天数、迟到早退次数和加班时长",
     "ATTENDANCE_ANOMALY": "按日期范围逐条列出迟到、早退、缺勤、漏打卡等考勤异常记录",
     "REPORT_INVENTORY": "当前原料库存汇总、库存金额与总货值、库龄和周转",
@@ -428,7 +428,7 @@ _LOCAL_SCOPE = {
     "ATTENDANCE_STATS_BY_DEPT": "按部门分别统计各部门出勤，供多个部门之间比较",
     "ATTENDANCE_STATS": "考勤总体指标，如出勤率、迟到率和平均工时",
     "ATTENDANCE_STATUS": "指定员工此刻的在岗状态",
-    "ATTENDANCE_TODAY": "仅限今天的员工打卡记录及工时，默认查本人，历史日期不适用",
+    "ATTENDANCE_TODAY": "仅限今天的员工到岗和离岗时间、打卡记录及工时，默认查本人，历史日期不适用",
     "BATCH_CONSUMPTION_ADJUST": "修改生产批次实际用料数量",
     "BATCH_CONSUMPTION_QUERY": "查生产批次耗料明细和物料清单完成情况",
     "FACTORY_MR_CLOSE": "关闭领料单并计算应退物料",

@@ -2,8 +2,8 @@
  "version": 3,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "1933eab2f0d250ccd0eb4008b7ef69942d1df34f",
- "fingerprint": "eabdc09fad0bdaf54077b5979d101e0533f8edc9d6e19a0dd88853c614176fb4",
+ "source_head": "ae2f1c2d0055566ac9df356a49eb31811d1e20a9",
+ "fingerprint": "437179a41602a763fe3f43d259e75443f60a59c436cf9a1b7928a5595be88a69",
  "purpose": "v3（Steve 口径）：只有缺了必填且无合理默认、或对象确实指不定时才 NEED_CLARIFY，其余按默认执行；老师一致仍只是银标。",
  "rules": [
   {
@@ -48,7 +48,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空，当前句没有给出其中任何字段的值，也没有换任务或取消：继续追问该字段。",
    "source": [
-    "backend/python/ai/matcher/decision.py:641",
+    "backend/python/ai/matcher/decision.py:683",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空、没回答也没换任务 → 继续追问"
@@ -485,7 +485,7 @@
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderListTool.java:58"
     ],
     "ORDER_TODAY": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderTodayTool.java:35"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderTodayTool.java:36"
     ],
     "ORDER_STATUS": [
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderQueryTool.java:53"
@@ -3433,7 +3433,7 @@
     },
     {
      "param": "dateBasis",
-     "description": "有日期时区分用途。CURRENT_STOCK 表示指定原料截至今天的库存余量，填写完整原料名，不填入库日期。RECEIPT_DATE 表示按入库时间限定批次，包括查询这些批次的余量，保留入库日期。",
+     "description": "CURRENT_STOCK 表示指定原料截至今天的库存或剩余量。提及本周、本月等当前期间但未限定入库时间时，仍查当前余量，填写完整原料名，不填入库日期。RECEIPT_DATE 表示按入库时间限定批次，包括查询这些批次的余量，保留入库日期。",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:119"
     },
     {
@@ -4043,10 +4043,10 @@
    "defaults": [],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderTodayTool.java:35"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderTodayTool.java:36"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderTodayTool.java:43"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/crm/OrderTodayTool.java:45"
    ],
    "confusions": [
     "C_ORDER_KIND"

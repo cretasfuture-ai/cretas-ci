@@ -451,6 +451,21 @@ class Track3eJavaBugsContractTest {
 
     // ========== Bug 5: B314 / B423 / B689 ==========
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"en-US,boxes", "it-IT,confezioni"})
+    void productionUnitsUseExistingTranslationsAndPreserveUnknownUnits(String locale, String boxes) {
+        try (var ignored = com.cretas.aims.i18n.RequestLocaleContext.bind(locale)) {
+            var formatter = new ResultFormatterServiceImpl();
+            var response = IntentExecuteResponse.builder().intentCode("REPORT_PRODUCTION").intentCategory("REPORT")
+                    .status("SUCCESS").resultData(Map.of("data", Map.of("totalOutput", 100, "outputUnit", "盒",
+                            "dailyOutput", List.of(Map.of("date", "2026-12-16", "output", 100))))).build();
+            assertThat(formatter.format(response)).contains("100 " + boxes, "100 " + boxes + " (12-16)")
+                    .doesNotContain("盒", "kg");
+            response.setResultData(Map.of("data", Map.of("outputByUnit", Map.of("盒", 100, "crate-X", 7))));
+            assertThat(formatter.format(response)).contains("100 " + boxes, "7 crate-X").doesNotContain("107", "盒");
+        }
+    }
+
     @Test
     void productionReportPreservesSingleUnitAndGroupsMixedUnitsWithoutSummingAsKg() {
         ProductionPlanRepository planRepo = mock(ProductionPlanRepository.class);

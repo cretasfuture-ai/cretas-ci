@@ -405,7 +405,8 @@ async def answer(http_request, factory_id: str, query: MetricQuery, locale: str 
                             _iso(collected), bool(reading["stale"]))
 
     if query.metric in _EXTENDED_METRICS:
-        return await _answer_extended(http_request, factory_id, query, scope, label, tr)
+        return await _answer_extended(http_request, factory_id, query, scope,
+                                      period["label"] if query.metric == "finished_receipt" else label, tr)
 
     data = await snapshots.load_external_production(factory_id, query.start, query.end, configured_source=True)
     rows = data.rows if data else []
@@ -417,7 +418,7 @@ async def answer(http_request, factory_id: str, query: MetricQuery, locale: str 
             rows, tr, stages=scope != "finished", unit_scope=unit, metric="good", locale=locale)
         if not text and scope == "finished":
             # Blacklake factories like LIUSHANMEN record finished goods in stock_order (成品入库) rather than output stages.
-            receipt_ans = await _answer_finished_receipt(factory_id, query.start, query.end, label, tr)
+            receipt_ans = await _answer_finished_receipt(factory_id, query.start, query.end, period["label"], tr)
             if receipt_ans.status == "answered":
                 return receipt_ans
         if text:

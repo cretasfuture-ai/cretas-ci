@@ -661,8 +661,11 @@ public class ToolDispatchService {
     // A confirmed schema mismatch can be retried against a different read source.
     // Ordinary slot questions and failed condition checks must stay on this turn.
     private static IntentExecuteResponse unsupportedReadFilter(AIIntentConfig intent, List<String> unsupported) {
-        IntentExecuteResponse response = readTurnRefusal(intent, "NEED_MORE_INFO", "暂不支持按「"
-                + String.join("、", unsupported) + "」筛选。可以去掉这些条件后再查询。");
+        String conditions = String.join("、", unsupported);
+        String message = conditions.startsWith("按")
+                ? "暂不支持「" + conditions + "」。可以去掉这些条件后再查询。"
+                : "暂不支持按「" + conditions + "」筛选。可以去掉这些条件后再查询。";
+        IntentExecuteResponse response = readTurnRefusal(intent, "NEED_MORE_INFO", message);
         response.setResultData(Map.of("unsupportedReadFilter", true));
         return response;
     }
@@ -1218,12 +1221,13 @@ public class ToolDispatchService {
             // 由工具在缺参时补 (合并之后补缺, 不会盖掉本轮或沿用的值)
             if (readTurn) {
                 // The preprocessor identifies a calendar range, not the business date field.
-                // Only a model-confirmed named balance can consume today's inferred range as an as-of date.
+                // Only a model-confirmed named balance in the current period is an as-of request.
                 if (materialQuery && !explicitReceiptDates && !datedBatch && !request.isServerPaginationReplay()
                         && "CURRENT_STOCK".equals((modelSuppliedArguments ? params : llmExtractedParams).get("dateBasis"))
                         && (!blank(params.get("materialName")) || !blank(params.get("materialTypeId")))
-                        && (factoryToday + "~" + factoryToday).equals(normalizedPeriod)
-                        && normalizedPeriod.equals(boundSentenceRange(parametersSchema, params))) {
+                        && normalizedPeriod != null && normalizedPeriod.equals(boundSentenceRange(parametersSchema, params))
+                        && !factoryToday.isBefore(LocalDate.parse(params.get("startDate").toString()))
+                        && !factoryToday.isAfter(LocalDate.parse(params.get("endDate").toString()))) {
                     normalizedPeriod = null;
                     params.remove(TimeRangeFilter.SAID);
                     for (String key : List.of("startDate", "endDate")) {
@@ -3853,6 +3857,11 @@ public class ToolDispatchService {
     Object rowNarrowingConditions(String factoryId, String userInput, ToolExecutor tool,
                                   Object conditions, Object subject) {
         String toolName = tool == null ? null : tool.getToolName();
+        // Exact extracted status values only. A narrower status or a compound filter must still be checked.
+        if ("production_plan_open_list".equals(toolName) && conditions instanceof Collection<?> reported) {
+            conditions = reported.stream().filter(item -> !(item instanceof String status
+                    && OPEN_PLAN_SCOPE.contains(status.strip()))).toList();
+        }
         java.util.Set<String> overlap = subjectOverlap(conditions, subject, userInput);
         if (overlap.isEmpty()) {
             logSubjectConditionShape(toolName, factoryId, conditions, subject, userInput, 0, 0);
@@ -3876,6 +3885,9 @@ public class ToolDispatchService {
                 ((Collection<?>) conditions).size() - narrowing.size());
         return narrowing;
     }
+
+    private static final java.util.Set<String> OPEN_PLAN_SCOPE = java.util.Set.of(
+            "未完成", "未完工", "尚未完成", "尚未完工", "还没完成", "还没完工", "还没有完成", "还没有完工");
 
     static final String SUBJECT_SHAPE_LOG = "read_subject_condition_shape";
 

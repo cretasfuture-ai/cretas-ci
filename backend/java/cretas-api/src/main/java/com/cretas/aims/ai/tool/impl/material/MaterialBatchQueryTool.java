@@ -118,7 +118,7 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
 
         properties.put("dateBasis", Map.of(
                 "type", "string", "enum", List.of("CURRENT_STOCK", "RECEIPT_DATE"),
-                "description", "有日期时区分用途。CURRENT_STOCK 表示指定原料截至今天的库存余量，填写完整原料名，不填入库日期。RECEIPT_DATE 表示按入库时间限定批次，包括查询这些批次的余量，保留入库日期。"));
+                "description", "CURRENT_STOCK 表示指定原料截至今天的库存或剩余量。提及本周、本月等当前期间但未限定入库时间时，仍查当前余量，填写完整原料名，不填入库日期。RECEIPT_DATE 表示按入库时间限定批次，包括查询这些批次的余量，保留入库日期。"));
 
         // batchNumber: 批次号（可选）
         Map<String, Object> batchNumber = new HashMap<>();

@@ -1267,7 +1267,8 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         if (outputUnit == null && outputByUnit != null && outputByUnit.size() == 1) {
             outputUnit = outputByUnit.keySet().iterator().next();
         }
-        String resolvedUnit = outputUnit != null && !outputUnit.isBlank() ? outputUnit.trim() : "kg";
+        String resolvedUnit = ChatReadMessages.unitSuffix(
+                outputUnit != null && !outputUnit.isBlank() ? outputUnit.trim() : "kg").strip();
 
         BigDecimal totalOutput = getBigDecimal(data, "totalOutput");
         if (mixedUnits && outputByUnit != null && !outputByUnit.isEmpty()) {
@@ -1275,7 +1276,7 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
                     .map(e -> {
                         BigDecimal val = getBigDecimal(outputByUnit, e.getKey());
                         return (val != null ? QUANTITY_FORMATTER.format(val) : String.valueOf(e.getValue()))
-                                + " " + e.getKey();
+                                + " " + ChatReadMessages.unitSuffix(e.getKey()).strip();
                     })
                     .collect(java.util.stream.Collectors.joining(" / "));
             sb.append(foreign

@@ -113,6 +113,40 @@ def test_confusable_pairs_point_at_each_other():
     assert "对比" in d["EFFICIENCY_COMPARISON"] and "对比" in d["REPORT_EFFICIENCY"]
 
 
+@pytest.mark.parametrize("question,expected,siblings,boundaries", [
+    ("本月原料入库重量", "INVENTORY_INBOUND_PERIOD_SUMMARY",
+     ["REPORT_PRODUCTION", "MATERIAL_TODAY_RECEIVING_QUERY"],
+     ("原料入库重量默认合计", "无需品名或批号")),
+    ("查一下11月批次", "PRODUCTION_BATCH_COUNT_QUERY",
+     ["MATERIAL_BATCH_WIP_QUERY", "INVENTORY_INBOUND_PERIOD_SUMMARY"], ("月份或期间查批次", "默认按创建日期")),
+    ("查一下11月，批次", "PRODUCTION_BATCH_COUNT_QUERY",
+     ["TRACE_BATCH", "TRACE_FULL"], ("月份或期间查批次", "默认按创建日期")),
+    ("上个月的毛利率是多少", "REPORT_SALES_MARGIN_SUMMARY",
+     ["INCOME_STATEMENT_QUERY", "SKU_GROSS_MARGIN"],
+     ("期间毛利率", "默认按全厂发货汇总")),
+])
+def test_period_defaults_are_visible_only_on_the_matching_choice(question, expected, siblings, boundaries):
+    from ai.factory_catalog import project_reclassified_row
+    from ai.matcher import fallback_combo, qwen4_unified
+
+    row = project_reclassified_row(dict(BY_CODE[expected], description="旧描述"))
+    rows = [BY_CODE[c] for c in siblings] + [row]
+    prompt = fallback_combo._state_text(question, "factory_super_admin", None, rows)
+    assert question in prompt
+    views = [decision._local_labels(rows),
+             qwen4_unified.format_candidate_table(rows).splitlines(),
+             [next(line for line in prompt.splitlines() if line.startswith(r["intent_code"] + "："))
+              for r in rows]]
+    # REPORT_SALES_MARGIN_SUMMARY's raw catalog description is locked to the SQL migration text
+    # (tests/test_profit_tool_group_contract.py); its concise scope lives in decision.py overrides.
+    if expected != "REPORT_SALES_MARGIN_SUMMARY":
+        views.insert(0, [r["description"] for r in rows])
+    for texts in views:
+        for boundary in boundaries:
+            assert [r["intent_code"] for r, text in zip(rows, texts) if boundary in text] == [expected]
+            assert boundary in decision._short_scope(row)
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("question,expected,siblings,boundaries", [
     ("本月原料入库重量", "INVENTORY_INBOUND_PERIOD_SUMMARY",

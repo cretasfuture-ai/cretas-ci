@@ -125,6 +125,22 @@ class MaterialBatchExtractionContractTest {
                 .doesNotContain("没有时间在");
     }
 
+    @Test void currentMonthBalanceIncludesPriorReceipts() throws Exception {
+        var result = datedQuery("这个月" + PRODUCT + "还剩多少",
+                mapper.writeValueAsString(Map.of("materialName", PRODUCT, "dateBasis", "CURRENT_STOCK")));
+        verify(batches).getMaterialBatchList(eq("F006"), any(), eq(new MaterialBatchListFilter("M1", null, null)));
+        assertThat(String.valueOf(result.getResultData())).doesNotContain(TimeRangeFilter.APPLIED, "startDate", "endDate");
+        assertThat(new ResultFormatterServiceImpl().format(result)).contains("LOT-OLD", "36kg", "当前剩余合计");
+    }
+
+    @Test void currentMonthReceiptsKeepTheirWindowEvenForRemainingStock() throws Exception {
+        var result = datedQuery("本月入库的" + PRODUCT + "还剩多少",
+                mapper.writeValueAsString(Map.of("materialName", PRODUCT, "dateBasis", "RECEIPT_DATE")));
+        verify(batches).getMaterialBatchList(eq("F006"), any(), eq(new MaterialBatchListFilter("M1",
+                TODAY.withDayOfMonth(1), TODAY.withDayOfMonth(31))));
+        assertThat(String.valueOf(result.getResultData())).contains(TimeRangeFilter.APPLIED).doesNotContain("LOT-OLD");
+    }
+
     @Test void balancePageReplayDoesNotReinterpretOriginalDate() throws Exception {
         var result = datedQuery("今天QA1225-B369-CYCLE库存多少", "{}", Map.of(
                 ReadPaginationSupport.REPLAY_KEY, true, "page", 2, "size", 20,

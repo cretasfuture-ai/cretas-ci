@@ -161,6 +161,32 @@ class WeekFilterEntryContractTest {
         refuse(open, "W41 计划完成了多少品项", "week", "W41");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"还没完成", "尚未完工", "未完成"})
+    void openStatusIsAlreadyEnforcedByThePlanQuery(String status) throws Exception {
+        var data = execute(open, "哪些生产计划" + status, Map.of("unsupportedConditions", List.of(status)));
+        assertThat(data.path("status").asText()).as(data.toString()).isEqualTo("SUCCESS");
+        verify(plans).getProductionPlansByStatusForExecution(anyString(), any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"客户甲", "3号产线", "金额超过万元", "暂停", "客户甲还没完成"})
+    void otherPlanFiltersStillBlockExecution(String filter) throws Exception {
+        var data = execute(open, filter + "的生产计划哪些还没完成",
+                Map.of("unsupportedConditions", List.of("还没完成", filter)));
+        assertThat(data.path("status").asText()).isEqualTo("NEED_MORE_INFO");
+        assertThat(data.path("message").asText()).contains("「" + filter + "」");
+        verifyNoInteractions(plans);
+    }
+
+    @Test void unsupportedGroupingKeepsTheOriginalPhrase() throws Exception {
+        var data = execute(production, "上个月按产品分组的产量和日均产量是多少",
+                Map.of("unsupportedConditions", List.of("按产品分组")));
+        assertThat(data.path("status").asText()).isEqualTo("NEED_MORE_INFO");
+        assertThat(data.path("message").asText()).contains("暂不支持「按产品分组」").doesNotContain("按「按");
+        verifyNoInteractions(reports);
+    }
+
     @Test void kpiCannotApplyWeek() throws Exception {
         refuse(kpi, "W50 计划达成率多少", "week", "W50");
     }
@@ -213,12 +239,12 @@ class WeekFilterEntryContractTest {
         verify(reports).getProductionReport(anyString(), eq(LocalDate.of(2026, 10, 5)), eq(LocalDate.of(2026, 10, 11)));
     }
 
-    private com.fasterxml.jackson.databind.JsonNode execute(ToolExecutor tool, String input, Map<String, String> args)
+    private com.fasterxml.jackson.databind.JsonNode execute(ToolExecutor tool, String input, Map<String, ?> args)
             throws Exception {
         return execute(tool, input, args, false);
     }
 
-    private com.fasterxml.jackson.databind.JsonNode execute(ToolExecutor tool, String input, Map<String, String> args,
+    private com.fasterxml.jackson.databind.JsonNode execute(ToolExecutor tool, String input, Map<String, ?> args,
                                                             boolean expectProbe) throws Exception {
         var h = new IntentRetest1124EntryContractTest().harness();
         try {

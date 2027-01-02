@@ -1,5 +1,6 @@
 {
   "common": {
+    "failed": "失败",
     "loading": "加载中...",
     "error": "错误",
     "success": "成功",
@@ -562,6 +563,15 @@
   },
   "factoryReadinessEntry": "建厂就绪：查看采购、生产、发货是否可以开展",
   "rdRequest": {
+    "customerName": "客户名称 *",
+    "customerContact": "联系方式",
+    "lowUrgency": "低",
+    "requirements": "需求描述 *",
+    "submit": "提交研发需求",
+    "created": "研发需求已创建",
+    "createdWithNumber": "研发需求已创建\n编号: {{requestNumber}}",
+    "createFailed": "创建失败",
+    "networkRequestFailed": "网络请求失败",
     "requiredFields": "请填写客户名称和需求描述",
     "customerInfo": "客户信息",
     "requirementsPlaceholder": "请描述客户的样品需求、规格、口味要求等"

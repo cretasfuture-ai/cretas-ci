@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { CompatAlert, CompatButton, CompatDatePicker, CompatEmpty, CompatOption, CompatSelect, CompatTable, CompatTableColumn } from '@/components/compat';
+import { CompatAlert, CompatButton, CompatDatePicker, CompatEmpty, CompatOption, CompatSelect, CompatTabs, CompatTabPane, CompatTable, CompatTableColumn } from '@/components/compat';
+import FactoryChartExplorer from './FactoryChartExplorer.vue';
+import { usePermissionStore } from '@/store/modules/permission';
 /**
  * ProductionAnalysis.vue — 生产数据分析
  *
@@ -35,6 +37,8 @@ const t = (key: string): string => i18n.global.t(key);
 
 const authStore = useAuthStore();
 const factoryId = computed(() => authStore.factoryId);
+const activeTab = ref<'overview' | 'explorer'>('overview');
+const permissionStore = computed(() => usePermissionStore());
 
 const { dateRange, configuredSource, initialize: initializeDateScope } = useProductionDateScope(7);
 const nativeSource = inject(explicitNativeBiSource, ref(false));
@@ -493,24 +497,28 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="production-analysis" :aria-busy="loading ? 'true' : undefined">
+    <CompatTabs v-model="activeTab">
+      <CompatTabPane name="overview" :label="t('common.chartExplorer.overview')" />
+      <CompatTabPane name="explorer" :label="t('common.chartExplorer.tabLabel')" />
+    </CompatTabs>
     <!-- 顶部控件 -->
     <div class="toolbar">
-      <h2 class="page-title">生产数据分析 <span v-if="!external.data.value && gold.hasAnyData.value" class="data-badge">· gold 数据源</span></h2>
+      <h2 class="page-title">{{ t('common.chartExplorer.productionTitle') }} <span v-if="activeTab === 'overview' && !external.data.value && gold.hasAnyData.value" class="data-badge">· gold 数据源</span></h2>
       <div class="toolbar-actions">
         <CompatDatePicker
           v-model="dateRange"
           type="daterange"
-          range-separator="至"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :range-separator="t('common.chartExplorer.to')"
+          :start-placeholder="t('common.financePage.startDate')"
+          :end-placeholder="t('common.financePage.endDate')"
           :shortcuts="shortcuts"
           :clearable="false"
           value-format="YYYY-MM-DD"
           @change="onDateChange"
-          style="width: 280px"
+          style="width: 320px; max-width: 100%"
         />
         <CompatSelect
-          v-if="!external.data.value && productOptions.length"
+          v-if="activeTab === 'overview' && !external.data.value && productOptions.length"
           v-model="selectedProducts"
           :disabled="loading"
           multiple
@@ -526,10 +534,13 @@ onBeforeUnmount(() => {
         >
           <CompatOption v-for="o in productOptions" :key="o.value" :label="o.label" :value="o.value" />
         </CompatSelect>
-        <CompatButton icon="i-lucide-refresh-cw" @click="loadData" aria-label="刷新生产数据" circle />
+        <CompatButton v-if="activeTab === 'overview'" icon="i-lucide-refresh-cw" @click="loadData" aria-label="刷新生产数据" circle />
       </div>
     </div>
 
+    <FactoryChartExplorer v-if="activeTab === 'explorer' && factoryId" :factory-id="factoryId"
+      :date-range="dateRange" default-dataset-kind="production" :can-view-price="permissionStore.canViewPrice" />
+    <div v-show="activeTab === 'overview'">
     <CompatAlert v-if="external.error.value" :title="external.error.value" type="warning" :closable="false" />
     <BlacklakeProductionAnalysis v-if="external.data.value" :data="external.data.value"
       :factory-id="factoryId" :date-range="externalDateRange" />
@@ -609,6 +620,7 @@ onBeforeUnmount(() => {
       description="暂无生产数据 — 请先提交生产报工并确认 gold ETL 已运行"
     />
     </template>
+    </div>
   </div>
 </template>
 

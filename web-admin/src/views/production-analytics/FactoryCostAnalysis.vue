@@ -67,6 +67,7 @@ import { useExternalCost, useProductionDateScope } from '@/composables/useProduc
 import ProductCostStack from './ProductCostStack.vue';
 import { visibleCosts, visibleProducts } from './productCostBars';
 import BlacklakeCostAnalysis from './BlacklakeCostAnalysis.vue';
+import FactoryChartExplorer from './FactoryChartExplorer.vue';
 import CostLaborReview from './CostLaborReview.vue';
 import CostLaborRateRules from './CostLaborRateRules.vue';
 import { i18n } from '@/i18n';
@@ -82,7 +83,7 @@ const permissionStore = usePermissionStore();
 const factoryId = computed(() => authStore.factoryId);
 const external = useExternalCost(factoryId);
 const externalDateRange = ref('');
-const costTab = ref<'summary' | 'labor' | 'rules'>('summary');
+const costTab = ref<'summary' | 'labor' | 'rules' | 'explorer'>('summary');
 const canViewPrice = computed(() => permissionStore.canViewPrice);
 
 // ── Date range ────────────────────────────────────────────────────────────────
@@ -93,9 +94,9 @@ const { dateRange, configuredSource, initialize: initializeDateScope } = useProd
 
 const shortcuts = [
   { text: tx('common.bizHub.cost.lastYear'), value: () => [new Date(Date.now() - 364 * 86400000), new Date()] as [Date, Date] },
-  { text: '近7天',  value: () => [new Date(Date.now() - 6 * 86400000),  new Date()] as [Date, Date] },
-  { text: '近30天', value: () => [new Date(Date.now() - 29 * 86400000), new Date()] as [Date, Date] },
-  { text: '近90天', value: () => [new Date(Date.now() - 89 * 86400000), new Date()] as [Date, Date] },
+  { text: tx('common.bizHub.cost.last7'),  value: () => [new Date(Date.now() - 6 * 86400000),  new Date()] as [Date, Date] },
+  { text: tx('common.bizHub.cost.last30'), value: () => [new Date(Date.now() - 29 * 86400000), new Date()] as [Date, Date] },
+  { text: tx('common.bizHub.cost.last90'), value: () => [new Date(Date.now() - 89 * 86400000), new Date()] as [Date, Date] },
 ];
 
 function fmtDate(d: Date | string): string {
@@ -149,7 +150,7 @@ function productLabel(productTypeId: string, inlineName?: string | null): string
 }
 
 function productUnit(product: { productTypeId: string; unit?: string | null }): string {
-  return product.unit || '单位未提供';
+  return product.unit || tx('common.bizHub.cost.unknownUnit');
 }
 
 // ── Derived empty checks ──────────────────────────────────────────────────────
@@ -177,16 +178,16 @@ const hasAnyData = computed(() => hasAnyCostRows.value || hasYieldTrend.value ||
 const costPieSlices = computed(() => {
   const s = costData.value?.summary;
   if (!s || !canViewPrice.value) return [];
-  const entries: Array<{ category: CostCategory; value: number }> = [
-    { category: '材料', value: s.totalMaterialCost  ?? 0 },
-    { category: '人工', value: s.totalLaborCost     ?? 0 },
-    { category: '设备', value: s.totalEquipmentCost ?? 0 },
-    { category: '其他', value: s.totalOtherCost     ?? 0 },
+  const entries: Array<{ category: CostCategory; label: string; value: number }> = [
+    { category: '材料', label: tx('common.bizHub.cost.material'), value: s.totalMaterialCost  ?? 0 },
+    { category: '人工', label: tx('common.bizHub.cost.labor'), value: s.totalLaborCost     ?? 0 },
+    { category: '设备', label: tx('common.bizHub.cost.equipment'), value: s.totalEquipmentCost ?? 0 },
+    { category: '其他', label: tx('common.bizHub.cost.other'), value: s.totalOtherCost     ?? 0 },
   ];
   // 颜色与每日堆叠柱共用 COST_CATEGORY_COLORS：同一类成本两张图一个颜色。
   return entries
     .filter(e => e.value > 0)
-    .map(e => ({ name: `${e.category}成本`, value: e.value, itemStyle: { color: COST_CATEGORY_COLORS[e.category] } }));
+    .map(e => ({ name: e.label, value: e.value, itemStyle: { color: COST_CATEGORY_COLORS[e.category] } }));
 });
 
 const hasCostPie = computed(() => costPieSlices.value.length > 0);
@@ -213,7 +214,7 @@ function renderCostPie() {
     costPieChart = echarts.init(costPieRef.value, 'cretas');
   }
   const total = costPieSlices.value.reduce((s, e) => s + e.value, 0);
-  const narrow = isNarrow.value;
+  const narrow = isNarrow.value || costPieRef.value.clientWidth < 680;
   // 手机宽度：图例横排放到图下方、环居中——竖排图例放右侧会压在环上（11-17 评估 m_donut.png）。
   const center = narrow ? ['50%', '40%'] : ['38%', '50%'];
   costPieChart.setOption({
@@ -281,17 +282,17 @@ function renderCostTrend() {
     tooltip: {
       trigger: 'axis',
       confine: true,
-      valueFormatter: (v: unknown) => (typeof v === 'number' ? `¥${fmtMoney(v)}` : '未填'),
+      valueFormatter: (v: unknown) => (typeof v === 'number' ? `¥${fmtMoney(v)}` : tx('common.bizHub.cost.missing')),
     },
-    legend: { data: ['材料', '人工', '设备', '其他'], bottom: 0, type: 'scroll' },
+    legend: { data: ['material', 'labor', 'equipment', 'other'].map(key => tx('common.bizHub.cost.' + key)), bottom: 0, type: 'scroll' },
     grid: { top: 30, right: 20, bottom: 40, left: 60 },
     xAxis: { type: 'category', data: dates, axisLabel: { fontSize: 11, hideOverlap: true } },
-    yAxis: { type: 'value', name: '成本(¥)', axisLabel: { formatter: (v: number) => fmtMoney(v) } },
+    yAxis: { type: 'value', name: tx('common.bizHub.cost.costYuan'), axisLabel: { formatter: (v: number) => fmtMoney(v) } },
     series: [
-      { name: '材料', type: 'bar', stack: 'cost', data: series('totalMaterialCost'),  itemStyle: { color: COST_CATEGORY_COLORS.材料 } },
-      { name: '人工', type: 'bar', stack: 'cost', data: series('totalLaborCost'),     itemStyle: { color: COST_CATEGORY_COLORS.人工 } },
-      { name: '设备', type: 'bar', stack: 'cost', data: series('totalEquipmentCost'), itemStyle: { color: COST_CATEGORY_COLORS.设备 } },
-      { name: '其他', type: 'bar', stack: 'cost', data: series('totalOtherCost'),     itemStyle: { color: COST_CATEGORY_COLORS.其他 } },
+      { name: tx('common.bizHub.cost.material'), type: 'bar', stack: 'cost', data: series('totalMaterialCost'),  itemStyle: { color: COST_CATEGORY_COLORS.材料 } },
+      { name: tx('common.bizHub.cost.labor'), type: 'bar', stack: 'cost', data: series('totalLaborCost'),     itemStyle: { color: COST_CATEGORY_COLORS.人工 } },
+      { name: tx('common.bizHub.cost.equipment'), type: 'bar', stack: 'cost', data: series('totalEquipmentCost'), itemStyle: { color: COST_CATEGORY_COLORS.设备 } },
+      { name: tx('common.bizHub.cost.other'), type: 'bar', stack: 'cost', data: series('totalOtherCost'),     itemStyle: { color: COST_CATEGORY_COLORS.其他 } },
     ],
   });
 }
@@ -311,20 +312,20 @@ function renderYieldTrend() {
       trigger: 'axis',
       confine: true,
       formatter: (params: Array<{ name: string; value: number | null }>) =>
-        `${params[0]?.name}<br/>良品率: ${params[0]?.value != null ? `${params[0].value}%` : '当天无报工'}`,
+        `${params[0]?.name}<br/>${tx('common.bizHub.cost.yield')}: ${params[0]?.value != null ? `${params[0].value}%` : tx('common.bizHub.cost.noReports')}`,
     },
     grid: { top: 48, right: 24, bottom: 30, left: 60 },
     xAxis: { type: 'category', data: dates, axisLabel: { fontSize: 11, hideOverlap: true } },
     yAxis: {
       type: 'value',
-      name: '良品率(%)',
+      name: tx('common.bizHub.cost.yield') + ' (%)',
       min: known.length ? Math.max(0, Math.floor((Math.min(...known) - 5) / 5) * 5) : 0,
       max: 105,
       interval: 5,
       axisLabel: { formatter: (v: number) => (v > 100 ? '' : `${v}`) },
     },
     series: [{
-      name: '良品率',
+      name: tx('common.bizHub.cost.yield'),
       type: 'line',
       data: rates,
       smooth: false,
@@ -360,20 +361,20 @@ function renderProductBar() {
         if (!p) return '';
         const lines = [
           productLabel(p.productTypeId, p.productName),
-          ...(canShow ? [`单位成本: ${unitCostLabel(p.costPerUnit, p.unit)}`, `总成本: ¥${fmtMoney(p.totalCost)}`] : []),
-          `批次: ${p.batchCount}`,
-          `实际产出: ${fmtQty(p.totalActualQty)} ${productUnit(p)}`,
-          `良品率: ${fmtPercent(p.avgYieldRate)}`,
+          ...(canShow ? [`${tx('common.bizHub.cost.costPerUnit')}: ${unitCostLabel(p.costPerUnit, p.unit)}`, `${tx('common.bizHub.cost.totalCost')}: ¥${fmtMoney(p.totalCost)}`] : []),
+          `${tx('common.bizHub.cost.batchCount')}: ${p.batchCount}`,
+          `${tx('common.bizHub.cost.dailyOutput')}: ${fmtQty(p.totalActualQty)} ${productUnit(p)}`,
+          `${tx('common.bizHub.cost.yield')}: ${fmtPercent(p.avgYieldRate)}`,
         ];
         return lines.join('<br/>');
       },
     },
-    grid: { top: 16, right: narrow ? 84 : 96, bottom: narrow ? 8 : 28, left: 8, containLabel: true },
+    grid: { top: 16, right: narrow ? 84 : 96, bottom: narrow ? 8 : 44, left: 8, containLabel: true },
     // 手机宽度不画数值轴刻度（会挤成「5100000…」一串）：每根条右侧已经有金额标签。
     xAxis: canShow
-      ? { type: 'value', name: narrow ? '' : tx('common.bizHub.cost.' + metric.value) + ' (¥)', splitNumber: 3,
+      ? { type: 'value', nameLocation: 'middle', nameGap: 24, name: narrow ? '' : tx('common.bizHub.cost.' + metric.value) + ' (¥)', splitNumber: 3,
           axisLabel: { show: !narrow, formatter: (v: number) => fmtMoney(v, v < 100 ? 1 : 0) } }
-      : { type: 'value', name: narrow ? '' : '良品率(%)', min: 0, max: 100, axisLabel: { show: !narrow } },
+      : { type: 'value', nameLocation: 'middle', nameGap: 24, name: narrow ? '' : tx('common.bizHub.cost.yield') + ' (%)', min: 0, max: 100, axisLabel: { show: !narrow } },
     yAxis: { type: 'category', inverse: true, data: labels,
       axisLabel: { fontSize: 12, width: narrow ? 110 : 220, overflow: 'break' } },
     series: [{
@@ -586,17 +587,17 @@ interface Kpi {
 const summaryKpis = computed<Kpi[]>(() => {
   const s = (costData.value?.summary ?? {}) as Partial<CostStructureSummary>;
   const kpis: Kpi[] = [
-    { key: 'batch', label: '生产批次', value: fmtQty(s.batchCount ?? 0, 0), unit: '批' },
+    { key: 'batch', label: tx('common.bizHub.cost.batches'), value: fmtQty(s.batchCount ?? 0, 0), unit: tx('common.bizHub.cost.batchUnit') },
   ];
   // 不同单位的产出不相加：每个单位单列，而不是只显示「—」。
   const parts = quantityParts(s.quantityByUnit).map(p => ({ unit: p.unit, text: fmtQty(p.quantity, 1) }));
   kpis.push({
     key: 'qty',
-    label: '实际产出',
+    label: tx('common.bizHub.cost.dailyOutput'),
     value: parts.length === 1 ? parts[0].text : parts.length ? '' : '—',
     unit: parts.length === 1 ? parts[0].unit : undefined,
     parts: parts.length > 1 ? parts : undefined,
-    hint: parts.length > 1 ? '不同单位不合并相加' : undefined,
+    hint: parts.length > 1 ? tx('common.bizHub.cost.mixedUnits') : undefined,
   });
   const y = summaryYield(s);
   kpis.push({
@@ -604,13 +605,13 @@ const summaryKpis = computed<Kpi[]>(() => {
     label: tx('common.bizHub.cost.avgYield'),
     value: fmtPercent(y),
     hint: summaryYieldMissing(s)
-      ? '缺批次数，后端未更新'
+      ? tx('common.bizHub.cost.missingBatches')
       : yieldBasisText(s.yieldBatchCount, s.batchCount),
   });
   if (canViewPrice.value) {
     kpis.push({
       key: 'cost',
-      label: '总成本',
+      label: tx('common.bizHub.cost.totalCost'),
       value: s.totalCost == null ? '—' : `¥${fmtMoney(s.totalCost)}`,
       hint: s.totalCost == null ? tx('common.bizHub.cost.noCost') : undefined,
     });
@@ -688,10 +689,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="fca-root">
-    <CompatTabs v-model="costTab">
+    <CompatTabs v-model="costTab" class="cost-tabs">
       <CompatTabPane name="summary" :label="costTabLabel('production.costLaborReview.summaryTab')" />
       <CompatTabPane name="labor" :label="costTabLabel('production.costLaborReview.title')" />
       <CompatTabPane name="rules" :label="costTabLabel('production.costLaborRules.title')" />
+      <CompatTabPane name="explorer" :label="tx('common.chartExplorer.tabLabel')" />
     </CompatTabs>
     <template v-if="costTab === 'labor' && factoryId">
       <BlacklakeCostAnalysis v-if="external.data.value" :data="external.data.value" :factory-id="factoryId"
@@ -699,32 +701,35 @@ onBeforeUnmount(() => {
       <CostLaborReview v-else :factory-id="factoryId" :dates="dateRange" />
     </template>
     <CostLaborRateRules v-if="costTab === 'rules' && factoryId" :key="factoryId" :factory-id="factoryId" />
-    <div v-show="costTab === 'summary'" :aria-busy="loading ? 'true' : undefined">
+    <div v-show="costTab === 'summary' || costTab === 'explorer'" :aria-busy="loading ? 'true' : undefined">
     <!-- ── 顶部工具栏 ─────────────────────────────────────── -->
     <div class="fca-toolbar">
-      <h2 class="fca-title">生产成本分析</h2>
+      <h2 class="fca-title">{{ tx('common.bizHub.cost.title') }}</h2>
       <div class="fca-toolbar-actions">
         <CompatDatePicker
           v-model="dateRange"
           type="daterange"
-          range-separator="至"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
+          :range-separator="tx('common.chartExplorer.to')"
+          :start-placeholder="tx('common.financePage.startDate')"
+          :end-placeholder="tx('common.financePage.endDate')"
           :shortcuts="shortcuts"
           :clearable="false"
           value-format="YYYY-MM-DD"
           @change="onDateChange"
-          style="width: 280px"
+          style="width: 320px; max-width: 100%"
         />
-        <CompatSelect v-if="!external.data.value && !configuredSource && productOptions.size"
+        <CompatSelect v-if="costTab === 'summary' && !external.data.value && !configuredSource && productOptions.size"
           v-model="selectedProducts" multiple filterable collapse-tags clearable
           :placeholder="tx('common.productFilter.placeholder')" :aria-label="tx('common.productFilter.label')"
           style="width: 240px; max-width: 100%">
           <CompatOption v-for="[id, label] in productOptions" :key="id" :value="id" :label="label" />
         </CompatSelect>
-        <CompatButton icon="i-lucide-refresh-cw" circle @click="loadData" />
+        <CompatButton v-if="costTab === 'summary'" icon="i-lucide-refresh-cw" circle @click="loadData" />
       </div>
     </div>
+    <FactoryChartExplorer v-if="costTab === 'explorer' && factoryId" :factory-id="factoryId"
+      :date-range="dateRange" default-dataset-kind="cost" :can-view-price="canViewPrice" />
+    <div v-show="costTab === 'summary'">
 
     <!-- ── 加载错误 ───────────────────────────────────────── -->
     <CompatAlert
@@ -744,9 +749,9 @@ onBeforeUnmount(() => {
     <template v-else-if="!loading && !loadError && !hasAnyData">
       <div class="fca-empty-state">
         <CompatIcon class="fca-empty-icon"><i class="fca-empty-icon-char">📊</i></CompatIcon>
-        <div class="fca-empty-title">该工厂暂无生产成本数据</div>
+        <div class="fca-empty-title">{{ tx('common.bizHub.cost.noData') }}</div>
         <div class="fca-empty-desc">
-          报工时填写材料、人工成本后，生产成本分析将在此处展示。
+          {{ tx('common.bizHub.cost.emptyHint') }}
         </div>
       </div>
     </template>
@@ -772,13 +777,13 @@ onBeforeUnmount(() => {
 
       <!-- ── 成本块 (仅 canViewPrice) ─────────────────────── -->
       <div v-if="canViewPrice" class="fca-section">
-        <div class="fca-section-title">成本结构</div>
+        <div class="fca-section-title">{{ tx('common.bizHub.cost.structure') }}</div>
 
         <CompatAlert v-if="scopeMessage" :title="scopeMessage" type="warning" :closable="false" />
         <!-- 无成本数据空状态 -->
         <div v-if="!hasAnyCostRows && !hasProducts && !loading" class="fca-inline-empty">
           <CompatEmpty
-            description="该时间范围暂无成本数据，请在报工时填写材料/人工成本后再来查看"
+            :description="tx('common.bizHub.cost.emptyRange')"
             :image-size="80"
           />
         </div>
@@ -786,11 +791,11 @@ onBeforeUnmount(() => {
         <div v-else class="fca-charts-row">
           <!-- 成本饼图 -->
           <div class="fca-chart-card fca-chart-half">
-            <div class="fca-chart-title">成本结构占比</div>
+            <div class="fca-chart-title">{{ tx('common.bizHub.cost.share') }}</div>
             <div v-show="hasCostPie" ref="costPieRef" class="fca-chart-body" />
             <CompatEmpty
               v-if="!hasCostPie && !loading"
-              description="暂无成本拆分数据（可能报工时未填写各项成本）"
+              :description="tx('common.bizHub.cost.emptyBreakdown')"
               :image-size="60"
               class="fca-chart-empty"
             />
@@ -839,7 +844,7 @@ onBeforeUnmount(() => {
       <!-- RBAC 遮挡：无价格权限 -->
       <div v-else class="fca-rbac-mask">
         <CompatIcon><i class="el-icon--lock">🔒</i></CompatIcon>
-        <span>成本数据仅工厂管理员/超级管理员可见，如需查看请联系管理员开通权限</span>
+        <span>{{ tx('common.bizHub.cost.restricted') }}</span>
       </div>
 
       <!-- ── 良品率趋势 (无 RBAC, 所有角色可见) ────────────── -->
@@ -857,7 +862,7 @@ onBeforeUnmount(() => {
             class="fca-chart-empty"
           >
             <template #description>
-              <span>{{ tx('common.bizHub.cost.yieldNoData') }}<br/>（需有 ≥ 2 天的报工记录且记录了实际产出量）</span>
+              <span>{{ tx('common.bizHub.cost.yieldNoData') }}<br/>{{ tx('common.bizHub.cost.yieldHint') }}</span>
             </template>
           </CompatEmpty>
           <ChartInsightProvider
@@ -874,7 +879,7 @@ onBeforeUnmount(() => {
       <!-- ── 产品成本对比 ───────────────────────────────────── -->
       <div class="fca-section">
         <div class="fca-section-title">
-          {{ canViewPrice ? '产品成本对比' : tx('common.bizHub.cost.productYield') }}
+          {{ canViewPrice ? tx('common.bizHub.cost.compare') : tx('common.bizHub.cost.productYield') }}
         </div>
         <div class="fca-chart-card fca-chart-full">
           <div class="fca-chart-title fca-chart-title--with-tools">
@@ -882,7 +887,7 @@ onBeforeUnmount(() => {
               {{ tx(!canViewPrice ? 'common.bizHub.cost.topYield' : metric === 'totalCost'
                 ? 'common.bizHub.cost.topTotal' : 'common.bizHub.cost.topUnit') }}
               <template v-if="metric === 'costPerUnit'">
-                <span v-if="canViewPrice" class="fca-chart-note">同单位的产品排在一起，盒和袋的单价不直接比大小</span>
+                <span v-if="canViewPrice" class="fca-chart-note">{{ tx('common.bizHub.cost.unitNote') }}</span>
               </template>
             </span>
             <CompatRadioGroup v-if="showCostColumns" v-model="metric" size="small">
@@ -894,7 +899,7 @@ onBeforeUnmount(() => {
           <div v-show="hasProductBarData" ref="productBarRef" class="fca-chart-body fca-chart-body--bar" />
           <CompatEmpty
             v-if="!hasProductBarData && !loading"
-            :description="hasProducts ? tx('common.bizHub.cost.noCost') : '暂无产品成本对比数据'"
+            :description="hasProducts ? tx('common.bizHub.cost.noCost') : tx('common.bizHub.cost.noComparison')"
             :image-size="80"
             class="fca-chart-empty"
           />
@@ -911,7 +916,7 @@ onBeforeUnmount(() => {
 
       <!-- ── 产品明细表格 (canViewPrice 或 仅良品率) ─────────── -->
       <div class="fca-section fca-detail-section" v-if="hasProducts">
-        <div class="fca-section-title">产品明细</div>
+        <div class="fca-section-title">{{ tx('common.bizHub.cost.details') }}</div>
         <p v-if="canViewPrice && noCostReadings" class="fca-no-cost-note" data-testid="fca-no-cost-note">{{ tx('common.bizHub.cost.noCost') }}</p>
         <!-- 手机宽度：卡片（产品 + 单位成本 + 总成本为主），老板最该看的列不藏在横向滚动里 -->
         <div v-if="isNarrow" class="fca-product-cards">
@@ -919,41 +924,41 @@ onBeforeUnmount(() => {
             <div class="fca-product-card-name">{{ productLabel(row.productTypeId, row.productName) }}</div>
             <div v-if="showCostColumns" class="fca-product-card-main">
               <div>
-                <small>单位成本</small>
+                <small>{{ tx('common.bizHub.cost.costPerUnit') }}</small>
                 <b>{{ unitCostLabel(row.costPerUnit, productUnit(row)) }}</b>
                 <small v-if="costCoverageText(row.costedBatchCount, row.batchCount)" class="fca-coverage">
                   {{ costCoverageText(row.costedBatchCount, row.batchCount) }}
                 </small>
               </div>
               <div>
-                <small>总成本</small>
+                <small>{{ tx('common.bizHub.cost.totalCost') }}</small>
                 <b>{{ row.totalCost == null ? '—' : `¥${fmtMoney(row.totalCost)}` }}</b>
               </div>
             </div>
             <div class="fca-product-card-meta">
-              <span>{{ row.batchCount }} 批</span>
-              <span>产出 {{ fmtQty(row.totalActualQty) }} {{ productUnit(row) }}</span>
+              <span>{{ row.batchCount }} {{ tx('common.bizHub.cost.batchUnit') }}</span>
+              <span>{{ tx('common.bizHub.cost.dailyOutput') }} {{ fmtQty(row.totalActualQty) }} {{ productUnit(row) }}</span>
               <span>{{ tx('common.bizHub.cost.yield') }} {{ fmtPercent(row.avgYieldRate) }}</span>
             </div>
             <div v-if="showCostColumns" class="fca-product-card-meta">
-              <span>材料 ¥{{ fmtMoney(row.totalMaterialCost) }}</span>
-              <span>人工 ¥{{ fmtMoney(row.totalLaborCost) }}</span>
-              <span>设备 ¥{{ fmtMoney(row.totalEquipmentCost) }}</span>
-              <span>其他 ¥{{ fmtMoney(row.totalOtherCost) }}</span>
+              <span>{{ tx('common.bizHub.cost.materialShort') }} ¥{{ fmtMoney(row.totalMaterialCost) }}</span>
+              <span>{{ tx('common.bizHub.cost.laborShort') }} ¥{{ fmtMoney(row.totalLaborCost) }}</span>
+              <span>{{ tx('common.bizHub.cost.equipmentShort') }} ¥{{ fmtMoney(row.totalEquipmentCost) }}</span>
+              <span>{{ tx('common.bizHub.cost.otherShort') }} ¥{{ fmtMoney(row.totalOtherCost) }}</span>
             </div>
           </div>
         </div>
         <CompatTable v-else :data="filteredProducts" stripe border size="small" :empty-text="tx('common.emptyTable')">
-          <CompatTableColumn label="产品" min-width="192" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => productLabel(r.productTypeId, r.productName))">
+          <CompatTableColumn :label="tx('common.bizHub.cost.product')" min-width="192" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => productLabel(r.productTypeId, r.productName))">
             <template #default="{ row }">
               <span :title="row.productTypeId">{{ productLabel(row.productTypeId, row.productName) }}</span>
             </template>
           </CompatTableColumn>
-          <CompatTableColumn prop="batchCount" label="批次数" width="92" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.batchCount)" />
-          <CompatTableColumn label="单位" width="102" align="center" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.unit)">
+          <CompatTableColumn prop="batchCount" :label="tx('common.bizHub.cost.batchCount')" width="92" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.batchCount)" />
+          <CompatTableColumn :label="tx('common.bizHub.cost.unit')" width="102" align="center" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.unit)">
             <template #default="{ row }">{{ productUnit(row) }}</template>
           </CompatTableColumn>
-          <CompatTableColumn label="实际产出" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalActualQty)">
+          <CompatTableColumn :label="tx('common.bizHub.cost.dailyOutput')" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalActualQty)">
             <template #default="{ row }">
               {{ fmtQty(row.totalActualQty) }}
             </template>
@@ -965,33 +970,33 @@ onBeforeUnmount(() => {
           </CompatTableColumn>
           <!-- 成本列仅 canViewPrice 可见, 且至少有一个产品填了成本 -->
           <template v-if="showCostColumns">
-            <CompatTableColumn label="材料成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalMaterialCost)">
+            <CompatTableColumn :label="tx('common.bizHub.cost.materialYuan')" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalMaterialCost)">
               <template #default="{ row }">
                 {{ fmtMoney(row.totalMaterialCost) }}
               </template>
             </CompatTableColumn>
-            <CompatTableColumn label="人工成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalLaborCost)">
+            <CompatTableColumn :label="tx('common.bizHub.cost.laborYuan')" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalLaborCost)">
               <template #default="{ row }">
                 {{ fmtMoney(row.totalLaborCost) }}
               </template>
             </CompatTableColumn>
             <!-- 设备、其他两列：材料 + 人工 + 设备 + 其他 = 总成本，各列能加出来 -->
-            <CompatTableColumn label="设备成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalEquipmentCost)">
+            <CompatTableColumn :label="tx('common.bizHub.cost.equipmentYuan')" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalEquipmentCost)">
               <template #default="{ row }">
                 {{ fmtMoney(row.totalEquipmentCost) }}
               </template>
             </CompatTableColumn>
-            <CompatTableColumn label="其他成本(¥)" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalOtherCost)">
+            <CompatTableColumn :label="tx('common.bizHub.cost.otherYuan')" width="122" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalOtherCost)">
               <template #default="{ row }">
                 {{ fmtMoney(row.totalOtherCost) }}
               </template>
             </CompatTableColumn>
-            <CompatTableColumn label="总成本(¥)" width="112" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalCost)">
+            <CompatTableColumn :label="tx('common.bizHub.cost.totalYuan')" width="112" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.totalCost)">
               <template #default="{ row }">
                 {{ fmtMoney(row.totalCost) }}
               </template>
             </CompatTableColumn>
-            <CompatTableColumn label="单位成本" width="162" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.costPerUnit)">
+            <CompatTableColumn :label="tx('common.bizHub.cost.costPerUnit')" width="162" align="right" sortable :sort-orders="TABLE_SORT_ORDERS" :sort-method="tableSortBy((r: ProductCostItem) => r.costPerUnit)">
               <template #default="{ row }">
                 <template v-if="row.costPerUnit != null">
                   ¥{{ fmtMoney(row.costPerUnit, 2) }}/{{ productUnit(row) }}
@@ -1007,10 +1012,21 @@ onBeforeUnmount(() => {
       </div>
     </template>
     </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
+@media (max-width: 768px) {
+  .cost-tabs :deep([role="tablist"]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cost-tabs :deep([role="tab"]) { padding: 8px 4px; font-size: 13px; }
+  .cost-tabs :deep([role="tab"] [data-slot="label"]) { white-space: normal; }
+  .cost-tabs :deep([data-slot="indicator"]) { display: none; }
+  .cost-tabs :deep([aria-selected="true"]) { background: var(--el-color-primary-light-9, #ecf5ff); border-radius: 6px; }
+}
 .fca-insight {
   margin-top: 8px;
 }

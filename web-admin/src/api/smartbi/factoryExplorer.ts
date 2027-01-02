@@ -1,0 +1,124 @@
+import { pythonFetch, PYTHON_LLM_TIMEOUT_MS } from './common';
+
+export type ExplorerDatasetKind = 'production' | 'cost';
+export type ExplorerAxis = 'auto' | 'left' | 'right';
+export type ExplorerSeriesType = 'auto' | 'bar' | 'line';
+export interface ExplorerOption { id: string; label: string }
+export interface ExplorerMetric extends ExplorerOption {
+  requiresPrice: boolean;
+  unitSensitive: boolean;
+  unit: string;
+}
+export interface FactoryChartSpec {
+  version: number;
+  dataset: string;
+  x: { dimension: string; timeGrain: string };
+  y: Array<{ metric: string; axis: ExplorerAxis; seriesType: ExplorerSeriesType }>;
+  seriesBy: string;
+  chartType: string;
+  filters: {
+    startDate?: string | null;
+    endDate?: string | null;
+    unit?: string | null;
+    productTypeIds: string[];
+    processNames: string[];
+    onlyCosted: boolean;
+  };
+  sort: { by: string; order: 'asc' | 'desc' };
+  topN: number | null;
+}
+
+export type ExplorerPatch = Partial<Omit<FactoryChartSpec, 'x' | 'filters' | 'sort' | 'y'>> & {
+  x?: Partial<FactoryChartSpec['x']>;
+  filters?: Partial<FactoryChartSpec['filters']>;
+  sort?: Partial<FactoryChartSpec['sort']>;
+  y?: Array<{ metric: string; axis?: ExplorerAxis; seriesType?: ExplorerSeriesType }>;
+};
+export interface ExplorerCatalogData {
+  dataset: string;
+  locale: string;
+  canViewPrice: boolean;
+  datasets: ExplorerOption[];
+  dimensions: ExplorerOption[];
+  metrics: ExplorerMetric[];
+  seriesBy: ExplorerOption[];
+  chartTypes: ExplorerOption[];
+  timeGrains: ExplorerOption[];
+  units: Array<{ unit: string; rowCount: number }>;
+  products: Array<{ code: string; name: string }>;
+  processes: string[];
+  presets: Array<ExplorerOption & { spec: FactoryChartSpec }>;
+  defaultSpec: FactoryChartSpec;
+  costScope?: ExplorerCostScope | null;
+}
+export interface ExplorerCoverage {
+  totalRows?: number;
+  validRows?: number;
+  excludedUncosted?: number;
+  note?: string;
+}
+export interface ExplorerCostScope { status: string; note?: string; reason?: string }
+export interface ExplorerTable {
+  columns: Array<{ key: string; label: string; format?: string }>;
+  rows: Array<Record<string, unknown>>;
+  costScope?: ExplorerCostScope | null;
+}
+export interface ExplorerQueryData {
+  status: 'ok' | 'empty' | 'needs_action' | 'forbidden';
+  code?: string | null;
+  message?: string;
+  resolvedSpec?: FactoryChartSpec;
+  echartsOption?: Record<string, unknown> | null;
+  xKeys?: string[];
+  seriesKeys?: Array<string | null>;
+  costScope?: ExplorerCostScope | null;
+  suggestedActions?: Array<ExplorerOption & { patch: ExplorerPatch }>;
+  columns?: Array<{ key: string; label: string; format?: string }>;
+  rows?: Array<Record<string, unknown>>;
+  coverage?: ExplorerCoverage | null;
+}
+export interface ExplorerAiEditData {
+  patch: ExplorerPatch;
+  summary: string;
+  unsupportedReason: string | null;
+  result: ExplorerQueryData | null;
+}
+export interface ExplorerDrilldownData extends ExplorerTable {
+  totalCount: number;
+  truncated: boolean;
+}
+export interface ExplorerResponse<T> { success: boolean; data: T | null; message: string }
+
+const root = '/api/smartbi/factory/explorer';
+
+export function getFactoryExplorerCatalog(args: {
+  factoryId: string; startDate: string; endDate: string; dataset?: string;
+}) {
+  const params = new URLSearchParams({
+    factory_id: args.factoryId, startDate: args.startDate, endDate: args.endDate,
+  });
+  if (args.dataset) params.set('dataset', args.dataset);
+  return pythonFetch<ExplorerResponse<ExplorerCatalogData>>(`${root}/catalog?${params}`, { method: 'GET' });
+}
+
+export function queryFactoryExplorer(args: { factoryId: string; spec: FactoryChartSpec }) {
+  return pythonFetch<ExplorerResponse<ExplorerQueryData>>(root + '/query', {
+    method: 'POST', body: JSON.stringify(args),
+  });
+}
+
+export function aiEditFactoryExplorer(args: {
+  factoryId: string; currentSpec: FactoryChartSpec; instruction: string; locale?: string;
+}) {
+  return pythonFetch<ExplorerResponse<ExplorerAiEditData>>(root + '/ai-edit', {
+    method: 'POST', body: JSON.stringify(args), timeoutMs: PYTHON_LLM_TIMEOUT_MS,
+  });
+}
+
+export function drilldownFactoryExplorer(args: {
+  factoryId: string; spec: FactoryChartSpec; xValue: string; seriesValue?: string | null;
+}) {
+  return pythonFetch<ExplorerResponse<ExplorerDrilldownData>>(root + '/drilldown', {
+    method: 'POST', body: JSON.stringify(args),
+  });
+}

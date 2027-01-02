@@ -319,6 +319,10 @@ describe('B504 dashboard inspection shortcuts', () => {
           ElEmpty: { template: '<div><slot /></div>' },
           ElIcon: true,
           ElTag: true,
+          UCard: { template: '<div><slot name="header" /><slot /></div>' },
+          UButton: { template: '<button><slot /></button>' },
+          UEmpty: { template: '<div><slot /><slot name="actions" /></div>' },
+          UIcon: true,
         },
       },
     });

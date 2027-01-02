@@ -8,9 +8,44 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 import zipfile
 
 ROOTS = ('classes', 'test-classes')
+
+
+def split_test_compile():
+    """Only opt in for a fresh module with the expected sole processor."""
+    if Path('target').exists():
+        return False
+    pom = ET.parse('pom.xml')
+    processors = pom.findall('.//{*}annotationProcessorPaths/{*}path')
+    if len(processors) != 1 or processors[0].findtext('{*}groupId') != 'org.projectlombok' or \
+            processors[0].findtext('{*}artifactId') != 'lombok':
+        return False
+    # Any new use outside these packages restores normal processing for all tests.
+    result = subprocess.run([
+        'git', 'grep', '-l', '-F', 'lombok', '--', 'src/test/java',
+        ':(exclude)src/test/java/com/cretas/aims/test/**',
+        ':(exclude)src/test/java/com/cretas/aims/service/rules/**',
+    ], stdout=subprocess.DEVNULL)
+    return result.returncode == 1
+
+
+def verify_test_inputs():
+    """The two compiler executions must partition the full test source tree."""
+    status = Path('target/maven-status/maven-compiler-plugin/testCompile')
+    expected = {p.resolve() for p in Path('src/test/java').rglob('*.java')}
+    compiled = set()
+    for execution in ('ci-lombok-tests', 'default-testCompile'):
+        manifest = status / execution / 'inputFiles.lst'
+        paths = {Path(line).resolve() for line in manifest.read_text(encoding='utf8').splitlines()}
+        if not paths or compiled & paths:
+            raise ValueError('empty or overlapping test compilation')
+        compiled.update(paths)
+        print(f'JAVA_COMPILE_INPUTS {execution}={len(paths)}')
+    if not expected or expected - compiled:
+        raise ValueError('incomplete test compilation')
 
 
 def compile_inputs(producer=False):
@@ -118,7 +153,11 @@ def restore(path, expected):
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == 'compile-inputs':
+    if sys.argv[1] == 'split-test-compile':
+        sys.exit(0 if split_test_compile() else 1)
+    elif sys.argv[1] == 'verify-test-inputs':
+        verify_test_inputs()
+    elif sys.argv[1] == 'compile-inputs':
         print(compile_inputs(producer=True))
     elif sys.argv[1] == 'verify-tree':
         verify_tree(sys.argv[2], sys.argv[3])

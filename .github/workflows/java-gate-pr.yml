@@ -242,7 +242,15 @@ jobs:
           echo "inputs=$inputs" >> "$GITHUB_OUTPUT"
           echo "jdk=$(javac -version)" >> "$GITHUB_OUTPUT"
           MVN=$(bash "$GITHUB_WORKSPACE/scripts/ci/resolve-maven.sh")
-          "$MVN" -B test-compile -Dspring.profiles.active=test
+          bundle="$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py"
+          profile=()
+          if python3 "$bundle" split-test-compile; then
+            profile=(-Pci-test-processors)
+          fi
+          "$MVN" -B test-compile -Dspring.profiles.active=test "${profile[@]}"
+          if (( ${#profile[@]} )); then
+            python3 "$bundle" verify-test-inputs
+          fi
           digest=$(python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" pack "$RUNNER_TEMP/classes.zip")
           echo "checksum=$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -435,6 +443,7 @@ jobs:
         working-directory: backend/java/cretas-api
         env:
           MAVEN_OPTS: -Xmx2g
+          TEST_GC: ${{ runner.environment == 'github-hosted' && '-XX:+UseParallelGC' || '' }}
         run: |
           set -euo pipefail
           MVN_OUT="$RUNNER_TEMP/mvn-shard.out"
@@ -468,7 +477,7 @@ jobs:
             -Dtest="$TESTS" \
             -Dsurefire.failIfNoSpecifiedTests=false \
             -Dspring.profiles.active=test \
-            -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx${CRETAS_JAVA_FORK_XMX:-3g} -XX:+ExitOnOutOfMemoryError -XX:MaxMetaspaceSize=1g -XX:MaxDirectMemorySize=512m -Dspring.test.context.cache.maxSize=8" \
+            -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx${CRETAS_JAVA_FORK_XMX:-3g} ${TEST_GC:-} -XX:+ExitOnOutOfMemoryError -XX:MaxMetaspaceSize=1g -XX:MaxDirectMemorySize=512m -Dspring.test.context.cache.maxSize=8" \
             2>&1 | tee "$MVN_OUT" || rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
             echo "::error::fast-contracts 分片失败 rc=$rc; 最后运行的测试类: $(grep -a 'Running com\.' "$MVN_OUT" | tail -1 | sed 's/.*Running //')"
@@ -724,6 +733,7 @@ jobs:
         working-directory: backend/java/cretas-api
         env:
           MAVEN_OPTS: -Xmx2g
+          TEST_GC: ${{ runner.environment == 'github-hosted' && '-XX:+UseParallelGC' || '' }}
         run: |
           set -euo pipefail
           echo "READING: JAVA_FORK_XMX=${CRETAS_JAVA_FORK_XMX:-3g} runner=${RUNNER_NAME:-?}"
@@ -749,7 +759,7 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/run-with-test-postgres.sh" "$MVN" -B "${goals[@]}" \
             -Dtest="$TESTS" \
             -Dspring.profiles.active=test \
-            -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx${CRETAS_JAVA_FORK_XMX:-3g} -Xlog:gc:file=$gc_log:uptime:filecount=0"
+            -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx${CRETAS_JAVA_FORK_XMX:-3g} ${TEST_GC:-} -Xlog:gc:file=$gc_log:uptime:filecount=0"
           # A hosted fallback just completed a full Maven test on this checkout.
           # The next step uses a fresh DB but the same classes, JDK and workspace.
           if [[ '${{ matrix.shard }}' == 0 && '${{ runner.environment }}' == github-hosted && "${goals[0]}" == test ]]; then

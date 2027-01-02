@@ -17,6 +17,51 @@ def git(*args, stdin=None):
     return subprocess.check_output(["git", *args], text=True, input=stdin).strip()
 
 
+def test_lombok_scope_and_fallback(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    git("init", "-q")
+    pom = (ROOT / "backend/java/cretas-api/pom.xml").read_text(encoding="utf8")
+    Path("pom.xml").write_text(pom, encoding="utf8")
+    source = Path("src/test/java/com/cretas/aims")
+    for name in ("test/util/Fixture.java", "service/rules/impl/Order.java", "gate/Fast.java"):
+        path = source / name
+        path.parent.mkdir(parents=True)
+        path.write_text("class Example {}" if "gate/" in name else "import lombok.Data;")
+    git("add", ".")
+    assert BUNDLE["split_test_compile"]()
+    other = source / "gate/Fast.java"
+    other.write_text("import lombok.extern.slf4j.Slf4j;")
+    assert not BUNDLE["split_test_compile"]()
+    other.write_text("class Example {}")
+    Path("pom.xml").write_text(pom.replace("org.projectlombok", "other"), encoding="utf8")
+    assert not BUNDLE["split_test_compile"]()
+    Path("pom.xml").write_text(pom, encoding="utf8")
+    Path("target").mkdir()
+    assert not BUNDLE["split_test_compile"]()
+
+
+def test_split_must_compile_every_source_once(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    sources = Path("src/test/java")
+    sources.mkdir(parents=True)
+    files = [sources / name for name in ["A.java", "B.java", "C.java"]]
+    for source in files:
+        source.touch()
+    status = Path("target/maven-status/maven-compiler-plugin/testCompile")
+    first = status / "ci-lombok-tests/inputFiles.lst"
+    second = status / "default-testCompile/inputFiles.lst"
+    first.parent.mkdir(parents=True)
+    second.parent.mkdir()
+    first.write_text(str(files[0].resolve()), encoding="utf8")
+    for group in (files[1:], files[1:2], files, []):
+        second.write_text("\n".join(str(p.resolve()) for p in group), encoding="utf8")
+        if group == files[1:]:
+            BUNDLE["verify_test_inputs"]()
+        else:
+            with pytest.raises(ValueError):
+                BUNDLE["verify_test_inputs"]()
+
+
 def test_only_non_compiled_changes_can_reuse(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     git("init", "-q")

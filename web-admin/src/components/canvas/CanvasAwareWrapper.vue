@@ -14,6 +14,7 @@
 import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
 import { useAuthStore } from '@/store/modules/auth'
 import { get } from '@/api/request'
+import CompatSkeleton from '@/components/compat/CompatSkeleton.vue'
 
 const props = defineProps<{
   moduleCode: string
@@ -47,7 +48,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <el-skeleton v-if="loading" :rows="8" animated />
+  <CompatSkeleton v-if="loading" :rows="8" animated />
   <DynamicModulePage v-else-if="useCanvas" :module-code="moduleCode" />
   <slot v-else />
 </template>

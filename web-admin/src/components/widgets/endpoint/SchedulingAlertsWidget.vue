@@ -12,6 +12,7 @@ import { useAuthStore } from '@/store/modules/auth';
 import { getUnresolvedAlerts, type SchedulingAlert } from '@/api/scheduling';
 import Widget from '../Widget.vue';
 import { useWidgetData } from '../useWidgetData';
+import CompatTag from '@/components/compat/CompatTag.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -77,9 +78,9 @@ function goToScheduling(): void {
     <ul class="sa-list">
       <li v-for="alert in visibleItems" :key="alert.id" class="sa-item">
         <div class="sa-item-head">
-          <el-tag size="small" :type="severityType(alert.severity)">
+          <CompatTag size="small" :type="severityType(alert.severity)">
             {{ alertTypeLabel(alert.alertType) }}
-          </el-tag>
+          </CompatTag>
         </div>
         <div class="sa-item-msg">{{ alert.message }}</div>
         <div v-if="alert.suggestedAction" class="sa-item-action">

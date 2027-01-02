@@ -11,6 +11,7 @@ import { useRouter } from 'vue-router';
 import { listReminders, type Reminder, type ReminderPage } from '@/api/reminder';
 import Widget from '../Widget.vue';
 import { useWidgetData } from '../useWidgetData';
+import CompatTag from '@/components/compat/CompatTag.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -86,9 +87,9 @@ function goToReminderHub(): void {
     <ul class="reminders-list">
       <li v-for="r in items" :key="r.id" class="reminders-item">
         <div class="reminders-item-line1">
-          <el-tag size="small" :type="isOverdue(r.dueDate) ? 'danger' : 'warning'">
+          <CompatTag size="small" :type="isOverdue(r.dueDate) ? 'danger' : 'warning'">
             {{ reminderTypeLabel(r.type) }}
-          </el-tag>
+          </CompatTag>
           <span class="reminders-item-date" :class="{ overdue: isOverdue(r.dueDate) }">
             {{ formatDate(r.dueDate) }}
             <span v-if="isOverdue(r.dueDate)">(已逾期)</span>

@@ -3,6 +3,8 @@ import { useT } from '@/i18n-pilot/useT';
 import { computed } from 'vue';
 import type { LinkChipCounts } from '@/composables/useLinkChipCounts';
 import { factoryViewContext } from '@/store/modules/platformFactoryContext';
+import CompatTag from '@/components/compat/CompatTag.vue';
+import CompatTooltip from '@/components/compat/CompatTooltip.vue';
 
 const { t: localize } = useT();
 
@@ -35,7 +37,7 @@ const total = computed(() =>
   <span v-if="factoryViewContext" :title="localize('common.linkchipcell.title_6a38d851fc89')" style="color: var(--text-color-secondary, #909399);">{{ localize('common.linkchipcell.text_43523cac435e') }}</span>
   <span v-else-if="total === 0" style="color: var(--text-color-secondary, #909399);">-</span>
   <span v-else class="link-chip-row">
-    <el-tooltip placement="top">
+    <CompatTooltip placement="top">
       <template #content>
         <div style="line-height: 1.6;">
           <div><b>{{ localize('common.linkchipcell.text_39932f24fe11') }}</b>: {{ counts.fileCount }} (DOCUMENT / OTHER)</div>
@@ -45,29 +47,29 @@ const total = computed(() =>
         </div>
       </template>
       <span class="link-chip-row">
-        <el-tag
+        <CompatTag
           v-if="counts.fileCount > 0"
           type="info"
           size="small"
           effect="plain"
           class="link-chip"
-        >{{ localize('common.linkchipcell.text_340e39b6f936', { count: counts.fileCount }) }}</el-tag>
-        <el-tag
+        >{{ localize('common.linkchipcell.text_340e39b6f936', { count: counts.fileCount }) }}</CompatTag>
+        <CompatTag
           v-if="counts.imageCount > 0"
           type="primary"
           size="small"
           effect="plain"
           class="link-chip"
-        >{{ localize('common.linkchipcell.text_5f281273157f', { count: counts.imageCount }) }}</el-tag>
-        <el-tag
+        >{{ localize('common.linkchipcell.text_5f281273157f', { count: counts.imageCount }) }}</CompatTag>
+        <CompatTag
           v-if="counts.contractCount > 0"
           type="success"
           size="small"
           effect="plain"
           class="link-chip"
-        >{{ localize('common.linkchipcell.text_d82f11e58d03', { count: counts.contractCount }) }}</el-tag>
+        >{{ localize('common.linkchipcell.text_d82f11e58d03', { count: counts.contractCount }) }}</CompatTag>
       </span>
-    </el-tooltip>
+    </CompatTooltip>
   </span>
 </template>
 

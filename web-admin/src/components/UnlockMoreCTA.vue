@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCapability } from '@/composables/useCapability';
 import { i18n } from '@/i18n';
+import CompatButton from '@/components/compat/CompatButton.vue';
 
 const router = useRouter();
 const { t } = i18n.global;
@@ -20,7 +21,7 @@ function handleUpload() {
   <p v-if="rolloutDisabled" class="current-state" role="status">
     {{ t('common.dashboard.capabilityNotEnabled') }}
   </p>
-  <el-card v-else-if="visibleSuggestions.length > 0" class="unlock-cta">
+  <UCard v-else-if="visibleSuggestions.length > 0" class="unlock-cta">
     <template #header>
  <span> 解锁更多分析</span>
     </template>
@@ -40,8 +41,8 @@ function handleUpload() {
       </div>
     </div>
 
-    <el-button type="primary" @click="handleUpload">一键上传</el-button>
-  </el-card>
+    <CompatButton type="primary" @click="handleUpload">一键上传</CompatButton>
+  </UCard>
 </template>
 
 <style scoped>

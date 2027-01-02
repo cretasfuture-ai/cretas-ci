@@ -4,9 +4,10 @@ import ElementPlus, { ElMessage } from 'element-plus';
 import { readFileSync } from 'node:fs';
 import InvoicePdfDownload from '../InvoicePdfDownload.vue';
 import { get } from '@/api/request';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 vi.mock('@/api/request', () => ({ get: vi.fn() }));
 const target = { opener: {}, location: { href: '' }, close: vi.fn() };
-const open = () => mount(InvoicePdfDownload, { props: { factoryId: 'TEST-A', invoiceId: 'INV-1', fileName: 'test.pdf' }, global: { plugins: [ElementPlus] } });
+const open = () => mount(InvoicePdfDownload, { props: { factoryId: 'TEST-A', invoiceId: 'INV-1', fileName: 'test.pdf' }, global: { plugins: [ElementPlus], stubs: { UButton: nuxtPilotStubs.UButton } } });
 beforeEach(() => {
   vi.restoreAllMocks(); vi.mocked(get).mockReset(); target.location.href = ''; target.close.mockReset();
   vi.spyOn(window, 'open').mockReturnValue(target as unknown as Window);

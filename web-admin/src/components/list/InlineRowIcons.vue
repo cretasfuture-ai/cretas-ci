@@ -6,6 +6,7 @@ import {
   type InlineIconDef,
   computeInlineIconStates,
 } from '@/types/inlineIcons';
+import CompatTooltip from '@/components/compat/CompatTooltip.vue';
 
 /**
  * U-ICON-1 — inline action toolbar (text-only chips).
@@ -50,7 +51,7 @@ function handle(state: { def: InlineIconDef; pending: boolean }): void {
 <template>
   <div class="inline-row-icons" role="toolbar" aria-label="行操作">
     <template v-for="state in visibleStates" :key="state.def.id">
-      <el-tooltip
+      <CompatTooltip
         v-if="state.pending"
         content="此功能 API 开发中, 暂未上线"
         placement="top"
@@ -63,7 +64,7 @@ function handle(state: { def: InlineIconDef; pending: boolean }): void {
           :aria-label="state.def.label + ' (开发中)'"
           :disabled="true"
         >{{ state.def.label }} <span class="pending-tag">(开发中)</span></button>
-      </el-tooltip>
+      </CompatTooltip>
       <button
         v-else
         type="button"

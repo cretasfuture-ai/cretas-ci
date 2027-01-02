@@ -3,6 +3,10 @@ import { useT } from '@/i18n-pilot/useT';
 import { computed } from 'vue';
 import { Operation } from '@element-plus/icons-vue';
 import type { BusinessTableColumn } from './businessTableColumns';
+import CompatButton from '@/components/compat/CompatButton.vue';
+import CompatCheckbox from '@/components/compat/CompatCheckbox.vue';
+import CompatCheckboxGroup from '@/components/compat/CompatCheckboxGroup.vue';
+import CompatPopover from '@/components/compat/CompatPopover.vue';
 
 const { t: localize } = useT();
 
@@ -37,11 +41,11 @@ function optionDisabled(key: string): boolean {
 </script>
 
 <template>
-  <el-popover placement="bottom-end" :width="320" trigger="click">
+  <CompatPopover placement="bottom-end" :width="320" trigger="click">
     <template #reference>
-      <el-button :icon="Operation">
+      <CompatButton :icon="Operation">
         {{ localize('common.listcolumnselector.text_3cb047f0e562') }} {{ modelValue.length }}/{{ max }}
-      </el-button>
+      </CompatButton>
     </template>
     <div class="column-selector">
       <div class="column-selector__heading">
@@ -49,18 +53,22 @@ function optionDisabled(key: string): boolean {
           <strong>{{ localize('common.listcolumnselector.text_54f12da037df') }}</strong>
           <p>{{ fixedSummary ?? localize('common.listcolumnselector.text_862249d641ea') }}{{ localize('common.listcolumnselector.text_29739bc0ba05', { count: max }) }}</p>
         </div>
-        <el-button link type="primary" @click="emit('reset')">{{ localize('common.listcolumnselector.text_ba2e93e73037') }}</el-button>
+        <CompatButton link type="primary" @click="emit('reset')">{{ localize('common.listcolumnselector.text_ba2e93e73037') }}</CompatButton>
       </div>
-      <el-checkbox-group v-model="selection" class="column-selector__options">
-        <el-checkbox
+      <CompatCheckboxGroup
+        :model-value="selection"
+        class="column-selector__options"
+        @update:model-value="(value) => { selection = value.map(String); }"
+      >
+        <CompatCheckbox
           v-for="column in columns"
           :key="column.key"
           :value="column.key"
           :disabled="optionDisabled(column.key)"
         >
           {{ column.label }}
-        </el-checkbox>
-      </el-checkbox-group>
+        </CompatCheckbox>
+      </CompatCheckboxGroup>
       <div v-if="modelValue.length >= max" class="column-selector__limit">
         {{ localize('common.listcolumnselector.text_0af1c6b2c918', { count: max }) }}
       </div>
@@ -68,7 +76,7 @@ function optionDisabled(key: string): boolean {
         {{ localize('common.listcolumnselector.text_e802e2cffec3', { count: min }) }}
       </div>
     </div>
-  </el-popover>
+  </CompatPopover>
 </template>
 
 <style scoped>
@@ -95,10 +103,6 @@ function optionDisabled(key: string): boolean {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px 12px;
-}
-
-.column-selector__options :deep(.el-checkbox) {
-  margin-right: 0;
 }
 
 .column-selector__limit {

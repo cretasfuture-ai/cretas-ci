@@ -7,16 +7,17 @@ import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import TrustIndicator from '../TrustIndicator.vue';
 
-// Stub out Element Plus components for unit-test isolation
+// Stub out Nuxt UI components used by CompatTag / CompatButton for unit-test isolation
 const globalStubs = {
-  'el-tag': {
-    props: ['type', 'size'],
-    template: '<span class="el-tag" :class="`type-${type}`"><slot /></span>',
+  UBadge: {
+    props: ['color', 'size', 'variant'],
+    template: '<span class="u-badge" :class="`color-${color}`"><slot /></span>',
   },
-  'el-button': {
-    props: ['link', 'size'],
-    template: '<button class="el-button"><slot /></button>',
+  UButton: {
+    props: ['variant', 'size', 'color'],
+    template: '<button class="u-button"><slot /></button>',
   },
+  UIcon: true,
 };
 
 describe('TrustIndicator', () => {
@@ -25,9 +26,9 @@ describe('TrustIndicator', () => {
       props: { confidence: 0.9, source: 'manual' },
       global: { stubs: globalStubs },
     });
-    const tag = wrapper.find('.el-tag');
+    const tag = wrapper.find('.u-badge');
     expect(tag.exists()).toBe(true);
-    expect(tag.classes()).toContain('type-success');
+    expect(tag.classes()).toContain('color-success');
     expect(tag.text()).toBe('高置信');
   });
 
@@ -36,8 +37,8 @@ describe('TrustIndicator', () => {
       props: { confidence: 0.8, source: 'manual' },
       global: { stubs: globalStubs },
     });
-    const tag = wrapper.find('.el-tag');
-    expect(tag.classes()).toContain('type-warning');
+    const tag = wrapper.find('.u-badge');
+    expect(tag.classes()).toContain('color-warning');
     expect(tag.text()).toBe('中置信');
   });
 
@@ -46,8 +47,8 @@ describe('TrustIndicator', () => {
       props: { confidence: 0.5, source: 'manual' },
       global: { stubs: globalStubs },
     });
-    const tag = wrapper.find('.el-tag');
-    expect(tag.classes()).toContain('type-info');
+    const tag = wrapper.find('.u-badge');
+    expect(tag.classes()).toContain('color-info');
     expect(tag.text()).toBe('低置信');
   });
 
@@ -80,7 +81,7 @@ describe('TrustIndicator', () => {
       props: { confidence: 0.9, source: 'manual' },
       global: { stubs: globalStubs },
     });
-    expect(wrapperNoUrl.find('button.el-button').exists()).toBe(false);
+    expect(wrapperNoUrl.find('button.u-button').exists()).toBe(false);
     expect(wrapperNoUrl.html()).not.toContain('查看来源');
 
     // With cellAuditUrl → button present
@@ -92,7 +93,7 @@ describe('TrustIndicator', () => {
       },
       global: { stubs: globalStubs },
     });
-    const btn = wrapper.find('button.el-button');
+    const btn = wrapper.find('button.u-button');
     expect(btn.exists()).toBe(true);
     expect(btn.text()).toBe('查看来源');
 

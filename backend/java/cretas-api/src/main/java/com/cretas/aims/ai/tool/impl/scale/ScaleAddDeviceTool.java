@@ -90,13 +90,7 @@ public class ScaleAddDeviceTool extends AbstractBusinessTool {
         Map<String, Object> protocol = new HashMap<>();
         protocol.put("type", "string");
         protocol.put("description", "通信协议类型或协议ID");
-        protocol.put("enum", Arrays.asList(
-                "MODBUS_RTU",
-                "MODBUS_TCP",
-                "SERIAL_ASCII",
-                "TCP_SOCKET",
-                "MQTT"
-        ));
+        protocol.put("enum", ScaleProtocolVisibility.TRANSPORTS);
         properties.put("protocol", protocol);
 
         // workstationId: 工位ID（可选）
@@ -219,7 +213,7 @@ public class ScaleAddDeviceTool extends AbstractBusinessTool {
         }
 
         // 明确的协议 ID 优先于品牌推断；类型代码则只作为连接参数。
-        boolean protocolType = protocol == null || Arrays.asList("MODBUS_RTU", "MODBUS_TCP", "SERIAL_ASCII", "TCP_SOCKET", "MQTT").contains(protocol);
+        boolean protocolType = protocol == null || ScaleProtocolVisibility.TRANSPORTS.contains(protocol);
         if (!protocolType) {
             protocolId = protocol;
             if (protocolRepository.findById(protocolId)

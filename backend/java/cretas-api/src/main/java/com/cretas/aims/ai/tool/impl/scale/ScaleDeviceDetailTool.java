@@ -134,9 +134,11 @@ public class ScaleDeviceDetailTool extends AbstractBusinessTool {
         // IoT 相关字段
         deviceDetail.put("iotDeviceCode", device.getIotDeviceCode());
         deviceDetail.put("mqttTopic", device.getMqttTopic());
-        deviceDetail.put("scaleProtocolId", device.getScaleProtocolId());
+        var visibility = new ScaleProtocolVisibility(factoryId, protocolRepository, objectMapper);
+        var binding = visibility.lookup(device.getScaleProtocolId());
+        deviceDetail.put("scaleProtocolId", binding.isPresent() ? device.getScaleProtocolId() : null);
         deviceDetail.put("scaleBrandModelId", device.getScaleBrandModelId());
-        deviceDetail.put("connectionParams", device.getScaleConnectionParams());
+        deviceDetail.put("connectionParams", visibility.connectionJson(device.getScaleConnectionParams()));
 
         // 实时数据
         deviceDetail.put("lastWeightReading", device.getLastWeightReading());
@@ -144,19 +146,13 @@ public class ScaleDeviceDetailTool extends AbstractBusinessTool {
         deviceDetail.put("lastDataReceived", device.getLastDataReceived());
 
         // 加载关联的协议信息
-        if (device.getScaleProtocolId() != null) {
-            protocolRepository.findById(device.getScaleProtocolId())
-                    .filter(protocol -> protocol.getFactoryId() == null || protocol.getFactoryId().equals(factoryId))
-                    .ifPresent(protocol -> {
-                        deviceDetail.put("protocol", ScaleProtocolDTO.fromEntity(protocol));
-                    });
-        }
+        binding.ifPresent(protocol -> deviceDetail.put("protocol", ScaleProtocolDTO.fromEntity(protocol)));
 
         // 加载关联的品牌型号信息
         if (device.getScaleBrandModelId() != null) {
             brandModelRepository.findById(device.getScaleBrandModelId())
                     .ifPresent(brandModel -> {
-                        deviceDetail.put("brandModel", ScaleBrandModelDTO.fromEntity(brandModel));
+                        deviceDetail.put("brandModel", visibility.brand(ScaleBrandModelDTO.fromEntity(brandModel)));
                     });
         }
 

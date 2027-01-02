@@ -2,13 +2,17 @@ package com.cretas.aims.ai.tool.impl;
 
 import com.cretas.aims.ai.dto.ToolCall;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.ToolRegistry;
 import com.cretas.aims.ai.tool.impl.crm.CustomerSearchTool;
 import com.cretas.aims.ai.tool.impl.hr.EmployeeWorkLocationQueryTool;
 import com.cretas.aims.ai.tool.impl.material.MaterialCatalogSearchTool;
+import com.cretas.aims.config.IntentSlotConfiguration;
+import com.cretas.aims.dto.ai.IntentExecuteRequest;
 import com.cretas.aims.dto.common.PageResponse;
 import com.cretas.aims.dto.customer.CustomerDTO;
 import com.cretas.aims.dto.material.RawMaterialTypeDTO;
 import com.cretas.aims.entity.User;
+import com.cretas.aims.entity.config.AIIntentConfig;
 import com.cretas.aims.repository.FactoryEntityDirectoryRepository;
 import com.cretas.aims.repository.LineScheduleRepository;
 import com.cretas.aims.repository.ProductionLineRepository;
@@ -17,15 +21,21 @@ import com.cretas.aims.repository.WorkerAssignmentRepository;
 import com.cretas.aims.repository.intent.FlywheelMasterDataRepository;
 import com.cretas.aims.security.CustomerScopeTestFixture;
 import com.cretas.aims.service.CustomerService;
+import com.cretas.aims.service.ConversationService;
+import com.cretas.aims.service.ParameterExtractionLearningService;
 import com.cretas.aims.service.RawMaterialTypeService;
 import com.cretas.aims.service.entity.FactoryEntityResolver;
+import com.cretas.aims.service.impl.SlotFillingServiceImpl;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -174,11 +184,51 @@ class ToolZeroHitAndPlaceholderContractTest {
         var tool = employeeTool(users);
         String noName = execute(tool, "{}").toString();
         assertThat(noName).contains("NEED_MORE_INFO");
-        for (String placeholder : List.of("员工", "员工车间", "工人", "人员", "某某", "xx", "XX")) {
+        for (String placeholder : List.of("", " ", "员工", "某员工", "他", "员工车间", "工人", "人员", "某某", "xx", "XX")) {
             String out = execute(tool, "{\"name\":\"" + placeholder + "\"}").toString();
             assertThat(out).as(placeholder).contains("NEED_MORE_INFO").doesNotContain("没有找到叫");
         }
         verifyNoInteractions(users);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"张三", "QA1225-B079-测试用户2-4428", "Jean-Luc42"})
+    void fullNameInQuestionReachesEmployeeLookupEvenWhenModelReturnsNothing(String name) throws Exception {
+        var users = mock(UserRepository.class);
+        var employee = new User();
+        employee.setFactoryId(F);
+        employee.setId(1L);
+        employee.setFullName(name);
+        employee.setUsername("u011");
+        when(users.findByFactoryIdAndIsActive(F, true)).thenReturn(List.of(employee));
+        var tool = employeeTool(users);
+        var registry = mock(ToolRegistry.class);
+        when(registry.getExecutor(tool.getToolName())).thenReturn(Optional.of(tool));
+        var config = new IntentSlotConfiguration();
+        config.init();
+        var slots = new SlotFillingServiceImpl(config, registry, mock(ConversationService.class),
+                mock(ParameterExtractionLearningService.class));
+        var directory = mock(FactoryEntityDirectoryRepository.class);
+        when(directory.findActiveEmployeeRows(F)).thenReturn(List.of(
+                new Object[]{1L, name, null, null, null, null},
+                new Object[]{2L, "张四", null, null, null, null},
+                new Object[]{3L, "测试用户2", null, null, null, null}));
+        ReflectionTestUtils.setField(slots, "factoryEntityResolver", new FactoryEntityResolver(
+                directory, mock(FlywheelMasterDataRepository.class)));
+        var intent = AIIntentConfig.builder().intentCode("HR_EMPLOYEE_WORK_LOCATION_QUERY")
+                .toolName(tool.getToolName()).build();
+        var request = IntentExecuteRequest.builder().userInput("查员工" + name + "在哪个车间").build();
+        assertThat(slots.checkAndStartSlotFilling(F, 1L, intent, request, null)).isNull();
+        assertThat(request.getContext()).containsEntry("name", name);
+        var out = execute(tool, mapper.writeValueAsString(request.getContext()));
+        assertThat(out.toString()).contains("FOUND", name).doesNotContain("NEED_MORE_INFO");
+        verify(users).findByFactoryIdAndIsActive(F, true);
+
+        for (String input : List.of("查员工在哪个车间", "他在哪个车间", name + "和张四在哪个车间")) {
+            var unclear = IntentExecuteRequest.builder().userInput(input).build();
+            assertThat(slots.checkAndStartSlotFilling(F, 1L, intent, unclear, null).getStatus())
+                    .as(input).isEqualTo("NEED_MORE_INFO");
+        }
     }
 
     @Test
@@ -193,6 +243,7 @@ class ToolZeroHitAndPlaceholderContractTest {
         when(users.findByFactoryIdAndIsActive(F, true)).thenReturn(List.of(u));
         var tool = employeeTool(users);
         assertThat(execute(tool, "{\"name\":\"张三\"}").toString()).contains("FOUND").doesNotContain("NEED_MORE_INFO");
+        assertThat(execute(tool, "{\"name\":\"老张\"}").toString()).contains("NEEDS_SELECTION", "张三");
         // 名字里带「工人」二字但不全是泛指词, 仍按人名查 (查不到如实说没有)
         assertThat(execute(tool, "{\"name\":\"张工人\"}").toString()).contains("没有找到叫");
     }

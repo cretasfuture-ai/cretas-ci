@@ -7,6 +7,7 @@ import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.ai.tool.ToolExecutor;
 import com.cretas.aims.ai.tool.ToolParameterGroups;
 import com.cretas.aims.ai.tool.ToolRegistry;
+import com.cretas.aims.ai.tool.impl.hr.EmployeeWorkLocationQueryTool;
 import com.cretas.aims.config.IntentSlotConfiguration;
 import com.cretas.aims.dto.ai.IntentExecuteRequest;
 import com.cretas.aims.dto.ai.IntentExecuteResponse;
@@ -138,6 +139,18 @@ public class SlotFillingServiceImpl implements SlotFillingService {
                     request.getContext(),
                     matchResult,
                     factoryId);
+
+            // This tool uses the generic slot "name", which cannot be grounded globally as an employee.
+            if ("employee_work_location_query".equals(intent.getToolName())
+                    && (!(extractedParams.get("name") instanceof String name)
+                    || EmployeeWorkLocationQueryTool.isPlaceholderName(name))) {
+                extractedParams.remove("name");
+                if (factoryEntityResolver != null) {
+                    factoryEntityResolver.mentionedEmployeeName(factoryId, request.getUserInput())
+                            .filter(value -> !EmployeeWorkLocationQueryTool.isPlaceholderName(value))
+                            .ifPresent(value -> extractedParams.put("name", value));
+                }
+            }
 
             log.debug("从用户输入提取参数: intentCode={}, extracted={}",
                     intent.getIntentCode(), extractedParams.keySet());

@@ -107,13 +107,13 @@ public class EmployeeWorkLocationQueryTool extends AbstractBusinessTool {
             "员工", "工人", "人员", "同事", "某某", "某人", "某位", "xx", "车间", "产线", "生产线");
 
     /** 整个名字都由泛指词拼成才算占位词 (「张工人」去掉「工人」后还剩「张」, 不算)。 */
-    static boolean isPlaceholderName(String name) {
+    public static boolean isPlaceholderName(String name) {
         if (name == null) {
             return false;
         }
         String rest = name.strip().toLowerCase(java.util.Locale.ROOT);
-        if (rest.isEmpty()) {
-            return false;
+        if (rest.isEmpty() || "某员工".equals(rest) || "他".equals(rest) || "她".equals(rest)) {
+            return true;
         }
         boolean stripped = true;
         while (stripped && !rest.isEmpty()) {

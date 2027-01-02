@@ -1614,5 +1614,16 @@
       "pending": "Scheduled",
       "expired": "Expired"
     }
+  },
+  "smartDeviceAdd": {
+    "headerTitle": "Add Device",
+    "title": "Select Device Type",
+    "subtitle": "Select the type of device to add and the system will guide you through setup",
+    "cameraTitle": "Camera",
+    "cameraSubtitle": "Hikvision ISAPI Device",
+    "scaleTitle": "Scale",
+    "scaleSubtitle": "MODBUS / TCP Device",
+    "tipCamera": "Cameras support auto-discovery and AI recognition setup",
+    "tipScale": "Scales support photo label recognition or voice input"
   }
 }

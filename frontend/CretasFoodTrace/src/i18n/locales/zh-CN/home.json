@@ -657,6 +657,10 @@
     "arAp": "应收应付",
     "priceList": "价格表",
     "returns": "退货管理",
+    "recordPayment": "录入收款",
+    "rdRequest": "研发需求",
+    "cashierPayment": "出纳付款",
+    "purchaseExceptions": "采购异常",
     "workProcesses": "工序管理",
     "productWorkProcesses": "产品工序配置",
     "inventoryManagement": "进销存管理",
@@ -1051,7 +1055,8 @@
     "saveSuccess": "保存成功",
     "createSuccess": "创建成功",
     "updateSuccess": "更新成功",
-    "deleteSuccess": "删除成功"
+    "deleteSuccess": "删除成功",
+    "viewDetails": "查看详情"
   },
   "materialBatch": {
     "title": "原料批次",
@@ -1176,7 +1181,17 @@
     "dailyReport": "日报",
     "generationFailed": "生成失败",
     "generationFailedHint": "报告生成失败，请重新生成。",
-    "reload": "重新加载"
+    "reload": "重新加载",
+    "cannotShare": "无法分享",
+    "shareUnsupported": "当前设备不支持分享文件。",
+    "exportPdfTitle": "导出经营报告 PDF",
+    "exportPptTitle": "导出经营报告 PPT",
+    "exportFailed": "导出失败",
+    "retryLater": "请稍后重试。",
+    "detailTitle": "经营分析报告",
+    "generatedAt": "生成时间：{{time}}",
+    "exportPdf": "导出 PDF",
+    "exportPpt": "导出 PPT"
   },
   "intentSuggestions": {
     "createIntent": "新建意图",
@@ -1397,5 +1412,11 @@
     "noBlueprint": "缺正式资料：本厂还没有正式建厂蓝图",
     "noDomains": "无法判断：报告没有给出业务就绪情况",
     "missingCheck": "{{label}}：{{state}}（{{detail}}）→ 请在「{{remedy}}」补齐"
+  },
+  "bentoGrid": {
+    "hidden": "已隐藏",
+    "showModule": "显示模块",
+    "moduleSize": "模块大小",
+    "moduleConfig": "模块配置"
   }
 }

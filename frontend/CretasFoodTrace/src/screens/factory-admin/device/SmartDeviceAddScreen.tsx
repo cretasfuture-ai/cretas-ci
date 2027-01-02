@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Icon } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 
 type DeviceStackParamList = {
   SmartDeviceAdd: undefined;
@@ -27,8 +28,8 @@ type NavigationProp = NativeStackNavigationProp<DeviceStackParamList, 'SmartDevi
 
 interface DeviceTypeOption {
   type: 'CAMERA' | 'SCALE';
-  title: string;
-  subtitle: string;
+  titleKey: string;
+  subtitleKey: string;
   icon: string;
   color: string;
   bgColor: string;
@@ -37,16 +38,16 @@ interface DeviceTypeOption {
 const DEVICE_TYPES: DeviceTypeOption[] = [
   {
     type: 'CAMERA',
-    title: '摄像头',
-    subtitle: '海康威视 ISAPI 设备',
+    titleKey: 'smartDeviceAdd.cameraTitle',
+    subtitleKey: 'smartDeviceAdd.cameraSubtitle',
     icon: 'cctv',
     color: '#3182ce',
     bgColor: '#ebf8ff',
   },
   {
     type: 'SCALE',
-    title: '电子秤',
-    subtitle: 'MODBUS / TCP 设备',
+    titleKey: 'smartDeviceAdd.scaleTitle',
+    subtitleKey: 'smartDeviceAdd.scaleSubtitle',
     icon: 'scale-balance',
     color: '#38a169',
     bgColor: '#f0fff4',
@@ -54,6 +55,7 @@ const DEVICE_TYPES: DeviceTypeOption[] = [
 ];
 
 export function SmartDeviceAddScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<NavigationProp>();
 
   const handleSelectDeviceType = (type: 'CAMERA' | 'SCALE') => {
@@ -78,15 +80,15 @@ export function SmartDeviceAddScreen() {
         >
           <Icon source="arrow-left" size={24} color="#2d3748" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>添加设备</Text>
+        <Text style={styles.headerTitle}>{t('smartDeviceAdd.headerTitle')}</Text>
         <View style={styles.headerRight} />
       </View>
 
       {/* Content */}
       <View style={styles.content}>
-        <Text style={styles.title}>选择设备类型</Text>
+        <Text style={styles.title}>{t('smartDeviceAdd.title')}</Text>
         <Text style={styles.subtitle}>
-          请选择要添加的设备类型，系统将引导您完成配置
+          {t('smartDeviceAdd.subtitle')}
         </Text>
 
         {/* Device Type Options */}
@@ -102,8 +104,8 @@ export function SmartDeviceAddScreen() {
                 <Icon source={device.icon} size={40} color={device.color} />
               </View>
               <View style={styles.optionInfo}>
-                <Text style={styles.optionTitle}>{device.title}</Text>
-                <Text style={styles.optionSubtitle}>{device.subtitle}</Text>
+                <Text style={styles.optionTitle}>{t(device.titleKey)}</Text>
+                <Text style={styles.optionSubtitle}>{t(device.subtitleKey)}</Text>
               </View>
               <Icon source="chevron-right" size={24} color="#a0aec0" />
             </TouchableOpacity>
@@ -115,13 +117,13 @@ export function SmartDeviceAddScreen() {
           <View style={styles.tipItem}>
             <Icon source="lightbulb-outline" size={20} color="#ed8936" />
             <Text style={styles.tipText}>
-              摄像头支持自动发现和AI识别两种添加方式
+              {t('smartDeviceAdd.tipCamera')}
             </Text>
           </View>
           <View style={styles.tipItem}>
             <Icon source="lightbulb-outline" size={20} color="#ed8936" />
             <Text style={styles.tipText}>
-              电子秤支持拍照识别配置标签或语音输入
+              {t('smartDeviceAdd.tipScale')}
             </Text>
           </View>
         </View>

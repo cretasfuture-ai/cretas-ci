@@ -669,6 +669,10 @@
     "arAp": "AR/AP",
     "priceList": "Price List",
     "returns": "Returns",
+    "recordPayment": "Record Payment",
+    "rdRequest": "R&D Request",
+    "cashierPayment": "Cashier Payment",
+    "purchaseExceptions": "Purchase Exceptions",
     "workProcesses": "Work Processes",
     "productWorkProcesses": "Product Work Processes"
   },
@@ -1061,7 +1065,8 @@
     "saveSuccess": "Saved successfully",
     "createSuccess": "Created successfully",
     "updateSuccess": "Updated successfully",
-    "deleteSuccess": "Deleted successfully"
+    "deleteSuccess": "Deleted successfully",
+    "viewDetails": "View Details"
   },
   "materialBatch": {
     "title": "Material Batches",
@@ -1315,7 +1320,17 @@
     "dailyReport": "Daily Report",
     "generationFailed": "Generation Failed",
     "generationFailedHint": "Report generation failed. Please regenerate.",
-    "reload": "Reload"
+    "reload": "Reload",
+    "cannotShare": "Unable to Share",
+    "shareUnsupported": "This device does not support sharing files.",
+    "exportPdfTitle": "Export Operating Report PDF",
+    "exportPptTitle": "Export Operating Report PPT",
+    "exportFailed": "Export Failed",
+    "retryLater": "Please try again later.",
+    "detailTitle": "Operating Analysis Report",
+    "generatedAt": "Generated at: {{time}}",
+    "exportPdf": "Export PDF",
+    "exportPpt": "Export PPT"
   },
   "intentSuggestions": {
     "createIntent": "Create Intent",
@@ -1407,5 +1422,11 @@
     "noBlueprint": "Missing official data: no formal factory blueprint found yet",
     "noDomains": "Unable to determine: the report did not include business readiness items",
     "missingCheck": "{{label}}: {{state}} ({{detail}}) → Please complete in \"{{remedy}}\""
+  },
+  "bentoGrid": {
+    "hidden": "Hidden",
+    "showModule": "Show Module",
+    "moduleSize": "Module Size",
+    "moduleConfig": "Module Settings"
   }
 }

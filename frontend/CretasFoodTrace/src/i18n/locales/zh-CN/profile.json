@@ -124,7 +124,9 @@
     "title": "帮助中心",
     "faq": "常见问题",
     "userGuide": "使用指南",
-    "contactSupport": "联系客服"
+    "contactSupport": "联系客服",
+    "faqNotAuthoredTitle": "常见问题还没有整理",
+    "faqNotAuthoredBody": "这一栏的内容尚未编写。遇到问题请用上面的「联系客服」，或查看「使用指南」。"
   },
   "about": {
     "title": "关于",

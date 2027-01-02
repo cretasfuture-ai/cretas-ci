@@ -1600,5 +1600,16 @@
       "pending": "未生效",
       "expired": "已过期"
     }
+  },
+  "smartDeviceAdd": {
+    "headerTitle": "添加设备",
+    "title": "选择设备类型",
+    "subtitle": "请选择要添加的设备类型，系统将引导您完成配置",
+    "cameraTitle": "摄像头",
+    "cameraSubtitle": "海康威视 ISAPI 设备",
+    "scaleTitle": "电子秤",
+    "scaleSubtitle": "MODBUS / TCP 设备",
+    "tipCamera": "摄像头支持自动发现和AI识别两种添加方式",
+    "tipScale": "电子秤支持拍照识别配置标签或语音输入"
   }
 }

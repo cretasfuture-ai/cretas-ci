@@ -75,72 +75,72 @@ export function FAManagementScreen() {
 
         {/* 进销存管理 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{t('management.inventoryManagement', '进销存管理')}</Text>
+          <Text style={styles.sectionTitle}>{t('management.inventoryManagement')}</Text>
           <View style={styles.grid}>
             <GridItem
               icon="cart-arrow-down"
-              title={t('management.purchaseOrders', '采购订单')}
+              title={t('management.purchaseOrders')}
               color="#409eff"
               onPress={() => navigation.navigate('PurchaseOrderList')}
             />
             <GridItem
               icon="cart-arrow-up"
-              title={t('management.salesOrders', '销售订单')}
+              title={t('management.salesOrders')}
               color="#67c23a"
               onPress={() => navigation.navigate('SalesOrderList')}
             />
             <GridItem
               icon="package-variant-closed"
-              title={t('management.finishedGoods', '成品库存')}
+              title={t('management.finishedGoods')}
               color="#722ed1"
               onPress={() => navigation.navigate('FinishedGoodsList')}
             />
             <GridItem
               icon="swap-horizontal-bold"
-              title={t('management.transfer', '调拨管理')}
+              title={t('management.transfer')}
               color="#fa8c16"
               onPress={() => navigation.navigate('TransferList')}
             />
             <GridItem
               icon="cash-multiple"
-              title={t('management.arAp', '应收应付')}
+              title={t('management.arAp')}
               color="#eb2f96"
               onPress={() => navigation.navigate('ArApOverview')}
             />
             <GridItem
               icon="tag-text"
-              title={t('management.priceList', '价格表')}
+              title={t('management.priceList')}
               color="#13c2c2"
               onPress={() => navigation.navigate('PriceList')}
             />
             <GridItem
               icon="keyboard-return"
-              title={t('management.returns', '退货管理')}
+              title={t('management.returns')}
               color="#f56c6c"
               onPress={() => navigation.navigate('ReturnOrderList')}
             />
             <GridItem
               icon="cash-check"
-              title="录入收款"
+              title={t('management.recordPayment')}
               color="#52c41a"
               onPress={() => navigation.navigate('PaymentRecord' as never)}
             />
             <GridItem
               icon="flask-outline"
-              title="研发需求"
+              title={t('management.rdRequest')}
               color="#722ed1"
               onPress={() => navigation.navigate('RdRequestCreate' as never)}
             />
             {/* SP6 #36 — 出纳付款 + 采购异常 入口 */}
             <GridItem
               icon="bank-transfer-out"
-              title="出纳付款"
+              title={t('management.cashierPayment')}
               color="#1B65A8"
               onPress={() => navigation.navigate('CashierPaymentList' as never)}
             />
             <GridItem
               icon="alert-circle-outline"
-              title="采购异常"
+              title={t('management.purchaseExceptions')}
               color="#C62828"
               onPress={() => navigation.navigate('PurchaseExceptionList' as never)}
             />

@@ -1650,5 +1650,16 @@
       "pending": "Non attivo",
       "expired": "Scaduto"
     }
+  },
+  "smartDeviceAdd": {
+    "headerTitle": "Aggiungi dispositivo",
+    "title": "Seleziona tipo di dispositivo",
+    "subtitle": "Seleziona il tipo di dispositivo da aggiungere; il sistema ti guiderà nella configurazione",
+    "cameraTitle": "Telecamera",
+    "cameraSubtitle": "Dispositivo Hikvision ISAPI",
+    "scaleTitle": "Bilancia",
+    "scaleSubtitle": "Dispositivo MODBUS / TCP",
+    "tipCamera": "Le telecamere supportano il rilevamento automatico e il riconoscimento AI",
+    "tipScale": "Le bilance supportano il riconoscimento fotografico dell’etichetta o l’input vocale"
   }
 }

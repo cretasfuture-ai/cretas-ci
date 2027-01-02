@@ -124,7 +124,9 @@
     "title": "Centro assistenza",
     "faq": "Domande frequenti",
     "userGuide": "Guida all’uso",
-    "contactSupport": "Contattare assistenza"
+    "contactSupport": "Contattare assistenza",
+    "faqNotAuthoredTitle": "FAQ non ancora disponibili",
+    "faqNotAuthoredBody": "Il contenuto di questa sezione non è ancora stato redatto. Per assistenza, utilizza «Contattare assistenza» sopra oppure consulta la «Guida all’uso»."
   },
   "about": {
     "title": "Informazioni",

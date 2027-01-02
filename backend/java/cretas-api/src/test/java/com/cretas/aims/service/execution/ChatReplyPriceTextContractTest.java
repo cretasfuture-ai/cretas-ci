@@ -210,6 +210,58 @@ class ChatReplyPriceTextContractTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"zh-CN", "en-US", "it-IT"})
+    void shipmentPageAndRowsUseOneLanguageWithoutChangingProductNames(String language) throws Exception {
+        when(thresholds.getString(F, "sales.permission.amount_view", null)).thenReturn("sales_manager");
+        long id = USERS.get("sales_manager");
+        String product = "演示·藤椒掌中宝";
+        var row = Map.of("shipmentNumber", "DLV-024", "productName", product, "quantity", 645, "unit", "袋",
+                "status", "delivered", "shipmentDate", "2026-11-05", "unitPrice", new BigDecimal("19.80"),
+                "totalAmount", new BigDecimal("12771.00"));
+        try (var ignored = RequestLocaleContext.bind(language)) {
+            var response = shipmentReply(Map.of("content", List.of(row, Map.of("shipmentNumber", "DLV-025",
+                            "totalAmount", new BigDecimal("1.00"))), "totalElements", 24, "currentPage", 0,
+                    "totalPages", 2, "size", 20), id);
+            response.setReadPage(ReadPaginationSupport.readPageFromResult(response.getResultData()));
+            Map<String, Object> notice = ReflectionTestUtils.invokeMethod(ToolDispatchService.class, "pagedNotice", response, 0);
+            response.setMetadata(Map.of("readNotices", List.of(notice)));
+            var sent = sseResult(response, id, true);
+            String text = sent.path("formattedText").asText();
+            assertThat(sent.path("message").asText()).isEqualTo(text);
+            assertThat(text).contains("DLV-024", product, "¥19.80", "¥12,771.00", "¥12,772.00");
+            if ("zh-CN".equals(language)) {
+                assertThat(text).contains("查询到 24 条出货记录（第 1/2 页）：\n\n1. DLV-024 | "
+                        + product + " 645袋 | 已送达 | 11月05日 | 单价 ¥19.80 | 金额 ¥12,771.00", "本页合计金额：");
+            } else {
+                assertThat(text.replace(product, "")).doesNotContainPattern("\\p{IsHan}");
+                if ("it-IT".equals(language)) {
+                    assertThat(text).contains("24 risultati", "Spedizioni trovate: 24 (pagina 1 di 2)",
+                            "645 sacchetti | Consegnata | 2026-11-05 | Prezzo unitario", "Importo", "Totale della pagina");
+                } else {
+                    assertThat(text).contains("24 results", "Shipment records found: 24 (page 1 of 2)",
+                            "645 bags | Delivered | 2026-11-05 | Unit price", "Amount", "Page total");
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "it-IT"})
+    void emptyShipmentMessagesKeepFilterDetails(String language) {
+        try (var ignored = RequestLocaleContext.bind(language)) {
+            Map<String, Object> data = new HashMap<>(Map.of("content", List.of(), "totalElements", 0));
+            var response = IntentExecuteResponse.builder().intentCategory("SHIPMENT").intentCode("SHIPMENT_QUERY")
+                    .status("SUCCESS").resultData(data).message("操作已完成。").build();
+            formatter.formatAndSet(response, USERS.get("sales_manager"));
+            assertThat(response.getMessage()).contains(language.equals("it-IT") ? "Nessuna spedizione" : "No shipment records");
+            data.put("appliedTimeRange", Map.of("from", "2026-12-27", "to", "2027-01-02"));
+            data.put("appliedStatusFilter", Map.of("code", "DELIVERED", "label", "已送达"));
+            assertThat(formatter.format(response)).contains("2026-12-27", "2027-01-02",
+                    language.equals("it-IT") ? "Consegnata" : "Delivered").doesNotContainPattern("\\p{IsHan}");
+        }
+    }
+
     private IntentExecuteResponse shipmentReply(Map<String, ?> data, long id) throws Exception {
         // Mirror ToolDispatchService: bind only the keys the tool serializer actually released.
         // Without this metadata the generic finance mask strips numeric prices for sales_manager.

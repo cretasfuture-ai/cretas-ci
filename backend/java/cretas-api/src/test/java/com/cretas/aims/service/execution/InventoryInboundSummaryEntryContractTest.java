@@ -9,6 +9,10 @@ import com.cretas.aims.config.PriceSensitiveJacksonConfig;
 import com.cretas.aims.controller.AIIntentConfigController;
 import com.cretas.aims.dto.intent.IntentMatchResult;
 import com.cretas.aims.entity.config.AIIntentConfig;
+import com.cretas.aims.i18n.FactoryLocaleResolver;
+import com.cretas.aims.i18n.RequestLocaleInterceptor;
+import com.cretas.aims.repository.FactorySettingsRepository;
+import com.cretas.aims.repository.UserRepository;
 import com.cretas.aims.repository.MaterialBatchRepository;
 import com.cretas.aims.repository.config.UnitOfMeasurementRepository;
 import com.cretas.aims.repository.inventory.FinishedGoodsInboundLedgerRepository;
@@ -24,6 +28,8 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -84,6 +90,8 @@ class InventoryInboundSummaryEntryContractTest {
         mvc = MockMvcBuilders.standaloneSetup(new AIIntentConfigController(
                         harness.recognizer, harness.facade(), null, null, null, jwt, harness.configService))
                 .setControllerAdvice(priceAdvice)
+                .addInterceptors(new RequestLocaleInterceptor(new FactoryLocaleResolver(
+                        mock(UserRepository.class), mock(FactorySettingsRepository.class))))
                 .addFilters(new PriceSensitiveContextFilter())
                 .build();
         when(materialBatches.sumInboundFlowBySourceAndUnit(eq(actor.factoryId()), any(), any())).thenReturn(List.of(
@@ -149,6 +157,41 @@ class InventoryInboundSummaryEntryContractTest {
         assertThat(bodyText(response)).contains("没说时间，按最近 7 天", range[0].toString(), range[1].toString(), "130 kg")
                 .doesNotContain("NEED_MORE_INFO", "请问要统计哪段时间", "默认按最近 7 天");
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "it-IT", "zh-CN"})
+    void noDateEmptyReceiptsUseRequestLanguageThroughout(String language) throws Exception {
+        when(materialBatches.sumInboundFlowBySourceAndUnit(eq(actor.factoryId()), any(), any())).thenReturn(List.of());
+        when(ledger.sumBySourceAndUnit(eq(actor.factoryId()), any(), any())).thenReturn(List.of());
+        var data = execute("How much inventory was received?", Map.of(), language);
+        var range = finishedRange();
+        assertThat(range[1]).isEqualTo(range[0].plusDays(6));
+        String text = bodyText(data);
+        assertThat(text).contains(range[0].toString(), range[1].toString());
+        if ("zh-CN".equals(language)) {
+            String period = range[0] + " 至 " + range[1];
+            assertThat(text).contains("没说时间，按最近 7 天（" + period + "）查询。\n"
+                    + period + " 没有原料入库记录（按入库日期）。\n"
+                    + period + " 没有成品生产入库记录（按入库流水）。");
+        } else {
+            assertThat(text).doesNotContainPattern("\\p{IsHan}");
+            if ("it-IT".equals(language)) {
+                assertThat(text).contains("ultimi 7 giorni", "Nessuna entrata di materie prime", "Nessuna entrata di prodotti finiti");
+            } else {
+                assertThat(text).contains("last 7 days", "No raw material receipts", "No receipts of finished goods");
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en-US", "it-IT"})
+    void localizedTotalsKeepUnitsAndSeparateTransfers(String language) throws Exception {
+        var data = execute("How much inventory was received?", Map.of(), language);
+        assertThat(bodyText(data)).contains("145.5 kg", "130 kg", "50 kg",
+                        language.equals("it-IT") ? "Trasferimenti in entrata" : "Inbound transfers")
+                .doesNotContain("180 kg").doesNotContainPattern("\\p{IsHan}");
+    }
+
     @Test
     void toolExecuteUsesExplicitDatesWithoutDefaultNotice() throws Exception {
         JsonNode response = runTool(Map.of("startDate", "2026-02-01", "endDate", "2026-02-03"));
@@ -225,12 +268,17 @@ class InventoryInboundSummaryEntryContractTest {
     }
 
     private JsonNode execute(String question, Map<String, Object> extra) throws Exception {
+        return execute(question, extra, "zh-CN");
+    }
+
+    private JsonNode execute(String question, Map<String, Object> extra, String language) throws Exception {
         harness.recognizerAnswers(IntentMatchResult.builder().userInput(question)
                 .confidence(0.99).matchMethod(IntentMatchResult.MatchMethod.LLM).bestMatch(summary).build());
         var body = new java.util.HashMap<String, Object>(Map.of("userInput", question, "mode", "READ"));
         body.putAll(extra);
         var response = mvc.perform(post("/api/mobile/{factory}/ai-intents/execute", actor.factoryId())
                         .header("Authorization", "Bearer test-only")
+                        .header("Accept-Language", language)
                         .requestAttr(AuthenticatedActor.REQUEST_ATTRIBUTE, actor)
                         .requestAttr("userId", actor.id())
                         .contentType(MediaType.APPLICATION_JSON)

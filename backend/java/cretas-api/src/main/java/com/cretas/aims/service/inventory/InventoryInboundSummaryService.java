@@ -2,6 +2,7 @@ package com.cretas.aims.service.inventory;
 
 import com.cretas.aims.entity.inventory.FinishedGoodsInboundLedger;
 import com.cretas.aims.entity.inventory.FinishedGoodsInboundLedger.SourceType;
+import com.cretas.aims.i18n.ChatReadMessages;
 import com.cretas.aims.repository.MaterialBatchRepository;
 import com.cretas.aims.repository.inventory.FinishedGoodsInboundLedgerRepository;
 import com.cretas.aims.service.unit.UnitContractService;
@@ -25,6 +26,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+
+import static com.cretas.aims.i18n.ChatReadMessages.text;
 
 /**
  * B291 入库流水汇总 (只读)。
@@ -58,18 +61,12 @@ public class InventoryInboundSummaryService {
             "MATERIAL_REQUISITION", "PRODUCTION_BATCH", "BYPRODUCT", "OUTSOURCE_ISSUE", "OUTSOURCE_RECEIVE",
             "MATERIAL_REQUISITION_RETURN");
 
-    /** 成品非生产入库各来源的中文名 (单列, 不并进生产入库)。 */
-    static final Map<SourceType, String> FINISHED_SIDE_LABELS;
-
-    static {
-        Map<SourceType, String> labels = new EnumMap<>(SourceType.class);
-        labels.put(SourceType.TRANSFER_IN, "调拨转入");
-        labels.put(SourceType.QUARANTINE_IN, "移入隔离仓");
-        labels.put(SourceType.SALES_RETURN_IN, "销售退货回库");
-        labels.put(SourceType.OUTSOURCE_RECEIPT, "委外收货");
-        labels.put(SourceType.OPENING, "期初录入");
-        labels.put(SourceType.MANUAL_CREATE, "手工新建");
-        FINISHED_SIDE_LABELS = labels;
+    private static String sourceLabel(SourceType source) {
+        return switch (source) {
+            case TRANSFER_IN, QUARANTINE_IN, SALES_RETURN_IN, OUTSOURCE_RECEIPT, OPENING, MANUAL_CREATE ->
+                    text("inbound.source." + source.name());
+            default -> source.name();
+        };
     }
 
     private static final String NO_UNIT = "未填单位";
@@ -88,8 +85,7 @@ public class InventoryInboundSummaryService {
         }
         UnitResolver units = new UnitResolver(factoryId);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("metric", "入库时间在 " + from + " 至 " + to + " 内的入库流水数量合计；原料与成品分开，按单位分别合计，"
-                + "不同单位不相加；不是当前库存余量");
+        result.put("metric", text("inbound.metric", from, to));
         List<String> sentences = new ArrayList<>();
         if (scope != Scope.FINISHED) {
             Map<String, Object> raw = summarizeRaw(factoryId, from, to, units);
@@ -132,7 +128,7 @@ public class InventoryInboundSummaryService {
             }
         }
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("basis", "原料批次入库日期 inbound_date；采购收货、客户来料、赠品、手工新建计入合计");
+        out.put("basis", text("inbound.rawBasis"));
         out.put("batchCount", counted.countTotal());
         out.put("totalsByUnit", counted.rows("batchCount"));
         out.put("transferInByUnit", transferIn.rows("batchCount"));
@@ -142,17 +138,15 @@ public class InventoryInboundSummaryService {
         out.put("quantityAdjustedAfterInboundBatchCount", reconstructed);
         StringBuilder sb = new StringBuilder();
         if (counted.isEmpty()) {
-            sb.append(from).append(" 至 ").append(to).append(" 没有原料入库记录（按入库日期）。");
+            sb.append(text("inbound.rawEmpty", from, to));
         } else {
-            sb.append("原料入库（入库日期 ").append(from).append(" 至 ").append(to)
-                    .append("，按单位分别合计）：").append(counted.describe())
-                    .append("，共 ").append(counted.countTotal()).append(" 批。");
+            sb.append(text("inbound.raw", from, to, counted.describe(), counted.countTotal()));
         }
-        appendSide(sb, "调拨转入", transferIn, "批");
-        appendSide(sb, "期初录入", opening, "批");
-        appendSide(sb, "其他来源", other, "批");
+        appendSide(sb, sourceLabel(SourceType.TRANSFER_IN), transferIn, "inbound.sideBatches");
+        appendSide(sb, sourceLabel(SourceType.OPENING), opening, "inbound.sideBatches");
+        appendSide(sb, text("inbound.source.other"), other, "inbound.sideBatches");
         if (internalBatches > 0) {
-            sb.append("厂内领料移库/在制品/副产品/委外流转 ").append(internalBatches).append(" 批不算入库，未计入。");
+            sb.append(text("inbound.internal", internalBatches));
         }
         out.put("sentence", sb.toString());
         return out;
@@ -162,16 +156,14 @@ public class InventoryInboundSummaryService {
         LocalDateTime fromTime = from.atStartOfDay();
         LocalDateTime toTime = to.plusDays(1).atStartOfDay();
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("basis", "成品入库流水（每笔入库发生时记录）；生产入库 = 生产首次实收 + 同批号追加实收，按发生时间计入期间；"
-                + "调拨转入、移入隔离仓、退货、委外、期初单列不计入；手工调整不算入库");
+        out.put("basis", text("inbound.finishedBasis"));
         LocalDateTime recordingStart = recordingStart(factoryId);
         if (recordingStart == null || fromTime.isBefore(recordingStart)) {
             String since = recordingStart == null ? null : display(recordingStart);
             out.put("available", false);
             out.put("recordingStartedAt", since);
             out.put("sentence", since == null
-                    ? "成品入库：该期间的成品入库流水不可用（本厂还没有成品入库流水记录）。"
-                    : "成品入库：该期间的成品入库流水不可用（自 " + since + " 起记录）。");
+                    ? text("inbound.unavailable") : text("inbound.since", since));
             return out;
         }
         UnitTotals production = new UnitTotals();
@@ -211,7 +203,7 @@ public class InventoryInboundSummaryService {
         for (Map.Entry<SourceType, UnitTotals> side : sides.entrySet()) {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("sourceType", side.getKey().name());
-            entry.put("label", FINISHED_SIDE_LABELS.getOrDefault(side.getKey(), side.getKey().name()));
+            entry.put("label", sourceLabel(side.getKey()));
             List<Map<String, Object>> sideRows = side.getValue().rows("entryCount");
             sideRows.forEach(r -> r.remove("_key"));
             entry.put("totalsByUnit", sideRows);
@@ -220,15 +212,12 @@ public class InventoryInboundSummaryService {
         out.put("nonProductionBySource", nonProduction);
         StringBuilder sb = new StringBuilder();
         if (production.isEmpty()) {
-            sb.append(from).append(" 至 ").append(to).append(" 没有成品生产入库记录（按入库流水）。");
+            sb.append(text("inbound.finishedEmpty", from, to));
         } else {
-            sb.append("成品生产入库（入库时间 ").append(from).append(" 至 ").append(to)
-                    .append("，按单位分别合计）：").append(production.describe())
-                    .append("，共 ").append(batchCount).append(" 批（").append(production.countTotal())
-                    .append(" 笔入库）。");
+            sb.append(text("inbound.finished", from, to, production.describe(), batchCount, production.countTotal()));
         }
         for (Map.Entry<SourceType, UnitTotals> side : sides.entrySet()) {
-            appendSide(sb, FINISHED_SIDE_LABELS.getOrDefault(side.getKey(), side.getKey().name()), side.getValue(), "笔");
+            appendSide(sb, sourceLabel(side.getKey()), side.getValue(), "inbound.sideEntries");
         }
         out.put("sentence", sb.toString());
         return out;
@@ -261,10 +250,9 @@ public class InventoryInboundSummaryService {
         return time.toLocalTime().equals(LocalTime.MIDNIGHT) ? time.toLocalDate().toString() : time.format(MINUTE);
     }
 
-    private static void appendSide(StringBuilder sb, String label, UnitTotals totals, String countWord) {
+    private static void appendSide(StringBuilder sb, String label, UnitTotals totals, String key) {
         if (!totals.isEmpty()) {
-            sb.append("另有").append(label).append(" ").append(totals.describe())
-                    .append("（").append(totals.countTotal()).append(" ").append(countWord).append("），未计入上面的合计。");
+            sb.append(text(key, label, totals.describe(), totals.countTotal()));
         }
     }
 
@@ -347,10 +335,12 @@ public class InventoryInboundSummaryService {
             quantities.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
                 String label = e.getKey().label();
                 boolean flagged = !e.getKey().recognized() && !NO_UNIT.equals(label);
-                parts.add(e.getValue().stripTrailingZeros().toPlainString() + " " + label
-                        + (flagged ? "（未识别单位，单列）" : ""));
+                String displayUnit = NO_UNIT.equals(label) ? text("inbound.noUnit")
+                        : ChatReadMessages.unitSuffix(label).stripLeading();
+                parts.add(e.getValue().stripTrailingZeros().toPlainString() + " " + displayUnit
+                        + (flagged ? text("inbound.unknownUnit") : ""));
             });
-            return String.join("；", parts);
+            return String.join(text("inbound.separator"), parts);
         }
     }
 }

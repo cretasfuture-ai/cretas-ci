@@ -11,6 +11,15 @@ public final class ChatReadMessages {
         return OutputMessages.render("chat-read", RequestLocaleContext.currentLanguage(), key, args);
     }
 
+    /** Unit suffixes include their locale-specific spacing. Preserve custom units verbatim. */
+    public static String unitSuffix(String unit) {
+        if (unit == null) return "";
+        String language = RequestLocaleContext.currentLanguage();
+        String key = "unit." + unit;
+        return !SupportedLocale.DEFAULT.equals(language) && OutputMessages.has("operating-report", language, key)
+                ? OutputMessages.render("operating-report", language, key) : unit;
+    }
+
     public static String profitCoverageNotice(MetricResult grossProfit) {
         var costOnlyPeriods = grossProfit.getCostOnlyPeriods();
         if (costOnlyPeriods == null || costOnlyPeriods.isEmpty()) {

@@ -116,6 +116,10 @@ public class MaterialBatchQueryTool extends AbstractBusinessTool {
                 + "指定品名、批号、状态、日期或其他筛选条件时用 FILTERED，保留实际筛选值。");
         properties.put("queryScope", scope);
 
+        properties.put("dateBasis", Map.of(
+                "type", "string", "enum", List.of("CURRENT_STOCK", "RECEIPT_DATE"),
+                "description", "有日期时区分用途。CURRENT_STOCK 表示指定原料截至今天的库存余量，填写完整原料名，不填入库日期。RECEIPT_DATE 表示按入库时间限定批次，包括查询这些批次的余量，保留入库日期。"));
+
         // batchNumber: 批次号（可选）
         Map<String, Object> batchNumber = new HashMap<>();
         batchNumber.put("type", "string");

@@ -6,7 +6,18 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
   useRoute: () => ({ params: { recordId: 'qi-snapshot' } }),
 }));
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('react-i18next', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const zh = require('../../i18n/locales/zh-CN/quality.json') as Record<string, unknown>;
+  const lookup = (key: string): string | undefined =>
+    key.replace(/^quality:/, '').split('.').reduce<unknown>((acc, part) => (acc as Record<string, unknown> | undefined)?.[part], zh) as string | undefined;
+  const t = (key: string, options?: Record<string, unknown>) => {
+    const raw = lookup(key) ?? key;
+    return options ? raw.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(options[k] ?? '')) : raw;
+  };
+  const value = { t };
+  return { useTranslation: () => value };
+});
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../../components/ui/AppDialog', () => ({ appAlert: jest.fn() }));
 jest.mock('../../components/attachment', () => ({ AttachmentList: () => null, AttachmentUploadButton: () => null }));

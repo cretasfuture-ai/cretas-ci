@@ -27,11 +27,11 @@ export default function QIProfileScreen() {
     const account = user?.fullName
       ? `${user.fullName}（${t('profile.inspector')}）`
       : `@${user?.username ?? ''}（${t('profile.inspector')}）`;
-    const message = `确定退出 ${account} 吗？`;
+    const message = t('profile.logoutConfirmMessage', { account });
     // 单一路径: web 与原生都走 appAlert (RN <Modal>); 不再在 web 用 window.confirm —— 内置浏览器 / iframe 里它被静默吞掉
-    appAlert('退出登录', message, [
-      { text: '取消', style: 'cancel' },
-      { text: '退出', style: 'destructive', onPress: logout },
+    appAlert(t('profile.logout'), message, [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('profile.logoutAction'), style: 'destructive', onPress: logout },
     ]);
   };
 
@@ -50,9 +50,9 @@ export default function QIProfileScreen() {
           </View>
         )}
         <View style={styles.userCopy}>
-          <Text style={styles.userName}>{user?.fullName || user?.username || '质检员'}</Text>
-          <Text style={styles.role}>现场拍照质检员</Text>
-          {user?.factoryId && <Text style={styles.factory}>工厂：{user.factoryId}</Text>}
+          <Text style={styles.userName}>{user?.fullName || user?.username || t('profile.inspector')}</Text>
+          <Text style={styles.role}>{t('profile.roleFieldPhoto')}</Text>
+          {user?.factoryId && <Text style={styles.factory}>{t('profile.factoryLabel', { factoryId: user.factoryId })}</Text>}
         </View>
       </View>
 
@@ -62,11 +62,11 @@ export default function QIProfileScreen() {
           onPress={cycleLanguage}
           borderless={false}
           accessibilityRole="button"
-          accessibilityLabel="切换语言"
+          accessibilityLabel={String(t('profile.a11ySwitchLanguage'))}
         >
           <View style={styles.menuContent}>
             <Ionicons name="language-outline" size={23} color={QI_COLORS.textSecondary} />
-            <Text style={styles.menuLabel}>语言</Text>
+            <Text style={styles.menuLabel}>{t('profile.languageShort')}</Text>
             <Text style={styles.menuValue}>{LANGUAGE_NAMES[language]}</Text>
             <Ionicons name="chevron-forward" size={20} color={QI_COLORS.disabled} />
           </View>
@@ -76,17 +76,17 @@ export default function QIProfileScreen() {
           onPress={() => navigation.navigate('QISettings')}
           borderless={false}
           accessibilityRole="button"
-          accessibilityLabel="打开设置"
+          accessibilityLabel={String(t('profile.a11yOpenSettings'))}
         >
           <View style={styles.menuContent}>
             <Ionicons name="settings-outline" size={23} color={QI_COLORS.textSecondary} />
-            <Text style={styles.menuLabel}>设置</Text>
+            <Text style={styles.menuLabel}>{t('profile.settingsShort')}</Text>
             <Ionicons name="chevron-forward" size={20} color={QI_COLORS.disabled} />
           </View>
         </TouchableRipple>
         <View style={styles.menuContent}>
           <Ionicons name="information-circle-outline" size={23} color={QI_COLORS.textSecondary} />
-          <Text style={styles.menuLabel}>版本</Text>
+          <Text style={styles.menuLabel}>{t('profile.versionShort')}</Text>
           <Text style={styles.menuValue}>
             {APP_VERSION ? `v${APP_VERSION}` : '—'}
           </Text>
@@ -98,12 +98,12 @@ export default function QIProfileScreen() {
         onPress={handleLogout}
         borderless={false}
         accessibilityRole="button"
-        accessibilityLabel="退出登录"
+        accessibilityLabel={String(t('profile.logout'))}
         testID="qi-profile-logout-button"
       >
         <View style={styles.logoutContent}>
           <Ionicons name="log-out-outline" size={22} color={QI_COLORS.danger} />
-          <Text style={styles.logoutText}>退出登录</Text>
+          <Text style={styles.logoutText}>{t('profile.logout')}</Text>
         </View>
       </TouchableRipple>
     </ScrollView>

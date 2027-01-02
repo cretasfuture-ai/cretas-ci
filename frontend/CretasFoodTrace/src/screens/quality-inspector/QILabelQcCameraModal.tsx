@@ -12,6 +12,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Button, TouchableRipple } from 'react-native-paper';
 import Svg, { Line, Polygon } from 'react-native-svg';
+import { useTranslation } from 'react-i18next';
 
 import { QI_COLORS } from '../../types/qualityInspector';
 import { LabelQcCaptureQualityResult } from '../../services/api/labelQcApi';
@@ -45,6 +46,7 @@ export default function QILabelQcCameraModal({
   onQualityAdvisory,
   checkQuality,
 }: Props) {
+  const { t } = useTranslation('quality');
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
   const [availableLenses, setAvailableLenses] = useState<string[]>([]);
@@ -74,7 +76,7 @@ export default function QILabelQcCameraModal({
         exif: false,
       });
       if (!photo?.uri) {
-        setErrorMessage('没有保存到照片，请重新拍摄');
+        setErrorMessage(String(t('labelQcCamera.photoNotSaved')));
         return;
       }
       const resize = Math.max(photo.width, photo.height) > CAPTURE_MAX_LONG_EDGE
@@ -99,7 +101,7 @@ export default function QILabelQcCameraModal({
       };
       const metadata = evaluateLabelQcCaptureMetadata(asset);
       if (!metadata.accepted) {
-        setErrorMessage(metadata.reason ?? '照片尺寸不合格，请重新拍摄');
+        setErrorMessage(metadata.reason ?? String(t('labelQcCamera.photoInvalidSize')));
         return;
       }
       onAccepted(asset);
@@ -110,7 +112,7 @@ export default function QILabelQcCameraModal({
         })
         .catch(() => undefined);
     } catch {
-      setErrorMessage('照片没有保存成功，请重新拍摄');
+      setErrorMessage(String(t('labelQcCamera.photoSaveFailed')));
     } finally {
       setSaving(false);
     }
@@ -137,7 +139,7 @@ export default function QILabelQcCameraModal({
               ratio={Platform.OS === 'android' ? '4:3' : undefined}
               selectedLens={Platform.OS === 'ios' && useUltraWide ? ultraWide : undefined}
               onAvailableLensesChanged={({ lenses }) => setAvailableLenses(lenses)}
-              onMountError={() => setErrorMessage('相机启动失败，请关闭后重试')}
+              onMountError={() => setErrorMessage(String(t('labelQcCamera.cameraMountError')))}
             />
 
             <SafeAreaView pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -148,7 +150,7 @@ export default function QILabelQcCameraModal({
                   disabled={saving}
                   borderless
                   accessibilityRole="button"
-                  accessibilityLabel="关闭相机"
+                  accessibilityLabel={String(t('labelQcCamera.a11yCloseCamera'))}
                   testID="qi-label-qc-camera-close"
                 >
                   <Ionicons name="close" size={28} color="#FFFFFF" />
@@ -162,7 +164,7 @@ export default function QILabelQcCameraModal({
                   disabled={saving}
                   borderless
                   accessibilityRole="button"
-                  accessibilityLabel={torch ? '关闭补光灯' : '打开补光灯'}
+                  accessibilityLabel={String(t(torch ? 'labelQcCamera.a11yTurnOffFlash' : 'labelQcCamera.a11yTurnOnFlash'))}
                   testID="qi-label-qc-camera-flash"
                 >
                   <Ionicons name={torch ? 'flash' : 'flash-off'} size={25} color="#FFFFFF" />
@@ -189,7 +191,7 @@ export default function QILabelQcCameraModal({
                   />
                 </Svg>
                 <View style={styles.guideLabel}>
-                  <Text style={styles.guideLabelText}>最下排完整入框</Text>
+                  <Text style={styles.guideLabelText}>{t('labelQcCamera.guideBottomRow')}</Text>
                 </View>
               </View>
 
@@ -209,7 +211,7 @@ export default function QILabelQcCameraModal({
                       disabled={saving}
                       borderless
                       accessibilityRole="button"
-                      accessibilityLabel={useUltraWide ? '切换一倍镜头' : '切换零点五倍广角'}
+                      accessibilityLabel={String(t(useUltraWide ? 'labelQcCamera.a11ySwitchTo1x' : 'labelQcCamera.a11ySwitchToUltraWide'))}
                       testID="qi-label-qc-camera-lens-toggle"
                     >
                       <Text style={styles.lensText}>{useUltraWide ? '1×' : '0.5×'}</Text>
@@ -222,7 +224,7 @@ export default function QILabelQcCameraModal({
                   disabled={saving}
                   borderless
                   accessibilityRole="button"
-                  accessibilityLabel="拍照"
+                  accessibilityLabel={String(t('labelQcCamera.a11yTakePhoto'))}
                   testID="qi-label-qc-camera-shutter"
                 >
                   {saving ? (
@@ -232,7 +234,7 @@ export default function QILabelQcCameraModal({
                   )}
                 </TouchableRipple>
                 <View style={styles.sideSlot}>
-                  {saving && <Text style={styles.savingText}>保存中…</Text>}
+                  {saving && <Text style={styles.savingText}>{t('labelQcCamera.saving')}</Text>}
                 </View>
               </View>
             </SafeAreaView>
@@ -240,13 +242,13 @@ export default function QILabelQcCameraModal({
         ) : (
           <SafeAreaView style={styles.permission}>
             <Ionicons name="camera-outline" size={58} color={QI_COLORS.disabled} />
-            <Text style={styles.permissionTitle}>需要相机权限</Text>
-            <Text style={styles.permissionText}>允许相机后即可对准托盘拍摄</Text>
+            <Text style={styles.permissionTitle}>{t('labelQcCamera.permissionTitle')}</Text>
+            <Text style={styles.permissionText}>{t('labelQcCamera.permissionText')}</Text>
             <Button mode="contained" onPress={() => void requestPermission()} contentStyle={styles.permissionAction}>
-              允许相机
+              {String(t('labelQcCamera.allowCamera'))}
             </Button>
             <Button mode="text" onPress={onClose} contentStyle={styles.permissionAction}>
-              返回
+              {String(t('labelQcCamera.back'))}
             </Button>
           </SafeAreaView>
         )}

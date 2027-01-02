@@ -136,7 +136,7 @@ export default function QIAnalysisScreen() {
       qualityInspectorApi.setFactoryId(factoryId);
       loadData();
     } else {
-      setError(t('analysis.noFactory', '未设置工厂ID，无法加载数据'));
+      setError(t('analysis.noFactory'));
       setLoading(false);
     }
   }, [factoryId]);
@@ -151,12 +151,12 @@ export default function QIAnalysisScreen() {
         setData(adapted);
       } else {
         console.warn('API returned unexpected data format');
-        setError(t('analysis.dataFormatError', '数据格式异常，请稍后重试'));
+        setError(t('analysis.dataFormatError'));
         setData(null);
       }
     } catch (err) {
       console.error('加载分析数据失败:', err);
-      setError(t('analysis.loadError', '加载分析数据失败，请下拉刷新重试'));
+      setError(t('analysis.loadError'));
       setData(null);
     } finally {
       setLoading(false);
@@ -192,7 +192,7 @@ export default function QIAnalysisScreen() {
             ]}
           />
         </View>
-        <Text style={styles.gradeCount}>{count}批</Text>
+        <Text style={styles.gradeCount}>{t('analysis.gradeBatchCount', { count })}</Text>
         <Text style={styles.gradePercent}>{percentage.toFixed(1)}%</Text>
       </View>
     );
@@ -245,7 +245,7 @@ export default function QIAnalysisScreen() {
           style={{ marginTop: 16, paddingHorizontal: 24, paddingVertical: 10, backgroundColor: QI_COLORS.primary, borderRadius: 8 }}
           onPress={loadData}
         >
-          <Text style={{ color: '#fff', fontSize: 14 }}>{t('analysis.retry', '重试')}</Text>
+          <Text style={{ color: '#fff', fontSize: 14 }}>{t('analysis.retry')}</Text>
         </TouchableOpacity>
       </ScrollView>
     );
@@ -274,7 +274,7 @@ export default function QIAnalysisScreen() {
       {/* APP-CONTRACT-004: 后端 /reports/dashboard/quality 不接受时间参数, 恒返回本月。
           之前这里放了周/月/季三个可点的 tab, 点了没有任何效果 —— 换成如实标注范围。 */}
       <View style={styles.rangeBar}>
-        <Text style={styles.rangeText}>{t('analysis.rangeThisMonth', '统计范围：本月')}</Text>
+        <Text style={styles.rangeText}>{t('analysis.rangeThisMonth')}</Text>
       </View>
 
       {/* 概览卡片 */}
@@ -318,7 +318,7 @@ export default function QIAnalysisScreen() {
             ? (['A', 'B', 'C', 'D'] as const).map((grade) =>
                 renderGradeBar(grade, gradeDistribution[grade] ?? 0, totalGrades)
               )
-            : <Text style={styles.emptyHint}>{t('analysis.noGradeData', '暂无等级分布数据')}</Text>}
+            : <Text style={styles.emptyHint}>{t('analysis.noGradeData')}</Text>}
         </View>
       </View>
 

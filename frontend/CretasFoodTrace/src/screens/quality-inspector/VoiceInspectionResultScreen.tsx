@@ -74,12 +74,12 @@ interface VoiceRecord {
 // 常量
 // ============================================
 
-const CHECK_CATEGORIES: { key: string; label: string; icon: IoniconsName }[] = [
-  { key: 'appearance', label: '外观', icon: 'eye-outline' },
-  { key: 'smell', label: '气味', icon: 'flower-outline' },
-  { key: 'specification', label: '规格', icon: 'resize-outline' },
-  { key: 'weight', label: '重量', icon: 'scale-outline' },
-  { key: 'packaging', label: '包装', icon: 'cube-outline' },
+const CHECK_CATEGORIES: { key: string; icon: IoniconsName }[] = [
+  { key: 'appearance', icon: 'eye-outline' },
+  { key: 'smell', icon: 'flower-outline' },
+  { key: 'specification', icon: 'resize-outline' },
+  { key: 'weight', icon: 'scale-outline' },
+  { key: 'packaging', icon: 'cube-outline' },
 ];
 
 // ============================================
@@ -227,7 +227,7 @@ export default function VoiceInspectionResultScreen() {
   const getDefaultExtractedItems = (): ExtractedCheckItem[] => {
     return CHECK_CATEGORIES.map((cat) => ({
       category: cat.key,
-      categoryLabel: cat.label,
+      categoryLabel: t(`form.checkItems.${cat.key}`),
       score: 15,
       notes: [],
       confidence: 0,
@@ -505,7 +505,9 @@ export default function VoiceInspectionResultScreen() {
                       size={18}
                       color={QI_COLORS.primary}
                     />
-                    <Text style={styles.itemLabel}>{item.categoryLabel}</Text>
+                    <Text style={styles.itemLabel}>
+                      {categoryInfo ? t(`form.checkItems.${categoryInfo.key}`) : item.categoryLabel}
+                    </Text>
                     {item.confidence > 0 && (
                       <View style={styles.confidenceBadge}>
                         <Text style={styles.confidenceText}>

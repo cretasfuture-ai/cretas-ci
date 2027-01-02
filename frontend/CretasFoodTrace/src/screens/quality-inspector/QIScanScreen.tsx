@@ -65,7 +65,7 @@ export default function QIScanScreen() {
           batchNumber: batch.batchNumber,
         });
       } else {
-        throw new Error('无效的二维码');
+        throw new Error(t('scan.invalidQrCode'));
       }
     } catch (error) {
       console.error('扫码失败:', error);

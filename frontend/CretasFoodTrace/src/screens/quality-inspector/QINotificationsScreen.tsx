@@ -50,7 +50,10 @@ const mapNotificationType = (apiType: NotificationType): Notification['type'] =>
   }
 };
 
-const formatRelativeTime = (dateStr: string): string => {
+const formatRelativeTime = (
+  dateStr: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string => {
   const date = new Date(dateStr);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -58,19 +61,22 @@ const formatRelativeTime = (dateStr: string): string => {
   const diffHours = Math.floor(diffMs / 3600000);
   const diffDays = Math.floor(diffMs / 86400000);
 
-  if (diffMinutes < 1) return '刚刚';
-  if (diffMinutes < 60) return `${diffMinutes}分钟前`;
-  if (diffHours < 24) return `${diffHours}小时前`;
-  if (diffDays < 7) return `${diffDays}天前`;
+  if (diffMinutes < 1) return t('notifications.justNow');
+  if (diffMinutes < 60) return t('notifications.minutesAgo', { count: diffMinutes });
+  if (diffHours < 24) return t('notifications.hoursAgo', { count: diffHours });
+  if (diffDays < 7) return t('notifications.daysAgo', { count: diffDays });
   return date.toLocaleDateString();
 };
 
-const transformNotification = (apiNotification: QINotification): Notification => ({
+const transformNotification = (
+  apiNotification: QINotification,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): Notification => ({
   id: apiNotification.id,
   type: mapNotificationType(apiNotification.type),
   title: apiNotification.title,
   content: apiNotification.content,
-  time: formatRelativeTime(apiNotification.createdAt),
+  time: formatRelativeTime(apiNotification.createdAt, t),
   read: apiNotification.read,
 });
 
@@ -94,7 +100,7 @@ export default function QINotificationsScreen() {
     try {
       setLoading(true);
       if (!userId) {
-        throw new Error('登录信息不完整，请退出后重新登录');
+        throw new Error(t('notifications.incompleteLogin'));
       }
       const response = await qualityInspectorApi.getNotifications({
         page: 1,
@@ -103,7 +109,7 @@ export default function QINotificationsScreen() {
       });
 
       if (response && response.content) {
-        const transformedNotifications = response.content.map(transformNotification);
+        const transformedNotifications = response.content.map((item) => transformNotification(item, t));
         setNotifications(transformedNotifications);
       } else {
         console.error('API returned empty data');
@@ -158,7 +164,7 @@ export default function QINotificationsScreen() {
         )),
       );
     } catch {
-      appAlert('未能标记已读', '网络或服务器暂时不可用，请检查网络后重试。');
+      appAlert(t('notifications.markReadFailedTitle'), t('notifications.markReadFailedMessage'));
     } finally {
       pendingReadIdsRef.current.delete(notification.id);
       setPendingReadIds((prev) => {
@@ -184,7 +190,7 @@ export default function QINotificationsScreen() {
             await qualityInspectorApi.markAllNotificationsRead(userId);
             setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
           } catch {
-            appAlert('未能全部标记已读', '网络或服务器暂时不可用，请检查网络后重试。');
+            appAlert(t('notifications.markAllReadFailedTitle'), t('notifications.markReadFailedMessage'));
           } finally {
             markingAllRef.current = false;
             setMarkingAll(false);
@@ -307,7 +313,7 @@ export default function QINotificationsScreen() {
             accessibilityState={{ disabled: markingAll, busy: markingAll }}
           >
             <Text style={styles.markAllText}>
-              {markingAll ? '处理中…' : t('notifications.markAllRead')}
+              {markingAll ? t('notifications.processing') : t('notifications.markAllRead')}
             </Text>
           </TouchableOpacity>
         )}

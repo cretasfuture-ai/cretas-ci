@@ -145,7 +145,7 @@ export default function MaterialConsumptionHistoryScreen() {
       });
 
       setError({
-        message: error instanceof Error ? error.message : '无法加载消耗记录，请稍后重试',
+        message: error instanceof Error ? error.message : t('consumptionHistory.messages.retryMessage'),
         canRetry: true,
       });
 
@@ -258,7 +258,7 @@ export default function MaterialConsumptionHistoryScreen() {
             {item.batchNumber ?? item.batchId}
           </Text>
           <Text variant="bodySmall" style={styles.materialType}>
-            {item.materialTypeName ?? '原材料'}
+            {item.materialTypeName ?? t('consumptionHistory.defaultMaterialType')}
           </Text>
         </View>
         {canViewPrice && (

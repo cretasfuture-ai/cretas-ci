@@ -29,8 +29,8 @@ export default function CreatePackagingScreen() {
     ];
 
     const handleNext = () => {
-        if (currentStep === 1 && !selectedProduct) return appAlert(t('common.hint', { defaultValue: '提示' }), t('packaging.validation.selectProduct'));
-        if (currentStep === 2 && !quantity) return appAlert(t('common.hint', { defaultValue: '提示' }), t('packaging.validation.enterWeight'));
+        if (currentStep === 1 && !selectedProduct) return appAlert(t('common.hint'), t('packaging.validation.selectProduct'));
+        if (currentStep === 2 && !quantity) return appAlert(t('common.hint'), t('packaging.validation.enterWeight'));
         setCurrentStep(c => c + 1);
     };
 
@@ -131,12 +131,12 @@ export default function CreatePackagingScreen() {
                             <Divider style={styles.divider} />
                             <View style={styles.row}>
                                 <Text style={styles.label}>{t('packaging.fields.specification')}:</Text>
-                                <Text style={styles.value}>{quantity} kg/箱</Text>
+                                <Text style={styles.value}>{t('packaging.values.weightPerBox', { value: quantity })}</Text>
                             </View>
                             <Divider style={styles.divider} />
                             <View style={styles.row}>
                                 <Text style={styles.label}>{t('packaging.fields.quantity')}:</Text>
-                                <Text style={styles.value}>{boxCount} 箱</Text>
+                                <Text style={styles.value}>{t('packaging.values.boxCount', { count: Number(boxCount) })}</Text>
                             </View>
                             <Divider style={styles.divider} />
                             <View style={styles.totalRow}>

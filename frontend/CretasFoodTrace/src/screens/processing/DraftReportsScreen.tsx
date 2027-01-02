@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { useDraftReportStore, DraftReport } from '../../store/draftReportStore';
 import { getCurrentFactoryId } from '../../utils/factoryIdHelper';
 import { processingApiClient } from '../../services/api/processingApiClient';
@@ -14,6 +15,7 @@ import type { WSHomeStackParamList } from '../../types/navigation';
 type NavProp = NativeStackNavigationProp<WSHomeStackParamList>;
 
 const DraftReportsScreen: React.FC = () => {
+  const { t } = useTranslation('processing');
   const navigation = useNavigation<NavProp>();
   const insets = useSafeAreaInsets();
   // ⚠️ 草稿是跨工厂持久化的(store 里存着所有工厂的)。此前本屏没有入口, 所以
@@ -36,11 +38,11 @@ const DraftReportsScreen: React.FC = () => {
       // Navigate to team batch report — data will need to be re-entered
       // since TeamBatchReport doesn't accept params
       appAlert(
-        '恢复草稿',
-        '将打开班组报工页面，部分数据需手动填写',
+        t('draftReports.restoreTitle'),
+        t('draftReports.restoreMessage'),
         [
-          { text: '取消', style: 'cancel' },
-          { text: '前往', onPress: () => navigation.navigate('TeamBatchReport') },
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('draftReports.go'), onPress: () => navigation.navigate('TeamBatchReport') },
         ],
       );
     } else {
@@ -52,12 +54,12 @@ const DraftReportsScreen: React.FC = () => {
 
   const handleDelete = (draft: DraftReport) => {
     appAlert(
-      '删除草稿',
-      `确定删除批次 ${draft.batchNumber || draft.batchId} 的草稿？`,
+      t('draftReports.deleteTitle'),
+      t('draftReports.deleteMessage', { batch: draft.batchNumber || draft.batchId }),
       [
-        { text: '取消', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: '删除',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: () => removeDraft(draft.id),
         },
@@ -67,10 +69,14 @@ const DraftReportsScreen: React.FC = () => {
 
   const handleClearAll = () => {
     if (drafts.length === 0) return;
-    appAlert('清空所有草稿', `确定删除全部 ${drafts.length} 条草稿？`, [
-      { text: '取消', style: 'cancel' },
-      { text: '清空', style: 'destructive', onPress: () => clearDraftsByFactory(factoryId) },
-    ]);
+    appAlert(
+      t('draftReports.clearAllTitle'),
+      t('draftReports.clearAllMessage', { count: drafts.length }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('draftReports.clearAll'), style: 'destructive', onPress: () => clearDraftsByFactory(factoryId) },
+      ],
+    );
   };
 
   const formatTime = (isoString: string) => {
@@ -84,9 +90,9 @@ const DraftReportsScreen: React.FC = () => {
 
   const getDraftTypeLabel = (type?: string) => {
     switch (type) {
-      case 'HOURS': return '工时上报';
-      case 'TEAM_BATCH': return '班组报工';
-      default: return '进度上报';
+      case 'HOURS': return t('draftReports.types.HOURS');
+      case 'TEAM_BATCH': return t('draftReports.types.TEAM_BATCH');
+      default: return t('draftReports.types.PROGRESS');
     }
   };
 
@@ -96,7 +102,7 @@ const DraftReportsScreen: React.FC = () => {
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderLeft}>
             <MaterialCommunityIcons name="file-clock-outline" size={20} color="#F59E0B" />
-            <Text style={styles.batchNumber}>{item.batchNumber || item.productName || '未关联批次'}</Text>
+            <Text style={styles.batchNumber}>{item.batchNumber || item.productName || t('draftReports.unlinkedBatch')}</Text>
             <View style={styles.draftTypeBadge}>
               <Text style={styles.draftTypeText}>{getDraftTypeLabel(item.draftType)}</Text>
             </View>
@@ -111,15 +117,15 @@ const DraftReportsScreen: React.FC = () => {
         {item.outputQuantity > 0 && (
           <View style={styles.dataRow}>
             <View style={styles.dataItem}>
-              <Text style={styles.dataLabel}>产出</Text>
+              <Text style={styles.dataLabel}>{t('draftReports.output')}</Text>
               <Text style={styles.dataValue}>{item.outputQuantity}</Text>
             </View>
             <View style={styles.dataItem}>
-              <Text style={styles.dataLabel}>合格</Text>
+              <Text style={styles.dataLabel}>{t('draftReports.good')}</Text>
               <Text style={[styles.dataValue, { color: '#10B981' }]}>{item.goodQuantity}</Text>
             </View>
             <View style={styles.dataItem}>
-              <Text style={styles.dataLabel}>缺陷</Text>
+              <Text style={styles.dataLabel}>{t('draftReports.defect')}</Text>
               <Text style={[styles.dataValue, item.defectQuantity > 0 ? { color: '#EF4444' } : {}]}>
                 {item.defectQuantity}
               </Text>
@@ -137,7 +143,7 @@ const DraftReportsScreen: React.FC = () => {
             onPress={() => handleRestore(item)}
           >
             <MaterialCommunityIcons name="pencil-outline" size={16} color="#4F46E5" />
-            <Text style={styles.restoreText}>恢复编辑</Text>
+            <Text style={styles.restoreText}>{t('draftReports.restoreEdit')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -159,7 +165,7 @@ const DraftReportsScreen: React.FC = () => {
           <MaterialCommunityIcons name="arrow-left" size={24} color="#1a1a1a" />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>待同步草稿</Text>
+          <Text style={styles.headerTitle}>{t('draftReports.title')}</Text>
           {drafts.length > 0 && (
             <View style={styles.countBadge}>
               <Text style={styles.countBadgeText}>{drafts.length}</Text>
@@ -168,7 +174,7 @@ const DraftReportsScreen: React.FC = () => {
         </View>
         {drafts.length > 0 && (
           <TouchableOpacity onPress={handleClearAll}>
-            <Text style={styles.clearAllText}>清空</Text>
+            <Text style={styles.clearAllText}>{t('draftReports.clearAll')}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -176,8 +182,8 @@ const DraftReportsScreen: React.FC = () => {
       {drafts.length === 0 ? (
         <View style={styles.emptyContainer}>
           <MaterialCommunityIcons name="file-edit-outline" size={64} color="#D1D5DB" />
-          <Text style={styles.emptyTitle}>暂无保存的草稿</Text>
-          <Text style={styles.emptySubtitle}>在报工页面可点击「保存草稿」暂存未完成的报工</Text>
+          <Text style={styles.emptyTitle}>{t('draftReports.emptyTitle')}</Text>
+          <Text style={styles.emptySubtitle}>{t('draftReports.emptySubtitle')}</Text>
         </View>
       ) : (
         <FlatList

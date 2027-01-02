@@ -14,7 +14,8 @@
     "submit": "Submit",
     "create": "Create",
     "update": "Update",
-    "close": "Close"
+    "close": "Close",
+    "hint": "Notice"
   },
   "batchStatus": {
     "planning": "Planning",
@@ -55,7 +56,11 @@
       "materialRequisitions": "Material Requisitions",
       "teamReport": "Team Report",
       "visionVerify": "Photo verify",
-      "sourceIndividual": "Source individual"
+      "sourceIndividual": "Source individual",
+      "outputReport": "Output Report",
+      "hoursReport": "Hours Report",
+      "scanCheckin": "Scan Check-in",
+      "processTasks": "Production Step Tasks"
     },
     "aiAnalysis": {
       "title": "AI Analysis",
@@ -887,6 +892,10 @@
     "messages": {
       "failed": "Failed",
       "retry": "Please retry"
+    },
+    "values": {
+      "weightPerBox": "{{value}} kg/box",
+      "boxCount": "{{count}} boxes"
     }
   },
   "batchComparison": {
@@ -1135,7 +1144,8 @@
       "time": "Consumed at",
       "operator": "Operator",
       "notes": "Notes"
-    }
+    },
+    "defaultMaterialType": "Raw material"
   },
   "aiReports": {
     "title": "AI Analysis Reports",
@@ -1651,5 +1661,237 @@
     "dateConfirm": "Confirm",
     "dateStart": "Start Date",
     "dateEnd": "End Date"
+  },
+  "materialBatchSuccess": {
+    "title": "Receipt Successful",
+    "subtitle": "Raw material has been received into stock",
+    "summaryTitle": "Receipt Summary",
+    "batchNumber": "Batch No.",
+    "materialName": "Material Name",
+    "quantity": "Quantity",
+    "supplier": "Supplier",
+    "continueReceipt": "Continue Receiving",
+    "viewDetails": "View Details"
+  },
+  "alertDashboard": {
+    "acknowledgedTitle": "Acknowledged",
+    "acknowledgedMessage": "Alert has been marked as acknowledged",
+    "operationFailed": "Operation failed",
+    "status": {
+      "ACTIVE": "Pending",
+      "ACKNOWLEDGED": "Acknowledged",
+      "RESOLVED": "Resolved",
+      "VERIFIED": "Verified"
+    },
+    "summary": {
+      "critical": "Critical",
+      "warning": "Warning",
+      "active": "Pending",
+      "resolvedToday": "Resolved Today"
+    },
+    "currentValue": "Current: {{value}}",
+    "acknowledge": "Acknowledge",
+    "empty": "No alerts"
+  },
+  "yieldBatchSelect": {
+    "title": "Select Batch for Reporting",
+    "scanButton": "Scan to Select Batch",
+    "loading": "Loading in-progress batches...",
+    "loadFailedTitle": "Load Failed",
+    "loadFailedMessage": "Failed to load batches",
+    "notFoundTitle": "Batch Not Found",
+    "notFoundMessage": "Please check whether the barcode is correct",
+    "queryFailedTitle": "Query Failed",
+    "queryFailedMessage": "Barcode lookup failed",
+    "emptyTitle": "No Active Batches",
+    "emptyDescription": "Only in-progress batches allow step-by-step production reporting. Start production or contact your supervisor first.",
+    "refresh": "Refresh",
+    "batchMeta": "Planned {{target}} · Status {{status}}"
+  },
+  "shortageAlertDetail": {
+    "title": "Material Shortage Details",
+    "batchLabel": "Batch {{batchNumber}}",
+    "batchIdLabel": "Batch #{{batchId}}",
+    "unnamedProduct": "Unnamed Product",
+    "subtitle": "{{product}} · {{batch}}",
+    "banner": "The following raw materials are short on stock for reference. Operators may still start work; please contact the warehouse keeper to prepare materials.",
+    "loading": "Checking material shortages...",
+    "loadFailed": "Failed to load shortage data. Please try again later.",
+    "noShortage": "Sufficient stock, no shortages!",
+    "noDetails": "No shortage details available to display.",
+    "summaryPrefix": "Total: ",
+    "summarySuffix": " material(s) short",
+    "summaryPlanned": " (planned {{quantity}}{{unit}})",
+    "required": "Required",
+    "available": "In Stock",
+    "shortfall": "Shortfall"
+  },
+  "processRunOverview": {
+    "headerTitle": "Production Run",
+    "title": "Production Run Overview",
+    "errorTitle": "Error",
+    "loadFailed": "Failed to load production run details",
+    "overallProgress": "Overall Progress",
+    "totalTasks": "Total Steps",
+    "completedTasks": "Completed",
+    "progress": "Progress",
+    "taskList": "Production Steps",
+    "unset": "Not set",
+    "status": {
+      "PENDING": "Pending",
+      "IN_PROGRESS": "In Progress",
+      "COMPLETED": "Completed",
+      "CLOSED": "Closed",
+      "SUPPLEMENTING": "Supplementing"
+    }
+  },
+  "processTaskHistory": {
+    "title": "Production Step History",
+    "loadFailed": "Failed to load history records",
+    "unset": "Not set",
+    "empty": "No history records",
+    "filters": {
+      "all": "All",
+      "completed": "Completed",
+      "closed": "Closed"
+    },
+    "labels": {
+      "planned": "Planned",
+      "completed": "Completed",
+      "progress": "Progress"
+    },
+    "status": {
+      "PENDING": "Pending",
+      "IN_PROGRESS": "In Progress",
+      "COMPLETED": "Completed",
+      "CLOSED": "Closed",
+      "SUPPLEMENTING": "Supplementing"
+    }
+  },
+  "materialRequisitionList": {
+    "title": "Material Requisitions",
+    "loadFailed": "Failed to load material requisitions. Please check your network and retry.",
+    "loading": "Loading material requisitions...",
+    "noticeTitle": "View Only",
+    "noticeBody": "Creating requisitions, picking, transferring, issuing, and closing are not yet available on mobile. Please use the admin portal.",
+    "emptyTitle": "No Material Requisitions",
+    "emptySubtitle": "Requisitions generated from production plans will appear here",
+    "planSuffix": " · Plan {{planNumber}}",
+    "requiredDate": "Required Date: {{date}}",
+    "status": {
+      "DRAFT": "Draft",
+      "PENDING": "Pending Picking",
+      "PICKING": "Picking",
+      "TRANSFERRED": "Transferred",
+      "ISSUED": "Issued",
+      "IN_USE": "In Production",
+      "CLOSED": "Closed",
+      "CANCELLED": "Cancelled"
+    }
+  },
+  "operatorAssignedProcess": {
+    "titleWithEntries": "My Production Step Tasks",
+    "titleEmpty": "Current Production Step",
+    "loading": "Opening your production step...",
+    "loadTasksFailed": "Failed to load assigned production steps",
+    "loadChainFailed": "Failed to load batch production step chain",
+    "loadFailed": "Failed to load current production step. Please try again later.",
+    "noUserError": "Unable to identify current account. Please sign out and sign in again.",
+    "emptyMessage": "No production steps are currently assigned to you. Please contact an administrator.",
+    "refresh": "Refresh",
+    "hintReportable": "{{count}} step(s) ready for production reporting—tap to open. Others are waiting for the previous step.",
+    "hintWaiting": "Your production steps are waiting for the previous step to finish. Pull down to refresh.",
+    "unnamedProduct": "Unnamed Product",
+    "statusReportable": "Reportable ▶",
+    "statusWaiting": "Waiting",
+    "shortageChip": "⚠ Shortage",
+    "batchNumber": "Batch No.: {{batch}}",
+    "currentProcess": "Ready now: Step {{order}}",
+    "myProcess": "My step: Step {{order}}",
+    "waitingFor": "⏳ Waiting for Step {{order}}{{name}} to finish",
+    "assignee": "Assignee: {{name}}",
+    "unassigned": "Unassigned",
+    "blockingInProgress": "In Progress",
+    "blockingNotStarted": "Not Started",
+    "shortageRow": "⚠ {{count}} raw material(s) low on stock—tap to view details →"
+  },
+  "draftReports": {
+    "title": "Pending Sync Drafts",
+    "clearAll": "Clear All",
+    "restoreTitle": "Restore Draft",
+    "restoreMessage": "This will open the team production reporting screen. Some fields must be entered manually.",
+    "go": "Open",
+    "deleteTitle": "Delete Draft",
+    "deleteMessage": "Delete the draft for batch {{batch}}?",
+    "clearAllTitle": "Clear All Drafts",
+    "clearAllMessage": "Delete all {{count}} drafts?",
+    "unlinkedBatch": "Unlinked Batch",
+    "types": {
+      "HOURS": "Hours Report",
+      "TEAM_BATCH": "Team Report",
+      "PROGRESS": "Progress Report"
+    },
+    "output": "Output quantity",
+    "good": "Good",
+    "defect": "Defect",
+    "restoreEdit": "Resume Editing",
+    "emptyTitle": "No Saved Drafts",
+    "emptySubtitle": "Tap 'Save Draft' on a production reporting screen to save unfinished work"
+  },
+  "alertDetail": {
+    "notFound": "Alert not found",
+    "successTitle": "Success",
+    "acknowledgedMessage": "Alert acknowledged",
+    "resolvedMessage": "Alert resolved",
+    "operationFailed": "Operation failed",
+    "metricsTitle": "Metric Details",
+    "metric": "Metric",
+    "currentValue": "Current Value",
+    "baselineValue": "Baseline",
+    "deviation": "Deviation",
+    "productLabel": "Product:",
+    "descriptionLabel": "Description:",
+    "aiAnalysisTitle": "AI Root Cause Analysis",
+    "timelineTitle": "Status Timeline",
+    "timeline": {
+      "created": "Alert Created",
+      "acknowledged": "Acknowledged",
+      "resolved": "Resolved",
+      "autoVerified": "Auto Verified",
+      "manualVerified": "Manually Verified"
+    },
+    "resolutionNotesTitle": "Resolution Notes",
+    "actionsTitle": "Actions",
+    "acknowledgeButton": "Acknowledge Alert",
+    "resolveNotesLabel": "Resolution Notes:",
+    "resolvePlaceholder": "Enter resolution steps...",
+    "markResolved": "Mark as Resolved"
+  },
+  "materialRequisitionDetail": {
+    "title": "Requisition Details",
+    "loading": "Loading details...",
+    "loadFailed": "Failed to load requisition details. Please check your network and retry.",
+    "notFound": "Requisition not found",
+    "requisitionNo": "Requisition No.: {{no}}",
+    "productionPlan": "Production Plan: {{plan}}",
+    "requiredDate": "Required Date: {{date}}",
+    "remarks": "Remarks: {{remarks}}",
+    "itemsTitle": "Material Items ({{count}} total)",
+    "emptyItems": "No item details available",
+    "requiredQty": "Required",
+    "pickedQty": "Picked",
+    "issuedQty": "Issued",
+    "consumedQty": "Consumed",
+    "readOnlyNote": "This page is view only. Picking, transferring, issuing, and closing must be completed in the admin portal.",
+    "status": {
+      "DRAFT": "Draft",
+      "PENDING": "Pending Picking",
+      "PICKING": "Picking",
+      "TRANSFERRED": "Transferred",
+      "ISSUED": "Issued",
+      "IN_USE": "In Production",
+      "CLOSED": "Closed",
+      "CANCELLED": "Cancelled"
+    }
   }
 }

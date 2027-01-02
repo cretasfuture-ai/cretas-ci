@@ -14,7 +14,8 @@
     "submit": "提交",
     "create": "创建",
     "update": "更新",
-    "close": "关闭"
+    "close": "关闭",
+    "hint": "提示"
   },
   "batchStatus": {
     "planned": "已计划",
@@ -55,7 +56,11 @@
       "materialRequisitions": "领料单",
       "teamReport": "班组报工",
       "visionVerify": "拍照核验",
-      "sourceIndividual": "源头个体"
+      "sourceIndividual": "源头个体",
+      "outputReport": "产量上报",
+      "hoursReport": "工时上报",
+      "scanCheckin": "扫码签到",
+      "processTasks": "工序任务"
     },
     "aiAnalysis": {
       "title": "AI智能分析",
@@ -887,6 +892,10 @@
     "messages": {
       "failed": "失败",
       "retry": "请重试"
+    },
+    "values": {
+      "weightPerBox": "{{value}} kg/箱",
+      "boxCount": "{{count}} 箱"
     }
   },
   "materialReceiptAI": {
@@ -1015,7 +1024,8 @@
     "messages": {
       "loadFailed": "加载消耗记录列表失败",
       "retryMessage": "无法加载消耗记录，请稍后重试"
-    }
+    },
+    "defaultMaterialType": "原材料"
   },
   "aiReports": {
     "title": "AI分析报告",
@@ -1557,5 +1567,237 @@
     "dateConfirm": "确认",
     "dateStart": "开始日期",
     "dateEnd": "结束日期"
+  },
+  "materialBatchSuccess": {
+    "title": "入库成功",
+    "subtitle": "原材料已成功入库",
+    "summaryTitle": "入库摘要",
+    "batchNumber": "批次号",
+    "materialName": "物料名称",
+    "quantity": "数量",
+    "supplier": "供应商",
+    "continueReceipt": "继续入库",
+    "viewDetails": "查看详情"
+  },
+  "alertDashboard": {
+    "acknowledgedTitle": "已确认",
+    "acknowledgedMessage": "告警已标记为已确认",
+    "operationFailed": "操作失败",
+    "status": {
+      "ACTIVE": "待处理",
+      "ACKNOWLEDGED": "已确认",
+      "RESOLVED": "已解决",
+      "VERIFIED": "已验证"
+    },
+    "summary": {
+      "critical": "严重",
+      "warning": "警告",
+      "active": "待处理",
+      "resolvedToday": "今日解决"
+    },
+    "currentValue": "当前: {{value}}",
+    "acknowledge": "确认",
+    "empty": "暂无告警"
+  },
+  "yieldBatchSelect": {
+    "title": "选择报工批次",
+    "scanButton": "扫码选批次",
+    "loading": "加载在产批次...",
+    "loadFailedTitle": "加载失败",
+    "loadFailedMessage": "加载批次失败",
+    "notFoundTitle": "未找到批次",
+    "notFoundMessage": "请检查条码是否正确",
+    "queryFailedTitle": "查询失败",
+    "queryFailedMessage": "扫码查询失败",
+    "emptyTitle": "暂无在产批次",
+    "emptyDescription": "只有'生产中'的批次可逐道报工，请先开始生产或联系主管",
+    "refresh": "刷新",
+    "batchMeta": "计划 {{target}} · 状态 {{status}}"
+  },
+  "shortageAlertDetail": {
+    "title": "缺料明细",
+    "batchLabel": "批次 {{batchNumber}}",
+    "batchIdLabel": "批次 #{{batchId}}",
+    "unnamedProduct": "未命名产品",
+    "subtitle": "{{product}} · {{batch}}",
+    "banner": "以下原料库存不足，供参考。操作员仍可继续开工，请联系仓管备料。",
+    "loading": "正在查询缺料情况...",
+    "loadFailed": "加载缺料数据失败，请稍后重试",
+    "noShortage": "库存充足，无缺料！",
+    "noDetails": "暂无可展示的缺料明细。",
+    "summaryPrefix": "共 ",
+    "summarySuffix": " 种原料缺料",
+    "summaryPlanned": "（计划 {{quantity}}{{unit}}）",
+    "required": "需求",
+    "available": "库存",
+    "shortfall": "缺口"
+  },
+  "processRunOverview": {
+    "headerTitle": "生产单",
+    "title": "生产单总览",
+    "errorTitle": "错误",
+    "loadFailed": "加载生产单信息失败",
+    "overallProgress": "整体进度",
+    "totalTasks": "总工序",
+    "completedTasks": "已完成",
+    "progress": "总进度",
+    "taskList": "工序列表",
+    "unset": "未设置",
+    "status": {
+      "PENDING": "待开始",
+      "IN_PROGRESS": "进行中",
+      "COMPLETED": "已完成",
+      "CLOSED": "已关闭",
+      "SUPPLEMENTING": "补报中"
+    }
+  },
+  "processTaskHistory": {
+    "title": "工序历史",
+    "loadFailed": "加载历史记录失败",
+    "unset": "未设置",
+    "empty": "暂无历史记录",
+    "filters": {
+      "all": "全部",
+      "completed": "已完成",
+      "closed": "已关闭"
+    },
+    "labels": {
+      "planned": "计划",
+      "completed": "完成",
+      "progress": "进度"
+    },
+    "status": {
+      "PENDING": "待开始",
+      "IN_PROGRESS": "进行中",
+      "COMPLETED": "已完成",
+      "CLOSED": "已关闭",
+      "SUPPLEMENTING": "补报中"
+    }
+  },
+  "materialRequisitionList": {
+    "title": "领料单",
+    "loadFailed": "加载领料单失败，请检查网络后重试",
+    "loading": "加载领料单...",
+    "noticeTitle": "当前仅支持查看",
+    "noticeBody": "生成需求单、备料、调拨、签收、关单等操作暂未在手机端上线，请使用管理后台完成。",
+    "emptyTitle": "暂无领料单",
+    "emptySubtitle": "生产计划生成需求单后，会显示在这里",
+    "planSuffix": " · 计划 {{planNumber}}",
+    "requiredDate": "需求日期：{{date}}",
+    "status": {
+      "DRAFT": "草稿",
+      "PENDING": "待备料",
+      "PICKING": "备料中",
+      "TRANSFERRED": "已调拨",
+      "ISSUED": "已签收",
+      "IN_USE": "生产中",
+      "CLOSED": "已关单",
+      "CANCELLED": "已取消"
+    }
+  },
+  "operatorAssignedProcess": {
+    "titleWithEntries": "我的工序任务",
+    "titleEmpty": "当前工序",
+    "loading": "正在打开你的工序...",
+    "loadTasksFailed": "加载分配工序失败",
+    "loadChainFailed": "加载批次工序链失败",
+    "loadFailed": "加载当前工序失败，请稍后重试",
+    "noUserError": "无法识别当前账号，请退出后重新登录",
+    "emptyMessage": "当前没有分配给你的工序，请联系管理员分配。",
+    "refresh": "刷新",
+    "hintReportable": "你有 {{count}} 道可以报工，点击进入；其余在等上一道完成。",
+    "hintWaiting": "你的工序都在等上一道完成，完成后这里会变成可报工（可下拉刷新）。",
+    "unnamedProduct": "未命名产品",
+    "statusReportable": "可报工 ▶",
+    "statusWaiting": "等待中",
+    "shortageChip": "⚠ 缺料",
+    "batchNumber": "批次号：{{batch}}",
+    "currentProcess": "现在可报：第 {{order}} 道",
+    "myProcess": "我的工序：第 {{order}} 道",
+    "waitingFor": "⏳ 在等第 {{order}} 道{{name}} 完成",
+    "assignee": "负责人：{{name}}",
+    "unassigned": "未分配",
+    "blockingInProgress": "进行中",
+    "blockingNotStarted": "未开始",
+    "shortageRow": "⚠ {{count}} 种原料库存不足，点击查看缺口明细 →"
+  },
+  "draftReports": {
+    "title": "待同步草稿",
+    "clearAll": "清空",
+    "restoreTitle": "恢复草稿",
+    "restoreMessage": "将打开班组报工页面，部分数据需手动填写",
+    "go": "前往",
+    "deleteTitle": "删除草稿",
+    "deleteMessage": "确定删除批次 {{batch}} 的草稿？",
+    "clearAllTitle": "清空所有草稿",
+    "clearAllMessage": "确定删除全部 {{count}} 条草稿？",
+    "unlinkedBatch": "未关联批次",
+    "types": {
+      "HOURS": "工时上报",
+      "TEAM_BATCH": "班组报工",
+      "PROGRESS": "进度上报"
+    },
+    "output": "产出",
+    "good": "合格",
+    "defect": "缺陷",
+    "restoreEdit": "恢复编辑",
+    "emptyTitle": "暂无保存的草稿",
+    "emptySubtitle": "在报工页面可点击「保存草稿」暂存未完成的报工"
+  },
+  "alertDetail": {
+    "notFound": "告警不存在",
+    "successTitle": "成功",
+    "acknowledgedMessage": "告警已确认",
+    "resolvedMessage": "告警已解决",
+    "operationFailed": "操作失败",
+    "metricsTitle": "指标详情",
+    "metric": "指标",
+    "currentValue": "当前值",
+    "baselineValue": "基线值",
+    "deviation": "偏差",
+    "productLabel": "产品:",
+    "descriptionLabel": "描述:",
+    "aiAnalysisTitle": "AI 根因分析",
+    "timelineTitle": "状态时间线",
+    "timeline": {
+      "created": "创建告警",
+      "acknowledged": "已确认",
+      "resolved": "已解决",
+      "autoVerified": "自动验证",
+      "manualVerified": "人工验证"
+    },
+    "resolutionNotesTitle": "解决说明",
+    "actionsTitle": "操作",
+    "acknowledgeButton": "确认告警",
+    "resolveNotesLabel": "解决说明:",
+    "resolvePlaceholder": "输入解决措施...",
+    "markResolved": "标记为已解决"
+  },
+  "materialRequisitionDetail": {
+    "title": "需求单详情",
+    "loading": "加载详情...",
+    "loadFailed": "加载需求单详情失败，请检查网络后重试",
+    "notFound": "未找到该需求单",
+    "requisitionNo": "需求单号：{{no}}",
+    "productionPlan": "生产计划：{{plan}}",
+    "requiredDate": "需求日期：{{date}}",
+    "remarks": "备注：{{remarks}}",
+    "itemsTitle": "物料明细（共 {{count}} 项）",
+    "emptyItems": "暂无明细数据",
+    "requiredQty": "需求量",
+    "pickedQty": "已备料",
+    "issuedQty": "已签收",
+    "consumedQty": "已消耗",
+    "readOnlyNote": "本页仅供查看。备料 / 调拨 / 签收 / 关单等操作请使用管理后台完成。",
+    "status": {
+      "DRAFT": "草稿",
+      "PENDING": "待备料",
+      "PICKING": "备料中",
+      "TRANSFERRED": "已调拨",
+      "ISSUED": "已签收",
+      "IN_USE": "生产中",
+      "CLOSED": "已关单",
+      "CANCELLED": "已取消"
+    }
   }
 }

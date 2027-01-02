@@ -26,6 +26,7 @@ import {
 import { useFocusEffect, useRoute, useNavigation } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { ScreenWrapper } from '../../components/ui';
 import { AppDialogHost } from '../../components/ui/AppDialog';
 import {
@@ -54,6 +55,7 @@ type NavPropT = NativeStackNavigationProp<StackParamList, 'ShortageAlertDetail'>
 
 // ── 单行缺料条目 ──
 function ShortageRow({ item }: { item: ShortageItem }) {
+  const { t } = useTranslation('processing');
   const shortLabel = item.shortfallQuantity.toFixed(2);
   const reqLabel = item.requiredQuantity.toFixed(2);
   const avlLabel = item.availableQuantity.toFixed(2);
@@ -68,19 +70,19 @@ function ShortageRow({ item }: { item: ShortageItem }) {
       </View>
       <View style={styles.rowRight}>
         <View style={styles.qtyRow}>
-          <Text style={styles.qtyLabel}>需求</Text>
+          <Text style={styles.qtyLabel}>{t('shortageAlertDetail.required')}</Text>
           <Text style={styles.qtyValue}>
             {reqLabel} {item.unit}
           </Text>
         </View>
         <View style={styles.qtyRow}>
-          <Text style={styles.qtyLabel}>库存</Text>
+          <Text style={styles.qtyLabel}>{t('shortageAlertDetail.available')}</Text>
           <Text style={[styles.qtyValue, item.availableQuantity <= 0 && styles.zeroQty]}>
             {avlLabel} {item.unit}
           </Text>
         </View>
         <View style={styles.qtyRow}>
-          <Text style={styles.qtyLabel}>缺口</Text>
+          <Text style={styles.qtyLabel}>{t('shortageAlertDetail.shortfall')}</Text>
           <Text style={[styles.qtyValue, styles.shortfallValue]}>
             -{shortLabel} {item.unit}
           </Text>
@@ -91,6 +93,7 @@ function ShortageRow({ item }: { item: ShortageItem }) {
 }
 
 export default function ShortageAlertDetailScreen() {
+  const { t } = useTranslation('processing');
   const navigation = useNavigation<NavPropT>();
   const route = useRoute<RoutePropT>();
   const { getFactoryId } = useAuthStore();
@@ -122,11 +125,11 @@ export default function ShortageAlertDetailScreen() {
       setShortfallLeafCount(result.shortfallLeafCount);
       setShortageItems(items);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载缺料数据失败，请稍后重试');
+      setError(err instanceof Error ? err.message : t('shortageAlertDetail.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [productTypeId, plannedQuantity, getFactoryId]);
+  }, [productTypeId, plannedQuantity, getFactoryId, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -134,8 +137,10 @@ export default function ShortageAlertDetailScreen() {
     }, [loadShortage]),
   );
 
-  const batchLabel = batchNumber ? `批次 ${batchNumber}` : `批次 #${batchId}`;
-  const productLabel = productTypeName ?? '未命名产品';
+  const batchLabel = batchNumber
+    ? t('shortageAlertDetail.batchLabel', { batchNumber })
+    : t('shortageAlertDetail.batchIdLabel', { batchId });
+  const productLabel = productTypeName ?? t('shortageAlertDetail.unnamedProduct');
 
   return (
     <ScreenWrapper testID="shortage-alert-detail" edges={['top']} backgroundColor={theme.colors.background}>
@@ -143,8 +148,8 @@ export default function ShortageAlertDetailScreen() {
       <Appbar.Header elevated style={{ backgroundColor: theme.colors.surface }}>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
         <Appbar.Content
-          title="缺料明细"
-          subtitle={`${productLabel} · ${batchLabel}`}
+          title={t('shortageAlertDetail.title')}
+          subtitle={t('shortageAlertDetail.subtitle', { product: productLabel, batch: batchLabel })}
           titleStyle={{ fontWeight: '600' }}
         />
         <Appbar.Action icon="refresh" onPress={loadShortage} />
@@ -157,14 +162,14 @@ export default function ShortageAlertDetailScreen() {
         style={styles.banner}
       >
         <Text style={styles.bannerText}>
-          以下原料库存不足，供参考。操作员仍可继续开工，请联系仓管备料。
+          {t('shortageAlertDetail.banner')}
         </Text>
       </Banner>
 
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" />
-          <Text style={styles.hint}>正在查询缺料情况...</Text>
+          <Text style={styles.hint}>{t('shortageAlertDetail.loading')}</Text>
         </View>
       ) : error ? (
         <View style={styles.center}>
@@ -176,8 +181,8 @@ export default function ShortageAlertDetailScreen() {
           <IconButton icon="check-circle-outline" size={52} iconColor={theme.colors.primary} />
           <Text style={styles.hint}>
             {shortfallLeafCount === 0
-              ? '库存充足，无缺料！'
-              : '暂无可展示的缺料明细。'}
+              ? t('shortageAlertDetail.noShortage')
+              : t('shortageAlertDetail.noDetails')}
           </Text>
         </View>
       ) : (
@@ -188,9 +193,11 @@ export default function ShortageAlertDetailScreen() {
               <View style={styles.summaryRow}>
                 <Icon source="package-variant-closed-remove" size={24} color={theme.colors.error} />
                 <Text style={styles.summaryText}>
-                  共 <Text style={styles.summaryCount}>{shortfallLeafCount}</Text> 种原料缺料
+                  {t('shortageAlertDetail.summaryPrefix')}
+                  <Text style={styles.summaryCount}>{shortfallLeafCount}</Text>
+                  {t('shortageAlertDetail.summarySuffix')}
                   {plannedQuantity != null
-                    ? `（计划 ${plannedQuantity}${plannedUnit ?? ''}）`
+                    ? t('shortageAlertDetail.summaryPlanned', { quantity: plannedQuantity, unit: plannedUnit ?? '' })
                     : ''}
                 </Text>
               </View>

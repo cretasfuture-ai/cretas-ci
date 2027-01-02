@@ -16,12 +16,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { ProcessingStackParamList } from '../../types/navigation';
 
 type ScreenRouteProp = RouteProp<ProcessingStackParamList, 'MaterialBatchSuccess'>;
 type ScreenNavProp = NativeStackNavigationProp<ProcessingStackParamList, 'MaterialBatchSuccess'>;
 
 const MaterialBatchSuccessScreen: React.FC = () => {
+  const { t } = useTranslation('processing');
   const navigation = useNavigation<ScreenNavProp>();
   const route = useRoute<ScreenRouteProp>();
   const { batchNumber, materialName, quantity, supplierName } = route.params;
@@ -44,36 +46,36 @@ const MaterialBatchSuccessScreen: React.FC = () => {
           <MaterialCommunityIcons name="check-circle" size={80} color="#10B981" />
         </View>
 
-        <Text style={styles.title}>入库成功</Text>
-        <Text style={styles.subtitle}>原材料已成功入库</Text>
+        <Text style={styles.title}>{t('materialBatchSuccess.title')}</Text>
+        <Text style={styles.subtitle}>{t('materialBatchSuccess.subtitle')}</Text>
 
         {/* Summary card */}
         <View style={styles.summaryCard}>
-          <Text style={styles.cardTitle}>入库摘要</Text>
+          <Text style={styles.cardTitle}>{t('materialBatchSuccess.summaryTitle')}</Text>
 
           <View style={styles.row}>
-            <Text style={styles.label}>批次号</Text>
+            <Text style={styles.label}>{t('materialBatchSuccess.batchNumber')}</Text>
             <Text style={styles.value}>{batchNumber}</Text>
           </View>
 
           <View style={styles.divider} />
 
           <View style={styles.row}>
-            <Text style={styles.label}>物料名称</Text>
+            <Text style={styles.label}>{t('materialBatchSuccess.materialName')}</Text>
             <Text style={styles.valueHighlight}>{materialName || '-'}</Text>
           </View>
 
           <View style={styles.divider} />
 
           <View style={styles.row}>
-            <Text style={styles.label}>数量</Text>
+            <Text style={styles.label}>{t('materialBatchSuccess.quantity')}</Text>
             <Text style={[styles.value, { color: '#10B981' }]}>{quantity}</Text>
           </View>
 
           <View style={styles.divider} />
 
           <View style={styles.row}>
-            <Text style={styles.label}>供应商</Text>
+            <Text style={styles.label}>{t('materialBatchSuccess.supplier')}</Text>
             <Text style={styles.value}>{supplierName || '-'}</Text>
           </View>
         </View>
@@ -82,12 +84,12 @@ const MaterialBatchSuccessScreen: React.FC = () => {
         <View style={styles.actions}>
           <TouchableOpacity style={styles.primaryButton} onPress={handleContinueReceipt}>
             <MaterialCommunityIcons name="package-down" size={20} color="#fff" />
-            <Text style={styles.primaryButtonText}>继续入库</Text>
+            <Text style={styles.primaryButtonText}>{t('materialBatchSuccess.continueReceipt')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.secondaryButton} onPress={handleViewBatches}>
             <MaterialCommunityIcons name="format-list-bulleted" size={20} color="#4F46E5" />
-            <Text style={styles.secondaryButtonText}>查看详情</Text>
+            <Text style={styles.secondaryButtonText}>{t('materialBatchSuccess.viewDetails')}</Text>
           </TouchableOpacity>
         </View>
       </View>

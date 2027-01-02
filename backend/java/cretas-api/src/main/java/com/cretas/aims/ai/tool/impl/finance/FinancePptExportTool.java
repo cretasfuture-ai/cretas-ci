@@ -2,6 +2,9 @@ package com.cretas.aims.ai.tool.impl.finance;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.client.PythonSmartBIClient;
+import com.cretas.aims.i18n.OutputMessages;
+import com.cretas.aims.i18n.RequestLocaleContext;
+import com.cretas.aims.i18n.SupportedLocale;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -65,12 +68,14 @@ public class FinancePptExportTool extends AbstractBusinessTool {
     @Override
     protected Map<String, Object> doExecute(String factoryId,
             Map<String, Object> params, Map<String, Object> context) throws Exception {
+        String language = RequestLocaleContext.currentLanguage();
         Map<String, String> chartImages = (Map<String, String>) params.get("chart_images");
         Map<String, String> analysisResults = (Map<String, String>) params.getOrDefault("analysis_results", new HashMap<>());
         Integer year = getInteger(params, "year", 2026);
-        String companyName = getString(params, "company_name", "白垩纪科技");
+        String defaultCompany = SupportedLocale.DEFAULT.equals(language) ? "白垩纪科技" : "Cretas";
+        String companyName = getString(params, "company_name", defaultCompany);
 
-        log.info("Exporting financial PPT: {} charts, company={}", chartImages.size(), companyName);
+        log.info("Exporting financial PPT: {} charts, company={}, lang={}", chartImages.size(), companyName, language);
 
         // factoryId used as request origin marker — no data lookup needed here,
         // all chart data is sent by the caller as base64 images.
@@ -81,14 +86,20 @@ public class FinancePptExportTool extends AbstractBusinessTool {
         request.put("year", year);
         request.put("company_name", companyName);
 
-        Map<String, Object> result = pythonClient.callFinancialDashboard(
-                "/export-ppt", request, factoryId);
+        Map<String, Object> result = pythonClient.exportFinancialDashboardPpt(request, factoryId);
 
         if (result == null) {
-            return buildSimpleResult("PPT导出失败：Python服务不可用", null);
+            return buildSimpleResult(OutputMessages.render("ai-output", language, "finance.ppt.unavailable"), null);
+        }
+        if (Boolean.FALSE.equals(result.get("success"))) {
+            String err = result.get("error") instanceof String s && !s.isBlank() ? s : null;
+            String message = err != null
+                    ? OutputMessages.render("ai-output", language, "finance.ppt.failed", err)
+                    : OutputMessages.render("ai-output", language, "finance.ppt.unavailable");
+            return buildSimpleResult(message, result);
         }
 
-        return buildSimpleResult("PPT导出成功", result);
+        return buildSimpleResult(OutputMessages.render("ai-output", language, "finance.ppt.success"), result);
     }
 
     /** spec §8.2 有副作用, 须走 W0 写确认闸 */

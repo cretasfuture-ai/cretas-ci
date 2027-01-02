@@ -2,8 +2,8 @@
  "version": 3,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "854d5667dccf01c40e2bcbfa384ab4423b6ae3e9",
- "fingerprint": "453fe4358d341e4f8c6c45600d9e241cdbc3326f28057418376ba340cb9471c7",
+ "source_head": "1d300c429b08df101f816ffb2ec0461cd241d599",
+ "fingerprint": "e7f5a358a3df4be78a8e1ef3c3a022e82082489932cf11622b55b2c66334d0fd",
  "purpose": "v3（Steve 口径）：只有缺了必填且无合理默认、或对象确实指不定时才 NEED_CLARIFY，其余按默认执行；老师一致仍只是银标。",
  "rules": [
   {
@@ -48,7 +48,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空，当前句没有给出其中任何字段的值，也没有换任务或取消：继续追问该字段。",
    "source": [
-    "backend/python/ai/matcher/decision.py:618",
+    "backend/python/ai/matcher/decision.py:641",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空、没回答也没换任务 → 继续追问"
@@ -2957,8 +2957,8 @@
    "must_ask": [
     {
      "param": "name",
-     "description": "员工姓名, 可只给姓加老/小 (如 张三 / 老张)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:82"
+     "description": "原话中的完整员工姓名，保留字母、数字和连接符。也可只给姓加老/小 (如 张三 / 老张)",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:83"
     }
    ],
    "defaults": [],
@@ -2966,14 +2966,14 @@
     {
      "param": "username",
      "description": "账号 (候选里给的, 用来指定是哪一位)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:84"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:85"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:78"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:79"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:92"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:93"
    ]
   },
   "HR_EXPENSE_REQUEST_QUERY": {

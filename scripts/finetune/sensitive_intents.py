@@ -34,6 +34,7 @@ SENSITIVE = {
     'INDICATOR_COMPARISON': '指标可含单价/毛利/营收（拿不准，归敏感）',
     'INDICATOR_QUERY': '指标可含单价/毛利/营收（拿不准，归敏感）',
     'SMART_INDICATOR_QUERY': '指标可含单价/营收（拿不准，归敏感）',
+    'MATERIAL_BATCH_QUERY': '原料批次明细含单价与库存金额',
     'MATERIAL_DISPOSAL_RECOMMENDATION': '处置建议可含价格（拿不准，归敏感）',
     'MONTHLY_FINANCIAL_CLOSE': '财务复盘含工资、应付',
     'OPPORTUNITY_FUNNEL_STATS': '商机金额',

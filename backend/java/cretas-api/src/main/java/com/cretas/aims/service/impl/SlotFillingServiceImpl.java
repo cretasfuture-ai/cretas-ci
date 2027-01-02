@@ -141,15 +141,10 @@ public class SlotFillingServiceImpl implements SlotFillingService {
                     factoryId);
 
             // This tool uses the generic slot "name", which cannot be grounded globally as an employee.
-            if ("employee_work_location_query".equals(intent.getToolName())
-                    && (!(extractedParams.get("name") instanceof String name)
-                    || EmployeeWorkLocationQueryTool.isPlaceholderName(name))) {
-                extractedParams.remove("name");
-                if (factoryEntityResolver != null) {
-                    factoryEntityResolver.mentionedEmployeeName(factoryId, request.getUserInput())
-                            .filter(value -> !EmployeeWorkLocationQueryTool.isPlaceholderName(value))
-                            .ifPresent(value -> extractedParams.put("name", value));
-                }
+            if ("employee_work_location_query".equals(intent.getToolName())) {
+                EmployeeWorkLocationQueryTool.groundName(extractedParams, factoryEntityResolver == null
+                        ? java.util.Optional.empty()
+                        : factoryEntityResolver.mentionedEmployeeName(factoryId, request.getUserInput()));
             }
 
             log.debug("从用户输入提取参数: intentCode={}, extracted={}",

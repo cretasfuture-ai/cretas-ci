@@ -384,6 +384,53 @@ def test_shortlist_catalog_lines_carry_three_common_phrases():
     assert "X_NO_KW｜无关键词\n" in system  # 没有关键词时不留空括号
 
 
+@pytest.mark.parametrize("query,locale,retrieved,read", [
+    ("本月原料入库重量", "zh-CN", ["MATERIAL_BATCH_QUERY"], "INVENTORY_INBOUND_PERIOD_SUMMARY"),
+    ("How is our factory performing this month?", "en-US", ["MONTHLY_FINANCIAL_CLOSE"], "REPORT_DASHBOARD_OVERVIEW"),
+    ("Come sta andando la fabbrica questo mese?", "it-IT", ["MONTHLY_FINANCIAL_CLOSE"], "REPORT_DASHBOARD_OVERVIEW"),
+    ("帮我看下最近7天采购单，别太多，先看前20条", "zh-CN",
+     ["ORDER_LIST", "PURCHASE_FINANCE_APPROVE", "PROCUREMENT_ORDER_CREATE"], "PURCHASE_ORDER_LIST"),
+])
+def test_visible_read_reaches_final_decision_when_retrieval_only_finds_neighbors(query, locale, retrieved, read):
+    from ai.factory_catalog import get_catalog
+
+    catalog = get_catalog()["canonical"]
+    rows = [dict(catalog[c], id=str(i)) for i, c in enumerate([*retrieved, read])]
+
+    def match(visible, winner):
+        matcher = FakeDecision(retrieved, {winner: 0.99})
+        result = asyncio.run(_orch(matcher).match(
+            query=query, factoryId="F006", businessType="FACTORY", userId="7", role="factory_super_admin",
+            visible_intents=visible, history=[], min_confidence=0.7, enable_llm=True, locale=locale))
+        assert result.bestMatch.intentCode == winner and not result.requiresConfirmation
+        return matcher.seen_options
+
+    assert match(rows, read) == [*retrieved, read]
+    # No hidden/privileged candidate can be restored, nor does adding a read force the model to choose it.
+    assert match(rows[:-1], retrieved[0]) == retrieved
+    assert match([*rows[:-1], dict(rows[-1], sensitivity_level="HIGH")], retrieved[0]) == retrieved
+
+
+@pytest.mark.parametrize("locale,query,overview", [
+    ("en-US", "How is our factory performing this month?", "REPORT_DASHBOARD_OVERVIEW"),
+    ("it-IT", "Come sta andando la fabbrica questo mese?", "REPORT_SALES_MARGIN_SUMMARY"),
+])
+def test_model_overview_scope_excludes_financial_review_even_after_backfill(locale, query, overview):
+    from ai.factory_catalog import get_catalog
+
+    finance = "MONTHLY_FINANCIAL_CLOSE"
+    catalog = get_catalog()["canonical"]
+    rows = [dict(catalog[c], id=str(i)) for i, c in enumerate([overview, finance])]
+    for lead, question in [(overview, query), (finance, "Monthly financial statement review")]:
+        matcher = FakeDecision([lead, finance], {lead: 0.99})
+        result = asyncio.run(_orch(matcher, sem=FakeSemantic([(finance, 0.98)])).match(
+            query=question, factoryId="F006", businessType="FACTORY", userId="7", role="factory_super_admin",
+            visible_intents=rows, history=[], min_confidence=0.7, enable_llm=True, locale=locale,
+            phrase_candidate_codes=[finance]))
+        assert result.bestMatch.intentCode == lead and not result.requiresConfirmation
+        assert (finance in matcher.seen_options) == (lead == finance)
+
+
 def test_shortlist_options_preserve_quantity_and_count_semantics():
     from ai.matcher.decision import build_shortlist_messages
 

@@ -1170,7 +1170,12 @@
     "suggestions": "建议",
     "items": "项",
     "noReports": "暂无报告",
-    "noReportsHint": "暂无任何分析报告"
+    "noReportsHint": "暂无任何分析报告",
+    "loadNetworkError": "报告未能加载。请检查网络后重新加载。",
+    "dailyReport": "日报",
+    "generationFailed": "生成失败",
+    "generationFailedHint": "报告生成失败，请重新生成。",
+    "reload": "重新加载"
   },
   "intentSuggestions": {
     "createIntent": "新建意图",
@@ -1384,5 +1389,12 @@
     "selectLanguage": "选择语言",
     "logout": "退出登录",
     "cancel": "取消"
+  },
+  "factoryReadiness": {
+    "loadFailed": "建厂就绪状态读取失败",
+    "readonlyHint": "只读取本厂的日常业务准备情况，不会修改任何资料或单据。",
+    "noBlueprint": "缺正式资料：本厂还没有正式建厂蓝图",
+    "noDomains": "无法判断：报告没有给出业务就绪情况",
+    "missingCheck": "{{label}}：{{state}}（{{detail}}）→ 请在「{{remedy}}」补齐"
   }
 }

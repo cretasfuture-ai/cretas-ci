@@ -158,7 +158,9 @@
     "confirmTitle": "Logout",
     "confirmMessage": "Are you sure you want to logout?",
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "confirmWithAccount": "Sign out of {{account}}?",
+    "confirmAction": "Sign Out"
   },
   "messages": {
     "saveSuccess": "Saved successfully",

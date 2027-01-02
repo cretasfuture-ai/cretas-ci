@@ -4,6 +4,7 @@
  * 全部满足后给出「去新建第一笔」入口，跳到现有业务列表页。
  */
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -15,6 +16,7 @@ import { CHECK_STATE_LABEL, DOMAIN_STATE_LABEL, firstActionTarget, missingChecks
 type Nav = NativeStackNavigationProp<FAHomeStackParamList, 'FactoryReadiness'>;
 
 export function FactoryReadinessScreen() {
+  const { t } = useTranslation('home');
   const navigation = useNavigation<Nav>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -27,7 +29,7 @@ export function FactoryReadinessScreen() {
     try {
       setData(await getMyFactoryReadiness());
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : '建厂就绪状态读取失败');
+      setError(failure instanceof Error ? failure.message : t('factoryReadiness.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -43,24 +45,24 @@ export function FactoryReadinessScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']} testID="factory-readiness-screen">
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.hint}>只读取本厂的日常业务准备情况，不会修改任何资料或单据。</Text>
+        <Text style={styles.hint}>{t('factoryReadiness.readonlyHint')}</Text>
         {loading && <ActivityIndicator testID="readiness-loading" />}
         {!!error && (
           <View style={styles.card} testID="readiness-error">
             <Text style={styles.bad}>{error}</Text>
             <TouchableOpacity onPress={load} testID="readiness-retry">
-              <Text style={styles.link}>重试</Text>
+              <Text style={styles.link}>{t('common:buttons.retry')}</Text>
             </TouchableOpacity>
           </View>
         )}
         {data?.state === 'NO_CANONICAL_BLUEPRINT' && (
           <View style={styles.card} testID="readiness-no-blueprint">
-            <Text style={styles.bad}>缺正式资料：本厂还没有正式建厂蓝图</Text>
+            <Text style={styles.bad}>{t('factoryReadiness.noBlueprint')}</Text>
           </View>
         )}
         {data?.state === 'READY_TO_READ' && domains.length === 0 && (
           <View style={styles.card} testID="readiness-no-domains">
-            <Text style={styles.bad}>无法判断：报告没有给出业务就绪情况</Text>
+            <Text style={styles.bad}>{t('factoryReadiness.noDomains')}</Text>
           </View>
         )}
         {domains.map((domain) => {
@@ -74,7 +76,12 @@ export function FactoryReadinessScreen() {
               <Text style={styles.sub}>{domain.applicabilityBasis}</Text>
               {gaps.map((check) => (
                 <Text key={check.code} style={styles.bad}>
-                  {check.label}：{CHECK_STATE_LABEL[check.state]}（{check.detail}）→ 请在「{check.remedyLabel}」补齐
+                  {t('factoryReadiness.missingCheck', {
+                    label: check.label,
+                    state: CHECK_STATE_LABEL[check.state],
+                    detail: check.detail,
+                    remedy: check.remedyLabel,
+                  })}
                 </Text>
               ))}
               {target && (

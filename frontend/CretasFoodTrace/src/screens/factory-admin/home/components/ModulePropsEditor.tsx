@@ -5,6 +5,7 @@
  * 根据模块类型动态生成表单字段
  */
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   View,
   Text,
@@ -193,11 +194,12 @@ const StringField: React.FC<FieldRendererProps> = ({ field, value, onChange }) =
  * 枚举字段 - Picker/Select
  */
 const EnumField: React.FC<FieldRendererProps> = ({ field, value, onChange }) => {
+  const { t } = useTranslation('common');
   const [menuVisible, setMenuVisible] = useState(false);
   const options = field.options ?? [];
 
   const selectedOption = options.find((opt) => opt.value === value);
-  const displayText = selectedOption?.label ?? '请选择';
+  const displayText = selectedOption?.label ?? t('pleaseSelect');
 
   return (
     <View style={styles.fieldContainer}>
@@ -319,6 +321,7 @@ export const ModulePropsEditor: React.FC<ModulePropsEditorProps> = ({
   onSave,
   onClose,
 }) => {
+  const { t } = useTranslation('common');
   // 临时配置状态
   const [config, setConfig] = useState<ModuleConfig>({});
 
@@ -426,7 +429,7 @@ export const ModulePropsEditor: React.FC<ModulePropsEditorProps> = ({
               {schema.fields.length === 0 ? (
                 <View style={styles.emptyContainer}>
                   <Icon source="information-outline" size={48} color="#9CA3AF" />
-                  <Text style={styles.emptyText}>此模块暂无可配置项</Text>
+                  <Text style={styles.emptyText}>{t('modulePropsEditor.noConfigurableFields')}</Text>
                 </View>
               ) : (
                 schema.fields.map((field, index) => (
@@ -450,7 +453,7 @@ export const ModulePropsEditor: React.FC<ModulePropsEditorProps> = ({
                 style={[styles.footerButton, styles.cancelButton]}
                 onPress={handleCancel}
               >
-                <Text style={styles.cancelButtonText}>取消</Text>
+                <Text style={styles.cancelButtonText}>{t('buttons.cancel')}</Text>
               </Pressable>
               <Pressable
                 style={[
@@ -461,7 +464,7 @@ export const ModulePropsEditor: React.FC<ModulePropsEditorProps> = ({
                 onPress={handleSave}
               >
                 <Icon source="check" size={20} color="#fff" />
-                <Text style={styles.saveButtonText}>保存</Text>
+                <Text style={styles.saveButtonText}>{t('buttons.save')}</Text>
               </Pressable>
             </View>
           </Pressable>

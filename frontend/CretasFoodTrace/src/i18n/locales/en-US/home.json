@@ -1309,7 +1309,12 @@
     "suggestions": "Suggestions",
     "items": "items",
     "noReports": "No reports",
-    "noReportsHint": "No analysis reports available"
+    "noReportsHint": "No analysis reports available",
+    "loadNetworkError": "Failed to load reports. Please check your network and reload.",
+    "dailyReport": "Daily Report",
+    "generationFailed": "Generation Failed",
+    "generationFailedHint": "Report generation failed. Please regenerate.",
+    "reload": "Reload"
   },
   "intentSuggestions": {
     "createIntent": "Create Intent",
@@ -1394,5 +1399,12 @@
     "selectLanguage": "Select Language",
     "logout": "Sign Out",
     "cancel": "Cancel"
+  },
+  "factoryReadiness": {
+    "loadFailed": "Failed to load factory readiness status",
+    "readonlyHint": "Reads daily operational readiness for this factory only; no master data or documents will be modified.",
+    "noBlueprint": "Missing official data: no formal factory blueprint found yet",
+    "noDomains": "Unable to determine: the report did not include business readiness items",
+    "missingCheck": "{{label}}: {{state}} ({{detail}}) → Please complete in \"{{remedy}}\""
   }
 }

@@ -61,7 +61,8 @@
   },
   "attachment": {
     "video": "视频",
-    "openFailed": "无法打开附件。请重试。"
+    "openFailed": "无法打开附件。请重试。",
+    "sectionTitle": "附件"
   },
   "status": {
     "loading": "加载中...",
@@ -618,5 +619,12 @@
     "required_help": "如果无法下载或安装，请检查网络和安装权限，仍有问题请联系管理员。",
     "required_missing_url": "服务器暂未提供安装地址。请联系管理员配置后点击“重新检查”。",
     "required_open_failed": "无法打开安装地址。请检查网络后重试，仍有问题请联系管理员。"
+  },
+  "pageEditor": {
+    "notLoggedInTitle": "未登录",
+    "notLoggedInMessage": "请先登录工厂管理员账号再使用页面编辑器。"
+  },
+  "modulePropsEditor": {
+    "noConfigurableFields": "此模块暂无可配置项"
   }
 }

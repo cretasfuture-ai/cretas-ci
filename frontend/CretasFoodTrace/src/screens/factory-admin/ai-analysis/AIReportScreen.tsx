@@ -62,7 +62,7 @@ export function AIReportScreen() {
     } catch (err) {
       if (sequence !== requestSequence.current) return;
       setLoadedReaderKey(readerKey);
-      setError('报告未能加载。请检查网络后重新加载。');
+      setError(t('aiReport.loadNetworkError'));
     } finally {
       if (sequence === requestSequence.current) {
         setLoading(false);
@@ -109,7 +109,7 @@ export function AIReportScreen() {
   const getReportTypeLabel = (type: string): string => {
     const labels: Record<string, string> = {
       batch: t('aiReport.batchAnalysis'),
-      daily: '日报',
+      daily: t('aiReport.dailyReport'),
       weekly: t('aiReport.weeklyReport'),
       monthly: t('aiReport.monthlyReport'),
       custom: t('aiReport.customReport'),
@@ -178,8 +178,8 @@ export function AIReportScreen() {
 
       {item.generationStatus === 'FAILED' ? (
         <View style={styles.failurePanel}>
-          <Text style={styles.failureTitle}>生成失败</Text>
-          <Text style={styles.failureReason}>{item.failureReason || '报告生成失败，请重新生成。'}</Text>
+          <Text style={styles.failureTitle}>{t('aiReport.generationFailed')}</Text>
+          <Text style={styles.failureReason}>{item.failureReason || t('aiReport.generationFailedHint')}</Text>
         </View>
       ) : item.summary ? <Text style={styles.summary} numberOfLines={3}>{reportPreview(item.summary)}</Text> : null}
 
@@ -231,7 +231,7 @@ export function AIReportScreen() {
         <View style={styles.errorBanner}>
           <Icon source="alert-circle" size={20} color="#e53e3e" />
           <Text style={styles.errorText}>{error}</Text>
-          <Button onPress={onRefresh} contentStyle={styles.actionTarget}>重新加载</Button>
+          <Button onPress={onRefresh} contentStyle={styles.actionTarget}>{t('aiReport.reload')}</Button>
         </View>
       )}
 
@@ -248,7 +248,7 @@ export function AIReportScreen() {
             <Icon source="file-document-outline" size={48} color="#ccc" />
             <Text style={styles.emptyText}>{t('aiReport.noReports')}</Text>
             <Text style={styles.emptyHint}>{t('aiReport.noReportsHint')}</Text>
-            <Button mode="outlined" onPress={onRefresh} contentStyle={styles.actionTarget}>重新加载</Button>
+            <Button mode="outlined" onPress={onRefresh} contentStyle={styles.actionTarget}>{t('aiReport.reload')}</Button>
           </View>
         }
       />

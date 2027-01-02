@@ -88,6 +88,12 @@ class SupplierCanOrderCheckNameResolutionContractTest {
         assertThat(tool.validateRequiredParams(new HashMap<>()))
                 .as("阴性对照: 两个都没有仍追问").containsExactly("supplierId");
         assertThat((java.util.List<?>) tool.getParametersSchema().get("required")).isEmpty();
+        assertThat(com.cretas.aims.ai.tool.ToolParameterGroups.groups(tool.getParametersSchema()))
+                .containsExactly(List.of("supplierId", "supplierName"));
+        assertThat(com.cretas.aims.ai.tool.ToolParameterGroups.missingMembers(
+                tool.getParametersSchema(), k -> k.equals("supplierName"))).isEmpty();
+        assertThat(com.cretas.aims.ai.tool.ToolParameterGroups.missingMembers(
+                tool.getParametersSchema(), k -> false)).containsExactly("supplierId", "supplierName");
     }
 
     @Test

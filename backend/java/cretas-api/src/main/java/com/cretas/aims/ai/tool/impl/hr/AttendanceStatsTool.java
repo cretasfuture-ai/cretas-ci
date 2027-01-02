@@ -181,31 +181,79 @@ public class AttendanceStatsTool extends AbstractBusinessTool {
         if (stats == null || stats.isEmpty()) {
             return "该时段没有考勤记录。";
         }
-        StringBuilder sb = new StringBuilder();
-        sb.append("考勤统计 (").append(startDate).append(" 至 ").append(endDate).append("): ");
+        List<String> clauses = new ArrayList<>();
+
+        // 全员统计形状 (TimeClockServiceImpl.getAllEmployeesAttendanceStatistics)
         Object totalEmployees = stats.get("totalEmployees");
         if (totalEmployees != null) {
-            sb.append("在册 ").append(totalEmployees).append(" 人, ");
+            clauses.add("在册 " + totalEmployees + " 人");
         }
         Object totalRecords = stats.get("totalRecords");
+        Object normalCount = stats.get("normalCount");
+        Object lateCount = stats.get("lateCount");
+        Object earlyLeaveCount = stats.get("earlyLeaveCount");
+        Object absentCount = stats.get("absentCount");
+        boolean hasCountBreakdown = normalCount != null || lateCount != null
+                || earlyLeaveCount != null || absentCount != null;
         if (totalRecords != null) {
-            sb.append("打卡 ").append(totalRecords).append(" 次");
+            StringBuilder recordClause = new StringBuilder("打卡 ").append(totalRecords).append(" 次");
+            if (hasCountBreakdown) {
+                recordClause.append(" (正常 ").append(normalCount != null ? normalCount : 0)
+                        .append(", 迟到 ").append(lateCount != null ? lateCount : 0)
+                        .append(", 早退 ").append(earlyLeaveCount != null ? earlyLeaveCount : 0)
+                        .append(", 缺勤 ").append(absentCount != null ? absentCount : 0)
+                        .append(")");
+            }
+            clauses.add(recordClause.toString());
+        } else if (hasCountBreakdown) {
+            clauses.add("正常 " + (normalCount != null ? normalCount : 0)
+                    + ", 迟到 " + (lateCount != null ? lateCount : 0)
+                    + ", 早退 " + (earlyLeaveCount != null ? earlyLeaveCount : 0)
+                    + ", 缺勤 " + (absentCount != null ? absentCount : 0));
         }
-        Object normal = stats.get("normalCount");
-        Object late = stats.get("lateCount");
-        Object early = stats.get("earlyLeaveCount");
-        Object absent = stats.get("absentCount");
-        if (normal != null || late != null) {
-            sb.append(" (正常 ").append(normal != null ? normal : 0)
-              .append(", 迟到 ").append(late != null ? late : 0)
-              .append(", 早退 ").append(early != null ? early : 0)
-              .append(", 缺勤 ").append(absent != null ? absent : 0).append(")");
+
+        // 单人统计形状 (TimeClockServiceImpl.getAttendanceStatistics)
+        Object totalDays = stats.get("totalDays");
+        Object expectedDays = stats.get("expectedDays");
+        Object normalDays = stats.get("normalDays");
+        Object lateDays = stats.get("lateDays");
+        Object earlyLeaveDays = stats.get("earlyLeaveDays");
+        Object absentDays = stats.get("absentDays");
+        boolean hasDaysBreakdown = normalDays != null || lateDays != null
+                || earlyLeaveDays != null || absentDays != null;
+        if (totalDays != null) {
+            StringBuilder dayClause = new StringBuilder("出勤 ").append(totalDays);
+            if (expectedDays != null) {
+                dayClause.append("/").append(expectedDays);
+            }
+            dayClause.append(" 天");
+            if (hasDaysBreakdown) {
+                dayClause.append(" (正常 ").append(normalDays != null ? normalDays : 0)
+                        .append(", 迟到 ").append(lateDays != null ? lateDays : 0)
+                        .append(", 早退 ").append(earlyLeaveDays != null ? earlyLeaveDays : 0)
+                        .append(", 缺勤 ").append(absentDays != null ? absentDays : 0)
+                        .append(")");
+            }
+            clauses.add(dayClause.toString());
+        } else if (hasDaysBreakdown) {
+            clauses.add("正常 " + (normalDays != null ? normalDays : 0)
+                    + ", 迟到 " + (lateDays != null ? lateDays : 0)
+                    + ", 早退 " + (earlyLeaveDays != null ? earlyLeaveDays : 0)
+                    + ", 缺勤 " + (absentDays != null ? absentDays : 0));
         }
+        Object totalWorkHours = stats.get("totalWorkHours");
+        if (totalWorkHours instanceof Number) {
+            clauses.add(String.format("工时 %.1f 小时", ((Number) totalWorkHours).doubleValue()));
+        }
+
+        // 两种形状共有的出勤率
         Object rate = stats.get("attendanceRate");
         if (rate instanceof Number) {
-            sb.append(", 出勤率 ").append(String.format("%.1f%%", ((Number) rate).doubleValue()));
+            clauses.add(String.format("出勤率 %.1f%%", ((Number) rate).doubleValue()));
         }
-        return sb.toString();
+
+        String header = "考勤统计 (" + startDate + " 至 " + endDate + ")";
+        return clauses.isEmpty() ? header : header + ": " + String.join(", ", clauses);
     }
 
     private static class DateRange {

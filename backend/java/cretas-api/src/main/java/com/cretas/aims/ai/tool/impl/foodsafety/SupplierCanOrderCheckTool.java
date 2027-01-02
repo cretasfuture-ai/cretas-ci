@@ -1,6 +1,7 @@
 package com.cretas.aims.ai.tool.impl.foodsafety;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.ToolParameterGroups;
 import com.cretas.aims.entity.Supplier;
 import com.cretas.aims.entity.foodsafety.SupplierQualification;
 import com.cretas.aims.repository.SupplierRepository;
@@ -106,6 +107,9 @@ public class SupplierCanOrderCheckTool extends AbstractBusinessTool {
         // #1813 终审 L2: supplierId / supplierName 二选一 (抽参只给名字也能查), 两个都没有才追问 (见 validateRequiredParams)。
         // 不用顶层 anyOf: 部分模型的函数调用不接受顶层组合 schema。
         schema.put("required", List.of());
+        // 没有必填项的只读工具默认不叫抽参模型, 填槽 inferSlotsFromTool 也只认 required ——
+        // 声明「至少给一个」组后, 两个入口都会抽 supplierId / supplierName (缺了仍由 validateRequiredParams 追问)。
+        schema.put(ToolParameterGroups.ANY_OF_KEY, List.of(List.of("supplierId", "supplierName")));
         return schema;
     }
 

@@ -30,6 +30,7 @@ import { useSmartBiBFeedback } from './smartBiBFeedback';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePermissionStore } from '@/store/modules/permission';
 import FinanceAnalysis from './FinanceAnalysis.vue';
+import MergedFinanceSummary from './components/analysis/MergedFinanceSummary.vue';
 import { resolveFinanceSection, shouldRenderGoldFinanceView } from './financeDashboardSection';
 import {
   periodSelectionToRequest,
@@ -107,6 +108,7 @@ import type { PeriodSelection } from '@/components/smartbi/PeriodSelector.vue';
 import { i18n } from '@/i18n';
 
 const { t } = i18n.global;
+const props = defineProps<{ mergedMode?: boolean }>();
 
 // ---- State ----
 const isDarkMode = ref(false);
@@ -153,14 +155,19 @@ const isInDemoMode = ref(false); // Track demo mode for slicer re-generation
 
 // P4: 顶层 section tab — 财务 PBI 看板(dashboard) / 财务数据分析(analysis)。
 // 注意: 与下方 chart activeTab 完全独立 (后者是图表类型 key)。
-// 修 #10: 餐饮租户默认落「财务数据分析」(gold 全历史, 进页即见数据); 工厂租户保持 PBI 看板默认。
-// 显式 ?section= 永远优先 (保书签 / 工厂用户主动选看板)。
+// 工厂经营分析默认打开合并看板。保留显式书签、餐饮和独立页的原有落点。
 const route = useRoute();
 const { notify } = useSmartBiBFeedback();
 const authStore = useAuthStore();
 const permissionStore = usePermissionStore();
-const sectionTab = ref(resolveFinanceSection(route.query, authStore.factoryType));
-watch(() => route.query.section, () => { sectionTab.value = resolveFinanceSection(route.query, authStore.factoryType); });
+function initialSection() {
+  if (props.mergedMode && authStore.factoryType === 'FACTORY' && !route.query.section) return 'dashboard';
+  return resolveFinanceSection(route.query, authStore.factoryType);
+}
+const sectionTab = ref(initialSection());
+watch(() => route.query.section, () => { sectionTab.value = initialSection(); });
+const showingMerged = computed(() => props.mergedMode && !isInDemoMode.value);
+const summaryRefresh = ref(0);
 
 function uploadLabel(upload: UploadHistoryItem): string {
   const name = upload.originalFileName || upload.fileName || '未命名文件';
@@ -176,6 +183,7 @@ function captureFactoryGuard() {
 }
 
 async function loadAvailableUploads() {
+  if (props.mergedMode) return;
   const isCurrent = captureFactoryGuard();
   uploadsLoading.value = true;
   uploadsError.value = '';
@@ -216,14 +224,8 @@ function selectUpload(id: number | null) {
   dataVersion.bump();
 }
 
-// follow-up (fu2): 餐饮租户在 PBI 看板(dashboard)子页 → 自动渲染 Gold 财务全量视图
-// (KPI 卡 + 月度营收趋势 + 门店排行 + 渠道占比), 免上传 / 免手动生成。
-// PBI 看板原本 upload_id 绑定, 餐饮租户没传财务 Excel → 只能看到空态。
-// 工厂租户保持原 upload-based PBI 看板 (PeriodSelector + 生成看板) 不变。
-// 餐饮租户可点「上传财务文件」临时切到 upload 路径 (高级)。
-const showUploadForRestaurant = ref(false);
-const goldFinanceMode = computed(() =>
-  shouldRenderGoldFinanceView(authStore.factoryType, sectionTab.value) && !showUploadForRestaurant.value);
+// Restaurant data stays on the Gold path, outside the factory sales API.
+const goldFinanceMode = computed(() => shouldRenderGoldFinanceView(authStore.factoryType, sectionTab.value));
 
 // Tab navigation state
 const viewMode = ref<'tab' | 'grid'>('tab');
@@ -733,6 +735,8 @@ async function generate(useDemo?: boolean) {
   }
   // If not explicitly passed, use tracked demo mode
   if (useDemo === undefined) useDemo = isInDemoMode.value;
+  // /financial-dashboard/batch requires one upload or explicit demo rows.
+  if (props.mergedMode && !useDemo) return;
   const switchingSource = useDemo !== isInDemoMode.value;
   const id = uploadId.value ?? (uploadIdInput.value ? parseInt(uploadIdInput.value, 10) : null);
   if (!useDemo && !id) {
@@ -1725,10 +1729,7 @@ watch(() => charts.value.length, () => {
   nextTick(() => setupResizeObserver());
 }, { once: true });
 
-// 自动加载: 若已有数据源 (route query ?upload_id= 或 ?uploadId=), 进页即以「全部历史」
-// 生成看板, 免手动点「生成看板」。无数据源时保留引导空态 (PBI 看板是 upload 绑定的, 没有
-// upload_id 无法生成 — 餐饮租户默认落 gold「财务数据分析」子页, 见 financeDashboardSection.ts)。
-// Cleanup on unmount
+// Tenant changes must invalidate both the selected upload and any demo results.
 watch(() => authStore.factoryId, factoryId => {
   factoryGeneration++;
   clearSpotlight();
@@ -1781,7 +1782,11 @@ onBeforeUnmount(() => {
       <div class="toolbar-inner">
         <div class="toolbar-left">
           <span v-if="isInDemoMode" class="data-source-tag">演示数据</span>
+          <CompatButton v-if="mergedMode && isInDemoMode" size="small" :disabled="isGenerating" @click="setAutoRefresh(0); selectUpload(null)">
+            {{ t('common.dashboard.analysis.pbi.exitDemo') }}
+          </CompatButton>
           <CompatSelect
+            v-if="!mergedMode"
             v-model="uploadId"
             clearable
             filterable
@@ -1832,7 +1837,11 @@ onBeforeUnmount(() => {
               <CompatButton size="small" type="primary" :disabled="!!draftError" data-testid="period-apply" @click="applyPeriod">确定</CompatButton>
             </div>
           </CompatPopover>
+          <CompatButton v-if="showingMerged && !goldFinanceMode" size="small" :disabled="isGenerating" @click="summaryRefresh++">
+            {{ t('common.financePage.refresh') }}
+          </CompatButton>
           <CompatButton
+            v-else-if="!showingMerged"
             type="primary"
             size="small"
             :loading="isGenerating"
@@ -1967,7 +1976,12 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Empty state -->
-    <div v-if="!dashboardResponse && !isGenerating" class="empty-state">
+    <MergedFinanceSummary
+      v-if="showingMerged && sectionTab === 'dashboard' && !isGenerating && !goldFinanceMode"
+      :key="summaryRefresh"
+      :period="resolvedPeriod"
+    />
+    <div v-else-if="!dashboardResponse && !isGenerating" class="empty-state">
       <SmartBIEmptyState type="no-data" :title="t('common.dashboard.analysis.pbi.emptyTitle')" :description="t('common.dashboard.analysis.pbi.emptyDesc')" :show-action="false" />
     </div>
 
@@ -2626,7 +2640,7 @@ onBeforeUnmount(() => {
     </CompatTabPane>
 
     <!-- P4: 财务数据分析 (embed FinanceAnalysis, 原 /smart-bi/finance) -->
-    <CompatTabPane :label="i18n.global.t('common.bizHub.financeAnalysis')" name="analysis">
+    <CompatTabPane :label="i18n.global.t('common.bizHub.financeAnalysis')" name="analysis" :lazy="mergedMode">
       <FinanceAnalysis />
     </CompatTabPane>
 

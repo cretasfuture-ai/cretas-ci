@@ -1297,7 +1297,7 @@ async def _fetch_gold_category_chart(
     """Mirror Java GoldDashboardBuilder.fetchCategoryChart (lines 193-227).
 
     Builds PIE ChartConfig from top_products response (top_n=8 by default).
-    Maps {name -> category, revenue -> amount}.
+    Maps {product_name -> category, revenue -> amount}.
     Returns None on empty top_products OR query failure (logs warning).
     """
     try:
@@ -1315,10 +1315,15 @@ async def _fetch_gold_category_chart(
     if not products:
         return None
 
-    data = [
-        {"category": str(p.get("name", "")), "amount": _decimal_to_number(_to_decimal(p.get("revenue")))}
-        for p in products
-    ]
+    data = []
+    for product in products:
+        name = product.get("product_name")
+        if name is None or not str(name).strip():
+            name = product.get("name")
+        data.append({
+            "category": str(name).strip() if name is not None and str(name).strip() else "未分类",
+            "amount": _decimal_to_number(_to_decimal(product.get("revenue"))),
+        })
 
     return _new_chart_config_dict(
         chart_type="PIE",

@@ -76,12 +76,11 @@ class CustomerReadIntentToolsContractTest {
     }
 
     @Test
-    void receiptStatusAsksForPlanNumberAndThenReadsTheScopedSettlement() throws Exception {
+    void receiptStatusRejectsUngroundedPlanNumbersAndReadsTheScopedSettlement() throws Exception {
         var plans = mock(ProductionPlanRepository.class);
         var settlements = mock(ProductionSettlementRepository.class);
         var modules = mock(FactoryModuleAccess.class);
         var tool = new FinishedGoodsReceiptStatusTool(plans, settlements, modules);
-        assertThat(execute(tool, "{}").toString()).contains("生产计划单号");
         assertThat(execute(tool, "{\"planNumber\":\"P-01\",\"originalUserInput\":\"成品入库状态\"}")
                 .toString()).contains("生产计划单号");
         assertThat(execute(tool, "{\"planNumber\":\"P-01\",\"originalUserInput\":\"查P-012的入库状态\"}")

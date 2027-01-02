@@ -24,7 +24,8 @@ from common import llm_router as R
 from common.llm_probe import decision_pairs
 from common.process_secret_harness import with_process_secret_harness
 
-# 12-17: A/C Kimi retired. Already measured in both minimal and decision-only runs.
+# Pinned by test_aliyun_ac_free_quota_gate. Only score existing probe rows:
+# a missing or skipped control yields rc=2 and never triggers a fallback call.
 POSITIVE_CONTROL = ("aliyun_b_vl", "qwen4-max")
 N_QUERIES = 2
 PROFILE_REPS = [

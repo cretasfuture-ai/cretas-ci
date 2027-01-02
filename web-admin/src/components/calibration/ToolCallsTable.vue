@@ -6,6 +6,10 @@
 import { ref, computed, watch } from 'vue';
 import { Search, Refresh, View } from '@element-plus/icons-vue';
 import type { ToolCallRecord } from '@/types/calibration';
+import {
+  CompatButton, CompatEmpty, CompatOption, CompatPagination,
+  CompatSelect, CompatTable, CompatTableColumn, CompatTag,
+} from '@/components/compat';
 
 interface Props {
   data: ToolCallRecord[];
@@ -128,20 +132,20 @@ watch([filterStatus, filterTool], handleFilterChange);
     <!-- 筛选栏 -->
     <div v-if="showFilters" class="filter-bar">
       <div class="filter-left">
-        <el-select
+        <CompatSelect
           v-model="filterStatus"
           placeholder="状态"
           clearable
           style="width: 120px"
         >
-          <el-option
+          <CompatOption
             v-for="opt in statusOptions"
             :key="opt.value"
             :label="opt.label"
             :value="opt.value"
           />
-        </el-select>
-        <el-select
+        </CompatSelect>
+        <CompatSelect
           v-if="toolOptions.length > 0"
           v-model="filterTool"
           placeholder="工具"
@@ -149,92 +153,91 @@ watch([filterStatus, filterTool], handleFilterChange);
           filterable
           style="width: 160px"
         >
-          <el-option
+          <CompatOption
             v-for="opt in toolOptions"
             :key="opt.value"
             :label="opt.label"
             :value="opt.value"
           />
-        </el-select>
+        </CompatSelect>
       </div>
       <div class="filter-right">
-        <el-button :icon="Refresh" @click="handleRefresh">刷新</el-button>
+        <CompatButton :icon="Refresh" @click="handleRefresh">刷新</CompatButton>
       </div>
     </div>
 
     <!-- 表格 -->
-    <el-table
+    <CompatTable
       :data="data"
       :loading="loading"
       stripe
       style="width: 100%"
-      :header-cell-style="{ background: '#fafafa', color: '#606266' }"
     >
-      <el-table-column label="工具" min-width="160">
+      <CompatTableColumn label="工具" min-width="160">
         <template #default="{ row }">
           <div class="tool-cell">
             <span class="tool-name">{{ row.toolName }}</span>
             <span class="tool-code">{{ row.toolCode }}</span>
           </div>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="状态" width="90" align="center">
+      <CompatTableColumn label="状态" width="90" align="center">
         <template #default="{ row }">
-          <el-tag
+          <CompatTag
             :type="statusConfig[row.status]?.type || 'info'"
             size="small"
           >
             {{ statusConfig[row.status]?.text || row.status }}
-          </el-tag>
+          </CompatTag>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="耗时" width="100" align="right">
+      <CompatTableColumn label="耗时" width="100" align="right">
         <template #default="{ row }">
           <span class="duration" :class="{ 'duration-slow': row.duration > 5000 }">
             {{ formatDuration(row.duration) }}
           </span>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="意图" min-width="140">
+      <CompatTableColumn label="意图" min-width="140">
         <template #default="{ row }">
           <span v-if="row.intentName" class="intent-name">{{ row.intentName }}</span>
           <span v-else class="no-intent">-</span>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="用户" width="100">
+      <CompatTableColumn label="用户" width="100">
         <template #default="{ row }">
           <span v-if="row.userName">{{ row.userName }}</span>
           <span v-else class="no-user">系统</span>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="时间" width="120" align="right">
+      <CompatTableColumn label="时间" width="120" align="right">
         <template #default="{ row }">
           <span class="timestamp">{{ formatTime(row.timestamp) }}</span>
         </template>
-      </el-table-column>
+      </CompatTableColumn>
 
-      <el-table-column label="操作" width="70" align="center" fixed="right">
+      <CompatTableColumn label="操作" width="70" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button
+          <CompatButton
             type="primary"
             link
             :icon="View"
             @click="handleViewDetail(row)"
           >
             详情
-          </el-button>
+          </CompatButton>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
 
     <!-- 分页 -->
     <div v-if="showPagination && total > 0" class="pagination-wrapper">
-      <el-pagination
+      <CompatPagination
         v-model:current-page="currentPage"
         v-model:page-size="pageSize"
         :total="total"
@@ -247,7 +250,7 @@ watch([filterStatus, filterTool], handleFilterChange);
 
     <!-- 空状态 -->
     <div v-if="!loading && data.length === 0" class="empty-state">
-      <el-empty description="暂无调用记录" :image-size="80" />
+      <CompatEmpty description="暂无调用记录" :image-size="80" />
     </div>
   </div>
 </template>

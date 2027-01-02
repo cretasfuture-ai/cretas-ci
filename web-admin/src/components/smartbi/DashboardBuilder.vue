@@ -17,6 +17,10 @@ import {
   Grid,
   ArrowDown
 } from '@element-plus/icons-vue';
+import {
+  CompatButton, CompatDropdown, CompatDropdownItem, CompatDropdownMenu,
+  CompatIcon, CompatTag,
+} from '@/components/compat';
 
 // Types
 export interface DashboardLayout {
@@ -612,8 +616,10 @@ function applyPresetFullWidth() {
   emitLayoutChange();
 }
 
-function applyLayoutPreset(preset: LayoutPreset) {
-  preset.apply();
+function applyLayoutPreset(preset: unknown) {
+  if (preset && typeof preset === 'object' && 'apply' in preset && typeof (preset as LayoutPreset).apply === 'function') {
+    (preset as LayoutPreset).apply();
+  }
 }
 
 // Watch for external layout changes
@@ -657,10 +663,10 @@ defineExpose({
     >
       <div class="sidebar-header">
         <span v-if="!sidebarCollapsed" class="sidebar-title">
-          <el-icon><Grid /></el-icon>
+          <CompatIcon><Grid /></CompatIcon>
           Available Charts
         </span>
-        <el-button
+        <CompatButton
           :icon="sidebarCollapsed ? Rank : Rank"
           size="small"
           text
@@ -682,9 +688,9 @@ defineExpose({
             >
               <span class="chart-group-title">{{ group.category }}</span>
               <span class="chart-group-count">{{ group.charts.length }}</span>
-              <el-icon class="chart-group-arrow" :class="{ collapsed: collapsedCategories.has(group.category) }">
+              <CompatIcon class="chart-group-arrow" :class="{ collapsed: collapsedCategories.has(group.category) }">
                 <ArrowDown />
-              </el-icon>
+              </CompatIcon>
             </div>
             <div
               v-show="!collapsedCategories.has(group.category)"
@@ -701,8 +707,8 @@ defineExpose({
                 :title="chart.description || chart.name"
               >
                 <div class="chart-item-icon">
-                  <el-icon v-if="chart.icon"><component :is="chart.icon" /></el-icon>
-                  <el-icon v-else><Rank /></el-icon>
+                  <CompatIcon v-if="chart.icon"><component :is="chart.icon" /></CompatIcon>
+                  <CompatIcon v-else><Rank /></CompatIcon>
                 </div>
                 <div class="chart-item-info">
                   <span class="chart-item-name">{{ chart.name }}</span>
@@ -710,7 +716,7 @@ defineExpose({
                     {{ chart.description }}
                   </span>
                 </div>
-                <el-icon class="drag-handle"><Plus /></el-icon>
+                <CompatIcon class="drag-handle"><Plus /></CompatIcon>
               </div>
             </div>
           </div>
@@ -727,8 +733,8 @@ defineExpose({
             :title="chart.description || chart.name"
           >
             <div class="chart-item-icon">
-              <el-icon v-if="chart.icon"><component :is="chart.icon" /></el-icon>
-              <el-icon v-else><Rank /></el-icon>
+              <CompatIcon v-if="chart.icon"><component :is="chart.icon" /></CompatIcon>
+              <CompatIcon v-else><Rank /></CompatIcon>
             </div>
             <div class="chart-item-info">
               <span class="chart-item-name">{{ chart.name }}</span>
@@ -736,7 +742,7 @@ defineExpose({
                 {{ chart.description }}
               </span>
             </div>
-            <el-icon class="drag-handle"><Plus /></el-icon>
+            <CompatIcon class="drag-handle"><Plus /></CompatIcon>
           </div>
         </template>
       </div>
@@ -748,23 +754,23 @@ defineExpose({
       <div class="builder-toolbar">
         <div class="toolbar-left">
           <span class="layout-name">{{ internalLayout.name }}</span>
-          <el-tag size="small" type="info">
+          <CompatTag size="small" type="info">
             {{ internalLayout.cards.length }} cards
-          </el-tag>
+          </CompatTag>
         </div>
 
         <div class="toolbar-right">
-          <el-dropdown
+          <CompatDropdown
             v-if="editable && !previewMode && internalLayout.cards.length > 0"
             trigger="click"
             @command="applyLayoutPreset"
           >
-            <el-button :icon="Grid" size="small">
+            <CompatButton :icon="Grid" size="small">
               模板
-            </el-button>
+            </CompatButton>
             <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item
+              <CompatDropdownMenu>
+                <CompatDropdownItem
                   v-for="preset in layoutPresets"
                   :key="preset.name"
                   :command="preset"
@@ -773,37 +779,37 @@ defineExpose({
                     <span style="font-weight: 600;">{{ preset.name }}</span>
                     <span style="font-size: 11px; color: #909399;">{{ preset.description }}</span>
                   </div>
-                </el-dropdown-item>
-              </el-dropdown-menu>
+                </CompatDropdownItem>
+              </CompatDropdownMenu>
             </template>
-          </el-dropdown>
+          </CompatDropdown>
 
-          <el-button
+          <CompatButton
             :type="previewMode ? 'primary' : 'default'"
             :icon="previewMode ? Edit : View"
             size="small"
             @click="togglePreviewMode"
           >
             {{ previewMode ? 'Edit Mode' : 'Preview' }}
-          </el-button>
+          </CompatButton>
 
-          <el-button
+          <CompatButton
             v-if="editable && !previewMode"
             :icon="Refresh"
             size="small"
             @click="resetLayout"
           >
             Reset
-          </el-button>
+          </CompatButton>
 
-          <el-button
+          <CompatButton
             v-if="editable && !previewMode"
             type="primary"
             size="small"
             @click="saveLayout"
           >
             Save Layout
-          </el-button>
+          </CompatButton>
         </div>
       </div>
 
@@ -867,21 +873,21 @@ defineExpose({
             <span class="card-type">{{ getChartTypeName(card.chartType) }}</span>
 
             <div v-if="isEditable" class="card-actions">
-              <el-button
+              <CompatButton
                 :icon="Setting"
                 size="small"
                 text
                 @click.stop="configureCard(card)"
                 title="Configure"
               />
-              <el-button
+              <CompatButton
                 :icon="DocumentCopy"
                 size="small"
                 text
                 @click.stop="duplicateCard(card)"
                 title="Duplicate"
               />
-              <el-button
+              <CompatButton
                 :icon="Delete"
                 size="small"
                 text
@@ -896,7 +902,7 @@ defineExpose({
           <div class="card-content">
             <slot name="card-content" :card="card" :index="internalLayout.cards.indexOf(card)">
               <div class="chart-placeholder">
-                <el-icon :size="48"><Rank /></el-icon>
+                <CompatIcon :size="48"><Rank /></CompatIcon>
                 <span>{{ getChartTypeName(card.chartType) }}</span>
                 <span class="size-info">{{ card.w }} x {{ card.h }}</span>
               </div>
@@ -915,7 +921,7 @@ defineExpose({
 
         <!-- Empty State -->
         <div v-if="internalLayout.cards.length === 0" class="empty-state">
-          <el-icon :size="64"><Grid /></el-icon>
+          <CompatIcon :size="64"><Grid /></CompatIcon>
           <p>Drag charts from the sidebar to build your dashboard</p>
           <p class="hint">Or click on a chart to add it automatically</p>
         </div>

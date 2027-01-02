@@ -9,6 +9,9 @@ import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { getSettings, updateSettings } from '@/api/factoryConfigHub';
 import { handleCatchError } from '@/utils/errorToast';
+import {
+  CompatButton, CompatForm, CompatFormItem, CompatInputNumber, CompatSwitch, CompatText,
+} from '@/components/compat';
 
 const props = defineProps<{ factoryId: string }>();
 
@@ -75,30 +78,30 @@ onMounted(load);
 
 <template>
   <div v-loading="loading" class="approval-policy" data-testid="approval-policy-settings">
-    <el-form label-width="140px">
-      <el-form-item label="允许本人审批">
+    <CompatForm label-width="140px">
+      <CompatFormItem label="允许本人审批">
         <div class="approval-policy__row">
-          <el-switch v-model="form.allowSelfApproval" data-testid="allow-self-approval-switch" />
-          <el-text type="info" size="small">
+          <CompatSwitch v-model="form.allowSelfApproval" data-testid="allow-self-approval-switch" />
+          <CompatText type="info" size="small">
             关闭（默认）：审批人不能是提交人（四眼）。开启：报工撤回、盘点差异、不合格品处置/特批、改价、退款可由提交人自己审批，每次必须写原因并留痕。
-          </el-text>
+          </CompatText>
         </div>
-      </el-form-item>
-      <el-form-item label="改价超过多少要审批">
+      </CompatFormItem>
+      <CompatFormItem label="改价超过多少要审批">
         <div class="approval-policy__row">
           <span>降价超过</span>
-          <el-input-number v-model="form.priceDecreaseApprovalPct" :min="0.01" :max="999.99" :precision="2" :step="1"
+          <CompatInputNumber v-model="form.priceDecreaseApprovalPct" :min="0.01" :max="999.99" :precision="2" :step="1"
             controls-position="right" style="width: 130px" data-testid="price-decrease-pct" />
           <span>% 或 涨价超过</span>
-          <el-input-number v-model="form.priceIncreaseApprovalPct" :min="0.01" :max="999.99" :precision="2" :step="1"
+          <CompatInputNumber v-model="form.priceIncreaseApprovalPct" :min="0.01" :max="999.99" :precision="2" :step="1"
             controls-position="right" style="width: 130px" data-testid="price-increase-pct" />
           <span>%（默认 10% / 20%）</span>
         </div>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" :loading="saving" data-testid="approval-policy-save" @click="save">保存审批规则</el-button>
-      </el-form-item>
-    </el-form>
+      </CompatFormItem>
+      <CompatFormItem>
+        <CompatButton type="primary" :loading="saving" data-testid="approval-policy-save" @click="save">保存审批规则</CompatButton>
+      </CompatFormItem>
+    </CompatForm>
   </div>
 </template>
 

@@ -43,9 +43,9 @@ function mountPanel(factoryId = 'F006', activeTab: 'activation' | 'roles' | 'emp
   return shallowMount(FactoryAccessPanel, {
     props: { factoryId, activeTab },
     global: { stubs: {
-      'el-alert': true, 'el-button': true, 'el-empty': true, 'el-input': true,
-      'el-option': true, 'el-pagination': true, 'el-select': true, 'el-skeleton': true,
-      'el-switch': true, 'el-tag': true,
+      CompatAlert: true, CompatButton: true, CompatEmpty: true, CompatInput: true,
+      CompatOption: true, CompatPagination: true, CompatSelect: true, CompatSkeleton: true,
+      CompatSwitch: true, CompatTag: true,
     } },
   });
 }

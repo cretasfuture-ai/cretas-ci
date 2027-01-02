@@ -11,6 +11,9 @@ import { useAuthStore } from '@/store/modules/auth';
 import { get } from '@/api/request';
 import { ElMessage } from 'element-plus';
 import { User, Clock, Files, UserFilled, Avatar } from '@element-plus/icons-vue';
+import {
+  CompatButton, CompatCol, CompatEmpty, CompatIcon, CompatRow, CompatTag,
+} from '@/components/compat';
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -152,37 +155,37 @@ function navigateTo(route: string) {
       <div class="welcome-info">
         <h1>欢迎回来，{{ authStore.user?.fullName || authStore.user?.username }}</h1>
         <p>
-          <el-tag type="warning" size="small">人事管理员</el-tag>
+          <CompatTag type="warning" size="small">人事管理员</CompatTag>
           <span class="factory-info">工厂: {{ factoryId }}</span>
         </p>
       </div>
     </div>
 
     <!-- 统计卡片 -->
-    <el-row :gutter="20" class="stat-cards">
-      <el-col v-for="card in statCards" :key="card.title" :xs="24" :sm="12" :md="6">
-        <el-card class="stat-card" shadow="hover" @click="navigateTo(card.route)">
+    <CompatRow :gutter="20" class="stat-cards">
+      <CompatCol v-for="card in statCards" :key="card.title" :xs="24" :sm="12" :md="6">
+        <UCard class="stat-card" @click="navigateTo(card.route)">
           <div class="stat-content">
             <div class="stat-info">
               <span class="stat-title">
                 {{ card.title }}
-                <el-tag v-if="card.pending" size="small" type="info" effect="plain" style="margin-left: 6px;">数据待接入</el-tag>
+                <CompatTag v-if="card.pending" size="small" type="info" effect="plain" style="margin-left: 6px;">数据待接入</CompatTag>
               </span>
               <span class="stat-value" :style="{ color: card.color }">
                 {{ card.value }}
                 <small v-if="card.unit">{{ card.unit }}</small>
               </span>
             </div>
-            <el-icon class="stat-icon" :style="{ backgroundColor: card.color + '20', color: card.color }">
+            <CompatIcon class="stat-icon" :style="{ backgroundColor: card.color + '20', color: card.color }">
               <component :is="card.icon" />
-            </el-icon>
+            </CompatIcon>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 快捷操作 -->
-    <el-card class="quick-actions-card">
+    <UCard class="quick-actions-card">
       <template #header>
         <span>人事管理</span>
       </template>
@@ -193,28 +196,28 @@ function navigateTo(route: string) {
           class="action-item"
           @click="navigateTo(action.route)"
         >
-          <el-icon :size="32" :style="{ color: action.color }">
+          <CompatIcon :size="32" :style="{ color: action.color }">
             <component :is="action.icon" />
-          </el-icon>
+          </CompatIcon>
           <span>{{ action.title }}</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 今日考勤概览 -->
-    <el-row :gutter="20">
-      <el-col :xs="24" :lg="12">
-        <el-card>
+    <CompatRow :gutter="20">
+      <CompatCol :xs="24" :lg="12">
+        <UCard>
           <template #header>
             <div class="card-header">
               <span>今日考勤概览</span>
-              <el-button type="primary" link @click="navigateTo('/hr/attendance')">
+              <CompatButton type="primary" link @click="navigateTo('/hr/attendance')">
                 查看详情
-              </el-button>
+              </CompatButton>
             </div>
           </template>
           <div class="attendance-overview">
-            <el-empty
+            <CompatEmpty
               v-if="hrStats.todayAttendance === null"
               description="考勤数据待接入"
               :image-size="60"
@@ -227,24 +230,24 @@ function navigateTo(route: string) {
                   </div>
                 </div>
               </template>
-            </el-empty>
+            </CompatEmpty>
             <template v-else>
               <div class="attendance-stat">
-                <el-icon :size="40" color="#67c23a"><Avatar /></el-icon>
+                <CompatIcon :size="40" color="#67c23a"><Avatar /></CompatIcon>
                 <div class="stat-detail">
                   <span class="label">已打卡</span>
                   <span class="value">{{ hrStats.todayAttendance }}</span>
                 </div>
               </div>
               <div class="attendance-stat">
-                <el-icon :size="40" color="#f56c6c"><Avatar /></el-icon>
+                <CompatIcon :size="40" color="#f56c6c"><Avatar /></CompatIcon>
                 <div class="stat-detail">
                   <span class="label">未打卡</span>
                   <span class="value">{{ hrStats.activeEmployees - (hrStats.todayAttendance ?? 0) }}</span>
                 </div>
               </div>
               <div class="attendance-stat">
-                <el-icon :size="40" color="var(--cs-primary)"><Clock /></el-icon>
+                <CompatIcon :size="40" color="var(--cs-primary)"><Clock /></CompatIcon>
                 <div class="stat-detail">
                   <span class="label">出勤率</span>
                   <span class="value">{{ hrStats.attendanceRate }}%</span>
@@ -252,31 +255,31 @@ function navigateTo(route: string) {
               </div>
             </template>
           </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="12">
-        <el-card>
+        </UCard>
+      </CompatCol>
+      <CompatCol :xs="24" :lg="12">
+        <UCard>
           <template #header>
             <div class="card-header">
               <span>员工分布</span>
-              <el-button type="primary" link @click="navigateTo('/hr/employees')">
+              <CompatButton type="primary" link @click="navigateTo('/hr/employees')">
                 查看详情
-              </el-button>
+              </CompatButton>
             </div>
           </template>
           <div class="employee-distribution">
-            <el-empty v-if="hrStats.totalEmployees === 0" description="暂无员工数据" />
+            <CompatEmpty v-if="hrStats.totalEmployees === 0" description="暂无员工数据" />
             <div v-else class="distribution-info">
               <p>共 <strong>{{ hrStats.totalEmployees }}</strong> 名员工</p>
               <p>分布在 <strong>{{ hrStats.departments }}</strong> 个部门</p>
-              <el-button type="primary" @click="navigateTo('/hr/employees')">
+              <CompatButton type="primary" @click="navigateTo('/hr/employees')">
                 管理员工
-              </el-button>
+              </CompatButton>
             </div>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
   </div>
 </template>
 

@@ -13,6 +13,9 @@ import { get } from '@/api/request';
 import { ElMessage } from 'element-plus';
 import type { DashboardOverview, ProductionStats } from '@/types/api';
 import { TrendCharts, DataLine, Timer, Calendar, Document } from '@element-plus/icons-vue';
+import {
+  CompatButton, CompatCol, CompatIcon, CompatProgress, CompatRow, CompatTag,
+} from '@/components/compat';
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -207,20 +210,19 @@ function navigateTo(route: string) {
       <div class="welcome-info">
         <h1>欢迎回来，{{ authStore.user?.fullName || authStore.user?.username }}</h1>
         <p>
-          <el-tag type="success" size="small">{{ authStore.roleMetadata?.displayName }}</el-tag>
+          <CompatTag type="success" size="small">{{ authStore.roleMetadata?.displayName }}</CompatTag>
           <span class="factory-info">工厂: {{ factoryId }}</span>
         </p>
       </div>
     </div>
 
     <!-- 统计卡片 -->
-    <el-row :gutter="20" class="stat-cards">
-      <el-col v-for="card in showNativeProduction ? statCards : []" :key="card.title" :xs="24" :sm="12" :md="6">
-        <el-card
+    <CompatRow :gutter="20" class="stat-cards">
+      <CompatCol v-for="card in showNativeProduction ? statCards : []" :key="card.title" :xs="24" :sm="12" :md="6">
+        <UCard
           class="stat-card"
           :class="{ 'is-unavailable': card.unavailable }"
           :data-stat="card.title"
-          shadow="hover"
           @click="navigateTo(card.route)"
         >
           <div class="stat-content">
@@ -238,16 +240,16 @@ function navigateTo(route: string) {
               <!-- 失败态与「还没问到」分开: 只有真的问过并且读不到才说这句。 -->
               <span v-if="card.unavailable" class="stat-unavailable">读取失败</span>
             </div>
-            <el-icon class="stat-icon" :style="{ backgroundColor: card.color + '20', color: card.color }">
+            <CompatIcon class="stat-icon" :style="{ backgroundColor: card.color + '20', color: card.color }">
               <component :is="card.icon" />
-            </el-icon>
+            </CompatIcon>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
 
     <!-- 快捷操作 -->
-    <el-card class="quick-actions-card">
+    <UCard class="quick-actions-card">
       <template #header>
         <span>生产管理</span>
       </template>
@@ -258,24 +260,24 @@ function navigateTo(route: string) {
           class="action-item"
           @click="navigateTo(action.route)"
         >
-          <el-icon :size="32" :style="{ color: action.color }">
+          <CompatIcon :size="32" :style="{ color: action.color }">
             <component :is="action.icon" />
-          </el-icon>
+          </CompatIcon>
           <span>{{ action.title }}</span>
         </div>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- 生产概览 -->
-    <el-row v-if="showNativeProduction" :gutter="20">
-      <el-col :xs="24" :lg="12">
-        <el-card>
+    <CompatRow v-if="showNativeProduction" :gutter="20">
+      <CompatCol :xs="24" :lg="12">
+        <UCard>
           <template #header>
             <div class="card-header">
               <span>今日生产目标</span>
-              <el-button type="primary" link @click="navigateTo('/production/plans')">
+              <CompatButton type="primary" link @click="navigateTo('/production/plans')">
                 查看计划
-              </el-button>
+              </CompatButton>
             </div>
           </template>
           <div class="target-progress">
@@ -283,22 +285,22 @@ function navigateTo(route: string) {
               <span>计划: {{ overview?.plannedOutput ?? 0 }} kg</span>
               <span>实际: {{ overview?.todayOutput ?? 0 }} kg</span>
             </div>
-            <el-progress
+            <CompatProgress
               :percentage="overview?.completionRate ?? 0"
-              :color="(overview?.completionRate ?? 0) >= 100 ? '#67c23a' : CS_TOKENS.primary"
+              :status="(overview?.completionRate ?? 0) >= 100 ? 'success' : undefined"
               :stroke-width="20"
             />
           </div>
-        </el-card>
-      </el-col>
-      <el-col :xs="24" :lg="12">
-        <el-card>
+        </UCard>
+      </CompatCol>
+      <CompatCol :xs="24" :lg="12">
+        <UCard>
           <template #header>
             <div class="card-header">
               <span>批次状态分布</span>
-              <el-button type="primary" link @click="navigateTo('/production/batches')">
+              <CompatButton type="primary" link @click="navigateTo('/production/batches')">
                 查看批次
-              </el-button>
+              </CompatButton>
             </div>
           </template>
           <div class="batch-status">
@@ -308,16 +310,16 @@ function navigateTo(route: string) {
               class="status-item"
               :data-stat="item.label"
             >
-              <el-tag :type="item.tagType">{{ item.label }}</el-tag>
+              <CompatTag :type="item.tagType">{{ item.label }}</CompatTag>
               <span class="count" :class="{ 'count-unavailable': item.value === null }">
                 {{ item.value === null ? '—' : item.value }}
               </span>
               <span v-if="item.unavailable" class="stat-unavailable">读取失败</span>
             </div>
           </div>
-        </el-card>
-      </el-col>
-    </el-row>
+        </UCard>
+      </CompatCol>
+    </CompatRow>
   </div>
 </template>
 

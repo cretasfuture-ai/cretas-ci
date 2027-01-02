@@ -12,6 +12,7 @@
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
 import echarts from '@/utils/echarts';
 import type { EChartsOption, ECharts } from 'echarts';
+import { CompatButton, CompatIcon, CompatTable, CompatTableColumn } from '@/components/compat';
 
 // Types
 export interface CategoryComparisonData {
@@ -711,28 +712,31 @@ defineExpose({
     <!-- Header with title and view mode toggle -->
     <div class="chart-header">
       <h3 v-if="title">{{ title }}</h3>
-      <el-button-group size="small">
-        <el-button
+      <div class="inline-flex" role="group">
+        <CompatButton
+          size="small"
           :type="viewMode === 'bar' ? 'primary' : 'default'"
           @click="onViewModeChange('bar')"
         >
-          <el-icon><i class="el-icon-data-analysis" /></el-icon>
+          <CompatIcon><i class="el-icon-data-analysis" /></CompatIcon>
           叠加
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
+          size="small"
           :type="viewMode === 'sidebyside' ? 'primary' : 'default'"
           @click="onViewModeChange('sidebyside')"
         >
           并排
-        </el-button>
-        <el-button
+        </CompatButton>
+        <CompatButton
+          size="small"
           :type="viewMode === 'pie' ? 'primary' : 'default'"
           @click="onViewModeChange('pie')"
         >
-          <el-icon><i class="el-icon-pie-chart" /></el-icon>
+          <CompatIcon><i class="el-icon-pie-chart" /></CompatIcon>
           饼图
-        </el-button>
-      </el-button-group>
+        </CompatButton>
+      </div>
     </div>
 
     <!-- KPI Summary Cards -->
@@ -795,39 +799,39 @@ defineExpose({
 
     <!-- Detailed Table -->
     <div v-if="showTable" class="detail-table">
-      <el-table :data="data" stripe size="small" style="width: 100%">
-        <el-table-column prop="category" label="品类" min-width="120" fixed />
-        <el-table-column :label="`${years.compare}年`" align="right" min-width="120">
+      <CompatTable :data="data" stripe size="small" style="width: 100%">
+        <CompatTableColumn prop="category" label="品类" min-width="120" fixed />
+        <CompatTableColumn :label="`${years.compare}年`" align="right" min-width="120">
           <template #default="{ row }">
             <div class="table-cell">
               <span class="amount">{{ formatCurrency(row.compareAmount) }}</span>
               <span class="ratio">({{ row.compareRatio.toFixed(1) }}%)</span>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column :label="`${years.current}年`" align="right" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn :label="`${years.current}年`" align="right" min-width="120">
           <template #default="{ row }">
             <div class="table-cell">
               <span class="amount">{{ formatCurrency(row.currentAmount) }}</span>
               <span class="ratio">({{ row.currentRatio.toFixed(1) }}%)</span>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column label="同比增长率" align="right" min-width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="同比增长率" align="right" min-width="100">
           <template #default="{ row }">
             <span :class="['growth-rate', getGrowthClass(row.yoyGrowthRate)]">
               {{ row.yoyGrowthRate > 0 ? '+' : '' }}{{ row.yoyGrowthRate.toFixed(1) }}%
             </span>
           </template>
-        </el-table-column>
-        <el-table-column label="占比变化" align="right" min-width="100">
+        </CompatTableColumn>
+        <CompatTableColumn label="占比变化" align="right" min-width="100">
           <template #default="{ row }">
             <span :class="['ratio-change', getGrowthClass(row.ratioChange)]">
               {{ row.ratioChange > 0 ? '+' : '' }}{{ row.ratioChange.toFixed(1) }}pp
             </span>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
     </div>
   </div>
 </template>

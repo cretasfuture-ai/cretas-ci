@@ -84,13 +84,13 @@ function routeGet(o: { overview?: unknown; production?: unknown } = {}) {
 }
 
 const stubs = {
-  'el-card': { template: '<div class="el-card"><slot name="header" /><slot /></div>' },
-  'el-row': { template: '<div><slot /></div>' },
-  'el-col': { template: '<div><slot /></div>' },
-  'el-button': { template: '<button><slot /></button>' },
-  'el-icon': { template: '<i><slot /></i>' },
-  'el-tag': { template: '<span><slot /></span>' },
-  'el-progress': { template: '<div class="el-progress" />' },
+  UCard: { template: '<div class="el-card"><slot name="header" /><slot /></div>' },
+  CompatRow: { template: '<div><slot /></div>' },
+  CompatCol: { template: '<div><slot /></div>' },
+  CompatButton: { template: '<button><slot /></button>' },
+  CompatIcon: { template: '<i><slot /></i>' },
+  CompatTag: { template: '<span><slot /></span>' },
+  CompatProgress: { template: '<div class="el-progress" />' },
 };
 
 async function mountDash() {

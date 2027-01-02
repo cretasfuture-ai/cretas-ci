@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
 import DynamicEntityForm from '../DynamicEntityForm.vue';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import {
   customerFields, groupFields, productTypeFields, salesOrderFields, salesOrderItemFields,
 } from '@/config/entityFieldConfigs';
@@ -36,7 +37,10 @@ describe('dynamic entity form locale', () => {
     const wrapper = mount(DynamicEntityForm, {
       attachTo: document.body,
       props: { fields, modelValue: {} },
-      global: { plugins: [ElementPlus] },
+      global: {
+        plugins: [ElementPlus],
+        stubs: nuxtPilotStubs,
+      },
     });
     try {
       expect(wrapper.text()).toContain('库存与采购');
@@ -44,12 +48,10 @@ describe('dynamic entity form locale', () => {
       await flushPromises();
       expect(wrapper.text()).toContain('Scorte e acquisti');
       expect(groupFields(fields)[0].name).toBe('库存与采购');
-      await wrapper.get('.el-select__wrapper').trigger('click');
-      await flushPromises();
-      const option = [...document.querySelectorAll<HTMLElement>('.el-select-dropdown__item')]
-        .find(item => item.textContent === label);
+      const select = wrapper.get('select');
+      const option = select.findAll('option').find(item => item.text() === label);
       expect(option).toBeDefined();
-      option!.click();
+      await select.setValue(option!.attributes('value')!);
       await flushPromises();
       expect(wrapper.emitted('update:modelValue')).toEqual([[{ temperatureZone: value }]]);
     } finally {

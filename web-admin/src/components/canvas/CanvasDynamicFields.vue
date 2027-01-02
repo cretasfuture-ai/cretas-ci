@@ -15,6 +15,10 @@ import { getDynamicFields } from '@/api/canvasApi'
 import { get } from '@/api/request'
 import { evaluateSpelBoolean, evaluateSpelValue } from '@/utils/spelEvaluator'
 import type { TableRow } from '@/types/api';
+import {
+  CompatDatePicker, CompatDivider, CompatFormItem, CompatInput,
+  CompatInputNumber, CompatOption, CompatSelect, CompatSwitch,
+} from '@/components/compat';
 
 const { t: localize } = useT();
 
@@ -114,52 +118,52 @@ watch(localValues, () => {
 
 <template>
   <template v-if="fields.length > 0">
-    <el-divider>{{ localize('common.canvasdynamicfields.text_e72192c7507b') }}</el-divider>
-    <el-form-item v-for="field in visibleFields" :key="field.fieldCode" :label="field.label">
+    <CompatDivider>{{ localize('common.canvasdynamicfields.text_e72192c7507b') }}</CompatDivider>
+    <CompatFormItem v-for="field in visibleFields" :key="field.fieldCode" :label="field.label">
       <!-- NUMBER -->
-      <el-input-number
+      <CompatInputNumber
         v-if="field.fieldType === 'NUMBER' || field.fieldType === 'DECIMAL'"
         :model-value="(localValues[field.fieldCode] as number) ?? undefined"
         :disabled="disabled"
         :precision="field.fieldType === 'DECIMAL' ? 2 : 0"
         style="width: 100%"
-        @update:model-value="(v: number) => updateField(field.fieldCode, v)"
+        @update:model-value="(v: number | undefined) => updateField(field.fieldCode, v)"
       />
       <!-- DATE -->
-      <el-date-picker
+      <CompatDatePicker
         v-else-if="field.fieldType === 'DATE'"
         :model-value="(localValues[field.fieldCode] as string) ?? ''"
         :disabled="disabled"
         type="date"
         value-format="YYYY-MM-DD"
         style="width: 100%"
-        @update:model-value="(v: string) => updateField(field.fieldCode, v)"
+        @update:model-value="(v: unknown) => updateField(field.fieldCode, v ?? '')"
       />
       <!-- BOOLEAN -->
-      <el-switch
+      <CompatSwitch
         v-else-if="field.fieldType === 'BOOLEAN'"
         :model-value="!!localValues[field.fieldCode]"
         :disabled="disabled"
-        @update:model-value="(v: boolean) => updateField(field.fieldCode, v)"
+        @update:model-value="(v: unknown) => updateField(field.fieldCode, Boolean(v))"
       />
       <!-- SELECT (if config.options exists) -->
-      <el-select
+      <CompatSelect
         v-else-if="field.config?.options"
         :model-value="(localValues[field.fieldCode] as string) ?? ''"
         :disabled="disabled"
         filterable
         style="width: 100%"
-        @update:model-value="(v: string) => updateField(field.fieldCode, v)"
+        @update:model-value="(v: unknown) => updateField(field.fieldCode, v ?? '')"
       >
-        <el-option
+        <CompatOption
           v-for="opt in (field.config.options as { value: string; label: string }[])"
           :key="opt.value"
           :label="opt.label"
           :value="opt.value"
         />
-      </el-select>
+      </CompatSelect>
       <!-- TEXT (textarea for long text) -->
-      <el-input
+      <CompatInput
         v-else-if="field.fieldType === 'TEXT'"
         :model-value="(localValues[field.fieldCode] as string) ?? ''"
         :disabled="disabled"
@@ -168,12 +172,12 @@ watch(localValues, () => {
         @update:model-value="(v: string) => updateField(field.fieldCode, v)"
       />
       <!-- STRING (default) -->
-      <el-input
+      <CompatInput
         v-else
         :model-value="(localValues[field.fieldCode] as string) ?? ''"
         :disabled="disabled"
         @update:model-value="(v: string) => updateField(field.fieldCode, v)"
       />
-    </el-form-item>
+    </CompatFormItem>
   </template>
 </template>

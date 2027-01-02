@@ -1,5 +1,5 @@
 <template>
-  <el-drawer
+  <CompatDrawer
     :model-value="modelValue"
     :title="`SOP 文件 — ${targetName}`"
     size="520px"
@@ -12,32 +12,32 @@
         {{ entityType === 'WORK_PROCESS' ? '操作员在 App 报工页能看到这里的文件' : '本设备的操作 / 保养标准文件' }}
         · 仅支持 PDF 和图片，单个不超过 10MB
       </span>
-      <el-upload
-        v-if="canWrite"
-        :show-file-list="false"
-        :auto-upload="true"
-        :accept="SOP_ACCEPT"
-        :before-upload="handleBefore"
-        :http-request="customUpload"
-        :disabled="uploading"
-      >
-        <el-button type="primary" :loading="uploading" :disabled="uploading" data-testid="sop-upload-button">
+      <template v-if="canWrite">
+        <input
+          ref="fileInput"
+          type="file"
+          :accept="SOP_ACCEPT"
+          :disabled="uploading"
+          style="display: none"
+          @change="handleFileInput"
+        />
+        <CompatButton type="primary" :loading="uploading" :disabled="uploading" data-testid="sop-upload-button" @click="fileInput?.click()">
           {{ uploading ? '上传中…' : '上传 SOP 文件' }}
-        </el-button>
-      </el-upload>
+        </CompatButton>
+      </template>
     </div>
 
-    <el-skeleton v-if="loading" :rows="3" animated />
-    <el-alert
+    <CompatSkeleton v-if="loading" :rows="3" animated />
+    <CompatAlert
       v-else-if="loadError"
       type="error"
       :closable="false"
       :title="`SOP 列表加载失败：${loadError}`"
       data-testid="sop-load-error"
     >
-      <el-button size="small" @click="load">重试</el-button>
-    </el-alert>
-    <el-empty
+      <CompatButton size="small" @click="load">重试</CompatButton>
+    </CompatAlert>
+    <CompatEmpty
       v-else-if="list.length === 0"
       :description="canWrite ? '还没有 SOP 文件，点右上角上传' : '还没有 SOP 文件'"
       :image-size="64"
@@ -49,23 +49,23 @@
           <div class="sop-name" :title="att.fileName">{{ att.fileName }}</div>
           <div class="sop-sub">{{ kindLabel(att) }} · {{ formatAttachmentSize(att.fileSize) }} · {{ formatTime(att.uploadedAt) }}</div>
         </div>
-        <el-button
+        <CompatButton
           type="primary"
           link
           :loading="openingId === att.id"
           :data-testid="`sop-open-${att.id}`"
           @click="openFile(att)"
-        >打开</el-button>
-        <el-button
+        >打开</CompatButton>
+        <CompatButton
           v-if="canWrite"
           type="danger"
           link
           :data-testid="`sop-delete-${att.id}`"
           @click="removeFile(att)"
-        >删除</el-button>
+        >删除</CompatButton>
       </li>
     </ul>
-  </el-drawer>
+  </CompatDrawer>
 </template>
 
 <script setup lang="ts">
@@ -82,6 +82,9 @@ import {
 } from '@/api/attachment';
 import { formatAttachmentSize } from './attachmentUploadModel';
 import { getErrorMessage, handleCatchError } from '@/utils/errorToast';
+import {
+  CompatAlert, CompatButton, CompatDrawer, CompatEmpty, CompatSkeleton,
+} from '@/components/compat';
 
 interface Props {
   modelValue: boolean;
@@ -105,6 +108,7 @@ const loading = ref(false);
 const loadError = ref<string | null>(null);
 const uploading = ref(false);
 const openingId = ref<string | null>(null);
+const fileInput = ref<HTMLInputElement>();
 let loadSeq = 0;
 
 async function load(): Promise<void> {
@@ -141,6 +145,14 @@ function handleBefore(file: File): boolean {
     return false;
   }
   return true;
+}
+
+function handleFileInput(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || !handleBefore(file)) return;
+  void customUpload({ file });
 }
 
 async function customUpload(opts: { file: File }): Promise<void> {

@@ -2,6 +2,10 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
+  CompatAlert, CompatButton, CompatEmpty, CompatInput, CompatOption,
+  CompatPagination, CompatSelect, CompatSkeleton, CompatSwitch, CompatTag,
+} from '@/components/compat';
+import {
   getFactoryAccess,
   getFactoryAccessUserPermissions,
   listFactoryAccessUsers,
@@ -94,6 +98,14 @@ function roleDraftLevel(role: FactoryAccessRole, moduleCode: string): FactoryPer
   return Object.prototype.hasOwnProperty.call(roleDrafts, key)
     ? roleDrafts[key]
     : roleCurrentLevel(role, moduleCode);
+}
+
+function toSelectValue(level: FactoryPermissionLevel): string {
+  return level ?? '';
+}
+
+function fromSelectValue(value: unknown): FactoryPermissionLevel {
+  return value === '' || value == null ? null : (value as FactoryPermissionLevel);
 }
 
 function setRoleDraft(role: FactoryAccessRole, moduleCode: string, level: FactoryPermissionLevel): void {
@@ -322,26 +334,26 @@ watch(() => props.activeTab, (tab) => {
 
 <template>
   <div class="factory-access-panel">
-    <el-alert v-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" class="access-error" />
-    <el-skeleton v-if="loadingAccess" :rows="7" animated />
+    <CompatAlert v-if="errorMessage" :title="errorMessage" type="error" show-icon :closable="false" class="access-error" />
+    <CompatSkeleton v-if="loadingAccess" :rows="7" animated />
     <template v-else-if="accessState">
       <div class="access-summary">
         <div>
           <strong>{{ accessState.factoryName }}</strong>
           <span v-if="accessState.configurationVersion != null">配置版本 {{ accessState.configurationVersion }}</span>
           <span v-else>默认配置</span>
-          <el-tag v-if="accessState.pendingConfiguration" type="warning" size="small">有待发布配置</el-tag>
+          <CompatTag v-if="accessState.pendingConfiguration" type="warning" size="small">有待发布配置</CompatTag>
         </div>
-        <el-tag :type="canManage ? 'success' : 'info'">{{ canManage ? '可管理' : '只读查看' }}</el-tag>
+        <CompatTag :type="canManage ? 'success' : 'info'">{{ canManage ? '可管理' : '只读查看' }}</CompatTag>
       </div>
-      <el-alert v-if="!canManage" title="当前账号只能查看授权状态，保存按钮已禁用。" type="info" :closable="false" />
+      <CompatAlert v-if="!canManage" title="当前账号只能查看授权状态，保存按钮已禁用。" type="info" :closable="false" />
 
       <section v-if="activeTab === 'activation'" class="access-section">
         <div class="section-heading"><div><h3>功能开通</h3><p>为当前工厂开通或停用业务功能；菜单显示在另一页单独设置。</p></div></div>
         <div class="module-activation-list">
           <div v-for="module in activationModules" :key="module.code" class="activation-row">
             <div><strong>{{ module.name }}</strong><small>{{ module.category }}</small></div>
-            <el-switch :model-value="module.enabled" :disabled="!canManage || !!savingKey" :loading="savingKey === `module:${module.code}`" @change="(value: boolean) => saveModule(module, value)" />
+            <CompatSwitch :model-value="module.enabled" :disabled="!canManage || !!savingKey" :loading="savingKey === `module:${module.code}`" @change="(value) => saveModule(module, Boolean(value))" />
           </div>
         </div>
       </section>
@@ -356,11 +368,11 @@ watch(() => props.activeTab, (tab) => {
                 <td><strong>{{ role.name }}</strong><small>{{ role.code }}<template v-if="role.protectedRole"> · 受保护</template></small></td>
                 <td v-for="module in modules" :key="module.code" class="level-cell">
                   <div class="level-summary">全局 {{ levelLabel(role.globalLevels?.[module.code]) }} · 当前厂 {{ levelLabel(roleCurrentLevel(role, module.code)) }} · 生效 {{ levelLabel(role.effectiveLevels?.[module.code]) }}</div>
-                  <el-select :model-value="roleDraftLevel(role, module.code)" size="small" :disabled="!canManage || role.protectedRole || !!savingKey" @change="(value: FactoryPermissionLevel) => setRoleDraft(role, module.code, value)">
-                    <el-option v-for="option in levelOptions" :key="`${module.code}-${String(option.value)}`" :label="option.label" :value="option.value" />
-                  </el-select>
+                  <CompatSelect :model-value="toSelectValue(roleDraftLevel(role, module.code))" size="small" :disabled="!canManage || role.protectedRole || !!savingKey" @change="(value) => setRoleDraft(role, module.code, fromSelectValue(value))">
+                    <CompatOption v-for="option in levelOptions" :key="`${module.code}-${String(option.value)}`" :label="option.label" :value="toSelectValue(option.value)" />
+                  </CompatSelect>
                 </td>
-                <td><el-button size="small" type="primary" plain :disabled="!canManage || role.protectedRole || !!savingKey || ![...roleDirty].some(key => key.startsWith(`${role.code}:`))" :loading="savingKey === `role:${role.code}`" @click="saveRole(role)">保存本行</el-button></td>
+                <td><CompatButton size="small" type="primary" plain :disabled="!canManage || role.protectedRole || !!savingKey || ![...roleDirty].some(key => key.startsWith(`${role.code}:`))" :loading="savingKey === `role:${role.code}`" @click="saveRole(role)">保存本行</CompatButton></td>
               </tr>
             </tbody>
           </table>
@@ -369,37 +381,37 @@ watch(() => props.activeTab, (tab) => {
 
       <section v-else class="access-section employees-section">
         <div class="section-heading"><div><h3>员工授权</h3><p>员工例外仅覆盖当前工厂；“随岗位”会清除该模块的员工级覆盖。</p></div></div>
-        <div class="employee-toolbar"><el-input v-model="keyword" placeholder="搜索用户名或姓名" clearable @keyup.enter="userPageNumber = 0; loadUsers()" /><el-button type="primary" plain :loading="loadingUsers" @click="userPageNumber = 0; loadUsers()">搜索</el-button></div>
+        <div class="employee-toolbar"><CompatInput v-model="keyword" placeholder="搜索用户名或姓名" clearable @keyup.enter="userPageNumber = 0; loadUsers()" /><CompatButton type="primary" plain :loading="loadingUsers" @click="userPageNumber = 0; loadUsers()">搜索</CompatButton></div>
         <div class="employee-grid">
           <div class="employee-list">
-            <el-skeleton v-if="loadingUsers" :rows="5" animated />
-            <el-empty v-else-if="!users.length" description="没有匹配员工" />
+            <CompatSkeleton v-if="loadingUsers" :rows="5" animated />
+            <CompatEmpty v-else-if="!users.length" description="没有匹配员工" />
             <template v-else>
               <button v-for="user in users" :key="String(user.id)" type="button" class="employee-row" :class="{ active: String(selectedUserId) === String(user.id) }" :disabled="!!savingKey" @click="selectUser(user)">
                 <span><strong>{{ user.displayName || user.username }}</strong><small>{{ user.username }} · {{ user.roleCode }}</small></span>
-                <el-tag v-if="user.protectedRole" type="warning" size="small">受保护</el-tag><el-tag v-else-if="!user.active" type="info" size="small">停用</el-tag>
+                <CompatTag v-if="user.protectedRole" type="warning" size="small">受保护</CompatTag><CompatTag v-else-if="!user.active" type="info" size="small">停用</CompatTag>
               </button>
             </template>
-            <el-pagination v-if="userTotal" small layout="prev, pager, next" :current-page="userPageNumber + 1" :page-size="userPageSize" :total="userTotal" @current-change="onUserPageChange" />
+            <CompatPagination v-if="userTotal" small layout="prev, pager, next" :current-page="userPageNumber + 1" :page-size="userPageSize" :total="userTotal" @current-change="onUserPageChange" />
           </div>
           <div class="employee-permissions">
-            <el-empty v-if="!selectedUser" description="请选择员工" />
-            <el-skeleton v-else-if="loadingUserPermissions" :rows="5" animated />
+            <CompatEmpty v-if="!selectedUser" description="请选择员工" />
+            <CompatSkeleton v-else-if="loadingUserPermissions" :rows="5" animated />
             <template v-else-if="userPermissions">
               <div class="employee-detail-heading"><strong>{{ userPermissions.user.displayName || userPermissions.user.username }}</strong><span>{{ userPermissions.user.roleCode }} · 基础岗位权限 / 当前员工覆盖 / 最终生效</span></div>
               <div v-for="module in userPermissions.modules" :key="module.code" class="employee-permission-row">
                 <div><strong>{{ module.name }}</strong><small>岗位 {{ levelLabel(module.roleLevel) }} · 当前员工 {{ employeeLevelLabel(module.overrideLevel) }} · 生效 {{ levelLabel(module.effectiveLevel) }}</small></div>
-                <el-select :model-value="employeeDraftLevel(module.code)" size="small" :disabled="!selectedUserIsWritable || !!savingKey" @change="(value: FactoryPermissionLevel) => setEmployeeDraft(module.code, value)">
-                  <el-option v-for="option in employeeLevelOptions" :key="`${module.code}-${String(option.value)}`" :label="option.label" :value="option.value" />
-                </el-select>
-                <el-button size="small" type="primary" plain :disabled="!selectedUserIsWritable || !!savingKey || !employeeDirty.has(employeeDraftKey(module.code))" :loading="savingKey === `employee:${String(selectedUserId)}:${module.code}`" @click="saveEmployeePermission(module.code)">保存</el-button>
+                <CompatSelect :model-value="toSelectValue(employeeDraftLevel(module.code))" size="small" :disabled="!selectedUserIsWritable || !!savingKey" @change="(value) => setEmployeeDraft(module.code, fromSelectValue(value))">
+                  <CompatOption v-for="option in employeeLevelOptions" :key="`${module.code}-${String(option.value)}`" :label="option.label" :value="toSelectValue(option.value)" />
+                </CompatSelect>
+                <CompatButton size="small" type="primary" plain :disabled="!selectedUserIsWritable || !!savingKey || !employeeDirty.has(employeeDraftKey(module.code))" :loading="savingKey === `employee:${String(selectedUserId)}:${module.code}`" @click="saveEmployeePermission(module.code)">保存</CompatButton>
               </div>
             </template>
           </div>
         </div>
       </section>
     </template>
-    <el-empty v-else description="请选择工厂后查看授权" />
+    <CompatEmpty v-else description="请选择工厂后查看授权" />
   </div>
 </template>
 

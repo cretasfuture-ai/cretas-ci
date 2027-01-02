@@ -13,6 +13,10 @@ import { useT } from '@/i18n-pilot/useT';
 import type { FieldConfig, EntityFieldGroup } from '@/config/entityFieldConfigs'
 import { groupFields } from '@/config/entityFieldConfigs'
 import { formatAmount } from '@/utils/tableFormatters'
+import {
+  CompatCol, CompatDatePicker, CompatFormItem, CompatInput, CompatInputNumber,
+  CompatOption, CompatRow, CompatSelect, CompatSwitch,
+} from '@/components/compat';
 
 const { t } = useT();
 
@@ -71,8 +75,8 @@ function displayValue(field: FieldConfig): string {
     <template v-for="group in groups" :key="group.name">
       <div class="form-group">
         <div class="form-group-title">{{ group.label }}</div>
-        <el-row :gutter="16">
-          <el-col v-for="field in group.fields" :key="field.key" :span="getSpan(field)">
+        <CompatRow :gutter="16">
+          <CompatCol v-for="field in group.fields" :key="field.key" :span="getSpan(field)">
             <!-- 只读模式: el-descriptions 风格 -->
             <div v-if="isFieldReadonly(field)" class="readonly-field">
               <span class="readonly-label">{{ field.label }}</span>
@@ -80,9 +84,9 @@ function displayValue(field: FieldConfig): string {
             </div>
 
             <!-- 编辑模式 -->
-            <el-form-item v-else :label="field.label" :required="field.required" :label-width="labelWidth">
+            <CompatFormItem v-else :label="field.label" :required="field.required" :label-width="labelWidth">
               <!-- text -->
-              <el-input
+              <CompatInput
                 v-if="field.type === 'text'"
                 :model-value="getFieldValue(field.key) as string"
                 :placeholder="field.placeholder || t('common.dynamic_entity_form.placeholder_41f13dc233ea', { label: field.label })"
@@ -90,7 +94,7 @@ function displayValue(field: FieldConfig): string {
               />
 
               <!-- textarea -->
-              <el-input
+              <CompatInput
                 v-else-if="field.type === 'textarea'"
                 type="textarea"
                 :rows="3"
@@ -100,7 +104,7 @@ function displayValue(field: FieldConfig): string {
               />
 
               <!-- number -->
-              <el-input-number
+              <CompatInputNumber
                 v-else-if="field.type === 'number'"
                 :model-value="getFieldValue(field.key) as number"
                 :placeholder="field.placeholder"
@@ -110,17 +114,17 @@ function displayValue(field: FieldConfig): string {
               />
 
               <!-- decimal -->
-              <el-input
+              <CompatInput
                 v-else-if="field.type === 'decimal'"
                 :model-value="getFieldValue(field.key) as string"
                 :placeholder="field.placeholder || t('common.dynamic_entity_form.placeholder_41f13dc233ea', { label: field.label })"
                 @update:model-value="updateField(field.key, $event)"
               >
                 <template #suffix v-if="field.suffix">{{ field.suffix }}</template>
-              </el-input>
+              </CompatInput>
 
               <!-- select -->
-              <el-select
+              <CompatSelect
                 v-else-if="field.type === 'select'"
                 :model-value="getFieldValue(field.key) as string"
                 :placeholder="field.placeholder || t('common.dynamic_entity_form.placeholder_196a456b688a', { label: field.label })"
@@ -130,16 +134,16 @@ function displayValue(field: FieldConfig): string {
                 style="width: 100%"
                 @update:model-value="updateField(field.key, $event)"
               >
-                <el-option
+                <CompatOption
                   v-for="opt in field.options"
                   :key="opt.value"
                   :label="opt.label"
                   :value="opt.value"
                 />
-              </el-select>
+              </CompatSelect>
 
               <!-- date -->
-              <el-date-picker
+              <CompatDatePicker
                 v-else-if="field.type === 'date'"
                 :model-value="getFieldValue(field.key) as string"
                 type="date"
@@ -150,7 +154,7 @@ function displayValue(field: FieldConfig): string {
               />
 
               <!-- datetime -->
-              <el-date-picker
+              <CompatDatePicker
                 v-else-if="field.type === 'datetime'"
                 :model-value="getFieldValue(field.key) as string"
                 type="datetime"
@@ -161,22 +165,22 @@ function displayValue(field: FieldConfig): string {
               />
 
               <!-- boolean -->
-              <el-switch
+              <CompatSwitch
                 v-else-if="field.type === 'boolean'"
                 :model-value="!!getFieldValue(field.key)"
                 @update:model-value="updateField(field.key, $event)"
               />
 
               <!-- image (简单URL展示，后续可扩展为上传组件) -->
-              <el-input
+              <CompatInput
                 v-else-if="field.type === 'image'"
                 :model-value="getFieldValue(field.key) as string"
                 :placeholder="t('common.dynamic_entity_form.image_placeholder_1c953c43b826')"
                 @update:model-value="updateField(field.key, $event)"
               />
-            </el-form-item>
-          </el-col>
-        </el-row>
+            </CompatFormItem>
+          </CompatCol>
+        </CompatRow>
       </div>
     </template>
   </div>

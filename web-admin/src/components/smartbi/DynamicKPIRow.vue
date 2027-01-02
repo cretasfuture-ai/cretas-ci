@@ -6,6 +6,9 @@
 import type { KPICard } from '@/types/smartbi';
 import { Warning } from '@element-plus/icons-vue';
 import { formatPlainNumber } from '@/utils/format-number';
+import {
+  CompatCol, CompatEmpty, CompatIcon, CompatRow, CompatTooltip,
+} from '@/components/compat';
 
 interface Props {
   cards: KPICard[];
@@ -58,8 +61,8 @@ function getTrendClass(card: KPICard): string {
 </script>
 
 <template>
-  <el-row :gutter="16" class="dynamic-kpi-row" v-loading="loading">
-    <el-col
+  <CompatRow :gutter="16" class="dynamic-kpi-row" v-loading="loading">
+    <CompatCol
       v-for="card in cards"
       :key="card.key"
       :xs="24"
@@ -67,7 +70,7 @@ function getTrendClass(card: KPICard): string {
       :md="getColSpan(cards.length)"
       class="kpi-col"
     >
-      <el-card class="kpi-card" shadow="hover">
+      <UCard class="kpi-card">
         <div class="kpi-label">{{ card.title }}</div>
         <div class="kpi-value">{{ formatValue(card) }}
           <span v-if="card.unit" class="kpi-unit">{{ card.unit }}</span>
@@ -78,17 +81,17 @@ function getTrendClass(card: KPICard): string {
           v-if="card.changeRate != null && isChangeRateValid(card.changeRate)"
         >
           <span>{{ formatChangeRate(card.changeRate) }}</span>
-          <el-tooltip v-if="Math.abs(card.changeRate) >= 500" content="异常波动，可能源于季节性或数据变化" placement="top">
-            <el-icon class="anomaly-icon"><Warning /></el-icon>
-          </el-tooltip>
+          <CompatTooltip v-if="Math.abs(card.changeRate) >= 500" content="异常波动，可能源于季节性或数据变化" placement="top">
+            <CompatIcon class="anomaly-icon"><Warning /></CompatIcon>
+          </CompatTooltip>
           <span v-if="card.compareText" class="compare-text">{{ card.compareText }}</span>
         </div>
-      </el-card>
-    </el-col>
-    <el-col v-if="cards.length === 0 && !loading" :span="24">
-      <el-empty description="暂无 KPI 数据" :image-size="80" />
-    </el-col>
-  </el-row>
+      </UCard>
+    </CompatCol>
+    <CompatCol v-if="cards.length === 0 && !loading" :span="24">
+      <CompatEmpty description="暂无 KPI 数据" :image-size="80" />
+    </CompatCol>
+  </CompatRow>
 </template>
 
 <style lang="scss" scoped>

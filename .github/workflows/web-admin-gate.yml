@@ -193,7 +193,7 @@ jobs:
 
   web-check:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.result == 'success' && needs.changes.outputs.run != 'false' }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.run != 'false' }}
     strategy:
       fail-fast: false
       matrix:
@@ -260,7 +260,7 @@ jobs:
           # 2026-10-27 4096 -> 6144: measured with --extendedDiagnostics under an 8 GiB cap,
           # origin/main 6aeabba934 alone peaks at 4,639,419K ("Memory used") —— already above
           # 4096 MiB, so passing depended on GC luck; PR #1224 (+0.2% types) OOMed twice.
-          # Hosted runners have 16 GB and vitest has finished by this step.
+          # Hosted runners have 16 GB and Vitest runs on separate runners.
           NODE_OPTIONS: --max-old-space-size=6144
         run: npx vue-tsc -b --force
       # Build the same checked-out merge commit before main's artifact workflow.
@@ -279,23 +279,20 @@ jobs:
     # GitHub 不展开 skipped job 的 name 表达式。run=false 时仅跳过实际工作步骤。
     name: ${{ (github.event.action == 'labeled' && github.event.label.name != 'ci-hosted') && 'vitest (ignored label)' || 'vitest' }}
     needs: [changes, web-check]
-    if: ${{ always() && needs.changes.result != 'skipped' }}
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' }}
     runs-on: ${{ (vars.CI_RUNNER_ALL_MINI == '1' && github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted')) && 'cretas-mini' || (github.run_attempt == '1' && needs.changes.outputs.runner == 'cretas-mini' && needs.changes.outputs.route_policy == 'v3' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'merge_group' && needs.changes.outputs.mini_group_verified == 'true')) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted') && 'cretas-mini' || 'ubuntu-latest') }}
     timeout-minutes: 7
     steps:
-      - name: Require all partitions and change detection
-        env:
-          CHANGES: ${{ needs.changes.result }}
-          RUN_TESTS: ${{ needs.changes.outputs.run }}
-          MATRIX_RESULT: ${{ needs.web-check.result }}
+      - name: Require change detection to succeed
+        if: ${{ needs.changes.result != 'success' }}
         run: |
-          set -eu
-          test "$CHANGES" = success
-          if [ "$RUN_TESTS" = false ]; then
-            test "$MATRIX_RESULT" = skipped
-          else
-            test "$MATRIX_RESULT" = success
-          fi
+          echo '::error::Web Admin Gate change detection did not succeed'
+          exit 1
+      - name: Require all partitions
+        if: needs.changes.outputs.run != 'false'
+        env:
+          MATRIX_RESULT: ${{ needs.web-check.result }}
+        run: test "$MATRIX_RESULT" = success
       - uses: actions/checkout@v4
         if: needs.changes.outputs.run != 'false'
         with:

@@ -138,7 +138,7 @@ jobs:
       matrix:
         part: [1, 2, 3, 4, 5]
     needs: changes
-    if: ${{ needs.changes.result == 'success' && needs.changes.outputs.run != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     # ⛔ 不要手工改这一行 —— 它由 `python scripts/ci/switch_ci_runner.py hosted|self-hosted`
     #    统一切换(一次改全部已接入的工作流并断言各处一致)。
     #    见 `.claude/rules/ci-runner-routing.md`。
@@ -360,35 +360,27 @@ jobs:
 
   pytest:
     needs: [changes, python-shard]
-    if: ${{ always() }}
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ${{ (vars.CI_RUNNER_ALL_MINI == '1' && github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted')) && 'cretas-mini' || 'ubuntu-latest' }}
     timeout-minutes: 7
     steps:
       - name: Require all partitions and change detection
         env:
           CHANGES: ${{ needs.changes.result }}
-          RUN_TESTS: ${{ needs.changes.outputs.run }}
           MATRIX_RESULT: ${{ needs.python-shard.result }}
         run: |
           set -eu
           test "$CHANGES" = success
-          if [ "$RUN_TESTS" = false ]; then
-            test "$MATRIX_RESULT" = skipped
-          else
-            test "$MATRIX_RESULT" = success
-          fi
+          test "$MATRIX_RESULT" = success
       - uses: actions/checkout@v4
-        if: needs.changes.outputs.run != 'false'
         with:
           persist-credentials: false
           sparse-checkout: |
             scripts/ci
       - uses: actions/download-artifact@v4
-        if: needs.changes.outputs.run != 'false'
         with:
           pattern: python-gate-*
           path: ${{ runner.temp }}/coverage
           merge-multiple: true
       - name: Verify complete, disjoint test inventory
-        if: needs.changes.outputs.run != 'false'
         run: python3 scripts/ci/gate-partitions.py python 5 "$RUNNER_TEMP/coverage"

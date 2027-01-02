@@ -71,7 +71,11 @@ def test_required_checks(flow, worker, summary, parts):
     assert jobs[worker]["strategy"]["matrix"]["part"] == parts
     assert jobs[worker]["strategy"]["fail-fast"] is False
     assert jobs[summary]["needs"] == ["changes", worker]
-    assert "always()" in jobs[summary]["if"]
-    assert 'test "$MATRIX_RESULT" = success' in jobs[summary]["steps"][0]["run"]
+    assert "!cancelled()" in jobs[summary]["if"]
+    steps = jobs[summary]["steps"]
+    guard = steps[1 if summary == "vitest" else 0]
+    assert guard["env"]["MATRIX_RESULT"] == "${{ needs." + worker + ".result }}"
+    assert 'test "$MATRIX_RESULT" = success' in guard["run"]
+    assert not guard.get("continue-on-error")
     assert "gate-partitions.py" in jobs[summary]["steps"][-1]["run"]
     assert not jobs[worker].get("continue-on-error")

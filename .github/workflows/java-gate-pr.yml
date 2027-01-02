@@ -72,9 +72,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # 三点 diff 要 merge-base; 只要提交与树, blob 按需取。
+          # Three-dot diffs need full history, but only the filter and routing scripts need a working tree.
           fetch-depth: 0
-          filter: blob:none
+          sparse-checkout: scripts/ci
       # Run only code from the protected base, before the candidate's path filter.
       - id: route
         if: ${{ github.event.label.name != 'ci-hosted' && ((vars.MINI_POOL_V2_ENABLED == '1' && github.event.pull_request.base.ref == 'main') || ((vars.MINI_POOL_V2_ENABLED == '0' || vars.MINI_POOL_V2_ENABLED == '1') && github.event.merge_group.base_ref == 'refs/heads/main')) }}
@@ -125,6 +125,7 @@ jobs:
     continue-on-error: true
     outputs:
       tree: ${{ steps.bundle.outputs.tree }}
+      inputs: ${{ steps.bundle.outputs.inputs }}
       checksum: ${{ steps.bundle.outputs.checksum }}
       jdk: ${{ steps.bundle.outputs.jdk }}
       artifact: ${{ steps.publish.outputs.artifact-id }}
@@ -134,6 +135,13 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          # Only this compiler checkout is sparse. Tests run on the full latest merge.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/web-admin/src/
+            !/backend/python/**/*.py
+            /backend/python/common/**
       - name: Merge PR base into head (pull_request only)
         if: ${{ github.event_name == 'pull_request' }}
         shell: bash
@@ -213,10 +221,13 @@ jobs:
       - id: bundle
         working-directory: backend/java/cretas-api
         env:
-          MAVEN_OPTS: -Xmx2g
+          # Only javac runs here. This hosted VM has no concurrent Surefire fork or database.
+          MAVEN_OPTS: -Xms2g -Xmx6g -XX:+UseParallelGC
         run: |
           set -euo pipefail
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          inputs=$(python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" compile-inputs)
+          echo "inputs=$inputs" >> "$GITHUB_OUTPUT"
           echo "jdk=$(javac -version)" >> "$GITHUB_OUTPUT"
           MVN=$(bash "$GITHUB_WORKSPACE/scripts/ci/resolve-maven.sh")
           "$MVN" -B test-compile -Dspring.profiles.active=test
@@ -238,7 +249,7 @@ jobs:
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.run != 'false' && !contains(github.event.pull_request.labels.*.name, 'java-full-ready') }}
     # 分片 (2026-11-10): 类清单 scripts/ci/java-gate-fast-patterns.txt 按类名哈希取模分 4 片并行;
     # 原 job 名 fast-contracts 由下面的汇总 job 保留 (分支保护/各会话判据不变)。
-    name: fast-contracts-shard (${{ matrix.shard }}/16)
+    name: fast-contracts-shard (${{ matrix.shard }}/22)
     # 2026-11-18 (Steve「直接开始接托管那边的部分」) 上 canada-mini; 2026-11-19 21:5x 改为共用槽池 (标签 cretas-mini):
     # 白天只派第 3 片, 夜间 (mini_window=full) 派第 2、3 片; 其余并行在托管。近 60 次成功 run 实测 fast 一片
     # mini 7.2 分钟 vs 托管 12.6 分钟 + 排队 17-20 分钟, 夜里槽多就多派一片。
@@ -246,9 +257,9 @@ jobs:
     runs-on: ${{ ((vars.CI_RUNNER_ALL_MINI == '1' || vars.CI_RUNNER_JAVA_MINI == '1') && github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted')) && 'cretas-mini' || ((matrix.shard == 3 || (matrix.shard == 2 && needs.changes.outputs.mini_window == 'full')) && github.run_attempt == '1' && needs.changes.outputs.runner == 'cretas-mini' && needs.changes.outputs.route_policy == 'v3' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'merge_group' && needs.changes.outputs.mini_group_verified == 'true')) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted') && 'cretas-mini' || 'ubuntu-latest') }}
     strategy:
       fail-fast: false
-      max-parallel: 16
+      max-parallel: 22
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
     # 2026-11-14: 正常一片 ≤16 分钟; 卡死会拖到平台 55 分钟取消。30 分钟必然是异常。
     # 2026-11-29: 35 = 下面 step 在自建机上的 30 分钟 + 签出/装 JDK/收尾; 托管机由 step 28 分钟先拦 (2026-12-17 前是 22)。
     timeout-minutes: 35
@@ -385,11 +396,13 @@ jobs:
         working-directory: backend/java/cretas-api
         env:
           COMPILED_TREE: ${{ needs.shared-bytecode.outputs.tree }}
+          COMPILED_INPUTS: ${{ needs.shared-bytecode.outputs.inputs }}
           COMPILED_JDK: ${{ needs.shared-bytecode.outputs.jdk }}
           BYTECODE_DIGEST: ${{ needs.shared-bytecode.outputs.checksum }}
         run: |
           set -euo pipefail
-          if [[ "$COMPILED_TREE" == "$(git rev-parse 'HEAD^{tree}')" && "$COMPILED_JDK" == "$(javac -version)" ]] &&
+          if python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" verify-tree "$COMPILED_TREE" "$COMPILED_INPUTS" &&
+             [[ "$COMPILED_JDK" == "$(javac -version)" ]] &&
              python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" restore "$RUNNER_TEMP/java-classes/classes.zip" "$BYTECODE_DIGEST"; then
             echo "CI_VERIFIED_CLASSES=1" >> "$GITHUB_ENV"
             echo "JAVA_REUSE_HIT run=$GITHUB_RUN_ID tree=$COMPILED_TREE jdk=$COMPILED_JDK"
@@ -416,8 +429,8 @@ jobs:
             goals=(process-resources resources:testResources surefire:test)
           fi
           MVN=$(bash "$GITHUB_WORKSPACE/scripts/ci/resolve-maven.sh")
-          TESTS=$(python3 "$GITHUB_WORKSPACE/scripts/ci/shard-tests.py" --list "$GITHUB_WORKSPACE/scripts/ci/java-gate-fast-patterns.txt" --shard "${{ matrix.shard }}" --shards 16 --test-root "$GITHUB_WORKSPACE/backend/java/cretas-api/src/test/java")
-          echo "READING: SHARD=${{ matrix.shard }}/16 CLASSES=$(echo "$TESTS" | tr ',' '\n' | wc -l)"
+          TESTS=$(python3 "$GITHUB_WORKSPACE/scripts/ci/shard-tests.py" --list "$GITHUB_WORKSPACE/scripts/ci/java-gate-fast-patterns.txt" --shard "${{ matrix.shard }}" --shards 22 --test-root "$GITHUB_WORKSPACE/backend/java/cretas-api/src/test/java")
+          echo "READING: SHARD=${{ matrix.shard }}/22 CLASSES=$(echo "$TESTS" | tr ',' '\n' | wc -l)"
           # ExitOnOutOfMemoryError: 堆溢出时 fork 立即退出 (而不是半死不活挂着); MaxMetaspaceSize/MaxDirectMemorySize
           # 给非堆封顶, 让 fork 总占用有上界。
           # 根因 (PR #1700 MEMGUARD 实测): 共用 fork 的存活堆随 Spring 上下文缓存 (默认 32 个, 每个带 H2 + 全部实体) 涨到
@@ -448,7 +461,7 @@ jobs:
   postgres-reversal-concurrency-shard:
     needs: [changes, shared-bytecode]
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.run != 'false' && github.event.label.name != 'java-full-ready' }}
-    name: postgres-reversal-concurrency-shard (${{ matrix.shard }}/14)
+    name: postgres-reversal-concurrency-shard (${{ matrix.shard }}/18)
     # 2026-11-18 (Steve 撤销「公开仓库禁自建 runner」, 前提实测更快): 本仓库分支的 PR 和合并队列跑在
     # canada-mini 自建 runner (共用槽池标签 cretas-mini, 最多 4 槽); fork PR 一律托管 (陌生人代码不上我们的机器)。
     # 逃生口: 给 PR 打 `ci-hosted` 标签 = 回托管 (mini 离线时 job 会一直排队, 不会自动回落)。
@@ -459,9 +472,9 @@ jobs:
     # 分片 (2026-11-10): 类清单 scripts/ci/java-gate-pg-tests.txt (一行一类, 新类追加到文件末尾)。
     strategy:
       fail-fast: false
-      max-parallel: 14
+      max-parallel: 18
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     # 25 -> 40 (2026-11-04): 近 29 次实测 job 总耗时 17-22 分(成功), 3 次 25.x 分被取消且 0 失败用例;
     # 慢的那次 checkout 占 6.2 分(常态 0.3 分, 偶发 2-4 分, 是拉取抖动不是测试变慢)。
     timeout-minutes: 40
@@ -607,11 +620,13 @@ jobs:
         working-directory: backend/java/cretas-api
         env:
           COMPILED_TREE: ${{ needs.shared-bytecode.outputs.tree }}
+          COMPILED_INPUTS: ${{ needs.shared-bytecode.outputs.inputs }}
           COMPILED_JDK: ${{ needs.shared-bytecode.outputs.jdk }}
           BYTECODE_DIGEST: ${{ needs.shared-bytecode.outputs.checksum }}
         run: |
           set -euo pipefail
-          if [[ "$COMPILED_TREE" == "$(git rev-parse 'HEAD^{tree}')" && "$COMPILED_JDK" == "$(javac -version)" ]] &&
+          if python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" verify-tree "$COMPILED_TREE" "$COMPILED_INPUTS" &&
+             [[ "$COMPILED_JDK" == "$(javac -version)" ]] &&
              python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" restore "$RUNNER_TEMP/java-classes/classes.zip" "$BYTECODE_DIGEST"; then
             echo "CI_VERIFIED_CLASSES=1" >> "$GITHUB_ENV"
             echo "JAVA_REUSE_HIT run=$GITHUB_RUN_ID tree=$COMPILED_TREE jdk=$COMPILED_JDK"
@@ -631,8 +646,8 @@ jobs:
             goals=(process-resources resources:testResources surefire:test)
           fi
           MVN=$(bash "$GITHUB_WORKSPACE/scripts/ci/resolve-maven.sh")
-          TESTS=$(python3 "$GITHUB_WORKSPACE/scripts/ci/shard-tests.py" --list "$GITHUB_WORKSPACE/scripts/ci/java-gate-pg-tests.txt" --shard "${{ matrix.shard }}" --shards 14 --test-root "$GITHUB_WORKSPACE/backend/java/cretas-api/src/test/java")
-          echo "READING: SHARD=${{ matrix.shard }}/14 CLASSES=$(echo "$TESTS" | tr ',' '\n' | wc -l)"
+          TESTS=$(python3 "$GITHUB_WORKSPACE/scripts/ci/shard-tests.py" --list "$GITHUB_WORKSPACE/scripts/ci/java-gate-pg-tests.txt" --shard "${{ matrix.shard }}" --shards 18 --test-root "$GITHUB_WORKSPACE/backend/java/cretas-api/src/test/java")
+          echo "READING: SHARD=${{ matrix.shard }}/18 CLASSES=$(echo "$TESTS" | tr ',' '\n' | wc -l)"
           # GC 前的采样峰值。即使 Maven 失败也输出，保留原退出码。
           gc_log="$RUNNER_TEMP/pg-${{ matrix.shard }}.gc"
           report_heap() {

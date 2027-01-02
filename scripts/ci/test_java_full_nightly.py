@@ -17,8 +17,8 @@ SUMMARY, UPLOAD = JOB["steps"][-2:]
 
 
 @pytest.mark.parametrize("job, count", [
-    ("fast-contracts-shard", 16),
-    ("postgres-reversal-concurrency-shard", 14),
+    ("fast-contracts-shard", 22),
+    ("postgres-reversal-concurrency-shard", 18),
 ])
 def test_pr_shards_can_run_in_one_wave(job, count):
     flow = yaml.safe_load(WORKFLOW.with_name("java-gate-pr.yml").read_text(encoding="utf-8"))
@@ -26,6 +26,11 @@ def test_pr_shards_can_run_in_one_wave(job, count):
     assert strategy["fail-fast"] is False
     assert strategy["matrix"]["shard"] == list(range(count))
     assert strategy["max-parallel"] == count
+    assert flow["jobs"][job]["name"] == job + " (${{ matrix.shard }}/" + str(count) + ")"
+    selectors = [s["run"] for s in flow["jobs"][job]["steps"] if "shard-tests.py" in s.get("run", "")]
+    assert len(selectors) == 1
+    assert f"--shards {count} " in selectors[0]
+    assert f"/{count} CLASSES=" in selectors[0]
 
 
 def test_call_and_matrix():

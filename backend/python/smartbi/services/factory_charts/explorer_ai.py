@@ -13,7 +13,7 @@ _PRO_OPTIONS = (
     "filters.excludeProductTypeIds uses an array of authorized productTypeIds (codes from products). "
     "filters.excludeProcessNames uses an array of authorized processNames for external_production only. "
 )
-_VIEW_BOOL_KEYS = ("horizontal", "showDataLabels", "showMeanLine", "enableZoom", "percentStack")
+_VIEW_BOOL_KEYS = ("horizontal", "showDataLabels", "showMeanLine", "enableZoom", "percentStack", "showPareto")
 _VIEW_KEYS_DESC = (
     "viewPatch controls visual options only (all optional): "
     "horizontal (bool, horizontal bar layout), "
@@ -21,6 +21,7 @@ _VIEW_KEYS_DESC = (
     "showMeanLine (bool, dashed mean reference line), "
     "enableZoom (bool, interactive X-axis zoom slider), "
     "percentStack (bool, 100% normalized stacked bars), "
+    "showPareto (bool, cumulative Pareto 80/20 percentage curve on single-metric bars), "
     "targetLine (number or null, horizontal/vertical target reference line), "
     "targetLabel (short string <=24 chars or null). "
 )
@@ -485,6 +486,14 @@ async def ai_edit_chart_spec(
         effective_y = patch.get("y", current["y"])
         if view_patch.get("percentStack") is True and effective_chart != "stacked_bar":
             patch = {**patch, "chartType": "stacked_bar"}
+        elif view_patch.get("showPareto") is True:
+            if effective_chart != "bar":
+                patch = {**patch, "chartType": "bar"}
+            merged_dim = (patch.get("x") or {}).get("dimension") if isinstance(patch.get("x"), dict) else None
+            merged_dim = merged_dim or (current.get("x") or {}).get("dimension")
+            effective_sort_by = (patch.get("sort") or current.get("sort") or {}).get("by")
+            if merged_dim != "date" and "sort" not in patch and effective_sort_by == "x":
+                patch = {**patch, "sort": {"by": "y", "order": "desc"}}
         elif (
             view_patch.get("horizontal") is True
             and effective_chart not in ("bar", "stacked_bar")

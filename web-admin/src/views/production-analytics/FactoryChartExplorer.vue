@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import {
   CompatAlert, CompatButton, CompatDrawer, CompatEmpty, CompatInput, CompatOption,
   CompatSelect, CompatTable, CompatTableColumn, CompatTag,
 } from '@/components/compat';
 import {
-  aiEditFactoryExplorer, drilldownFactoryExplorer, getFactoryExplorerCatalog, queryFactoryExplorer,
+  aiEditFactoryExplorer, deleteFactoryExplorerView, drilldownFactoryExplorer, explainFactoryExplorer,
+  getFactoryExplorerCatalog, listFactoryExplorerViews, queryFactoryExplorer, saveFactoryExplorerView,
   type ExplorerCatalogData, type ExplorerCostScope, type ExplorerDatasetKind, type ExplorerDrilldownData,
-  type ExplorerFocusTarget, type ExplorerPatch, type ExplorerQueryData, type ExplorerResponse,
-  type ExplorerViewOptions, type FactoryChartSpec,
+  type ExplorerExplainData, type ExplorerFocusTarget, type ExplorerPatch, type ExplorerQueryData,
+  type ExplorerResponse, type ExplorerViewOptions, type FactoryChartSpec,
 } from '@/api/smartbi/factoryExplorer';
 import { i18n } from '@/i18n';
 import echarts from '@/utils/echarts';
@@ -23,7 +25,7 @@ import {
 } from './explorerChartInsights';
 import {
   buildExplorerCsv, deleteSavedView, loadSavedViews, readSpecFromLocation, saveNamedView,
-  triggerDownload, writeSpecToLocation, type ExplorerSavedView,
+  syncSavedViewsCache, triggerDownload, writeSpecToLocation, type ExplorerSavedView,
 } from './explorerSavedViews';
 import {
   BOTTOM_DEFAULT, clampBottomHeight, clampRightWidth, describeViewPatchDiff, loadLayoutPrefs,
@@ -43,7 +45,10 @@ interface ChatTurn {
   snapshotView?: ExplorerViewOptions;
   focusTarget?: ExplorerFocusTarget;
   focusKey?: string | null;
+  explainData?: ExplorerExplainData;
 }
+
+const router = useRouter();
 
 const props = defineProps<{
   factoryId: string;
@@ -79,6 +84,7 @@ const enableZoom = ref(false);
 const showDataLabels = ref(false);
 const horizontalBars = ref(false);
 const percentStack = ref(false);
+const showPareto = ref(false);
 const targetLine = ref<number | null>(null);
 const targetLabel = ref<string | null>(null);
 const shareMenuOpen = ref(false);
@@ -157,6 +163,7 @@ function currentViewOptions(): ExplorerViewOptions {
     showMeanLine: showMeanLine.value,
     enableZoom: enableZoom.value,
     percentStack: percentStack.value,
+    showPareto: showPareto.value,
     targetLine: targetLine.value,
     targetLabel: targetLabel.value,
   };
@@ -170,6 +177,7 @@ function applyViewOptions(patch?: ExplorerViewOptions): ExplorerDiffPill[] {
   if (typeof patch.showMeanLine === 'boolean') showMeanLine.value = patch.showMeanLine;
   if (typeof patch.enableZoom === 'boolean') enableZoom.value = patch.enableZoom;
   if (typeof patch.percentStack === 'boolean') percentStack.value = patch.percentStack;
+  if (typeof patch.showPareto === 'boolean') showPareto.value = patch.showPareto;
   if ('targetLine' in patch) targetLine.value = patch.targetLine ?? null;
   if ('targetLabel' in patch) targetLabel.value = patch.targetLabel ?? null;
   return describeViewPatchDiff(prev, currentViewOptions(), {
@@ -178,6 +186,7 @@ function applyViewOptions(patch?: ExplorerViewOptions): ExplorerDiffPill[] {
     meanLine: t('meanLine'),
     zoom: t('zoom'),
     percentStack: t('percentStack'),
+    pareto: t('pareto'),
     targetLine: t('targetLine'),
     on: t('switchOn'),
     off: t('switchOff'),
@@ -290,6 +299,13 @@ const nonCompSeriesCount = computed(() => {
   return list.filter(s => !s.isComparison).length;
 });
 const canShowPercentStack = computed(() => resolvedChartType.value === 'stacked_bar' && nonCompSeriesCount.value >= 2);
+const canShowPareto = computed(() =>
+  resolvedChartType.value === 'bar'
+  && !horizontalBars.value
+  && nonCompSeriesCount.value === 1
+  && !metricIds.value[0]?.endsWith('_rate')
+  && categoryCount.value >= 2,
+);
 const canShowZoom = computed(() =>
   ['bar', 'stacked_bar', 'line', 'combo'].includes(resolvedChartType.value) && categoryCount.value > 8 && !horizontalBars.value,
 );
@@ -680,6 +696,15 @@ async function loadCatalog(dataset?: string, restore?: FactoryChartSpec, preload
     };
     catalog.value = available;
     savedViews.value = loadSavedViews(props.factoryId, available.dataset);
+    void listFactoryExplorerViews({ factoryId: props.factoryId, dataset: available.dataset })
+      .then(res => {
+        if (id !== revision) return;
+        if (res.success && Array.isArray(res.data)) {
+          savedViews.value = res.data;
+          syncSavedViewsCache(props.factoryId, available.dataset, res.data);
+        }
+      })
+      .catch(() => { /* fallback to local cache */ });
     const candidate = restore ?? (urlSpec && urlSpec.dataset === available.dataset ? urlSpec : data.defaultSpec);
     const reusable = preloadedResult?.status === 'ok' && preloadedResult.resolvedSpec?.dataset === available.dataset
       ? preloadedResult
@@ -761,17 +786,129 @@ function applyChartType(nextType: string) {
   void change(patch);
 }
 
-function commitSaveView() {
+async function commitSaveView() {
   const current = spec.value;
   if (!current || !catalog.value || !saveViewName.value.trim()) return;
-  savedViews.value = saveNamedView(props.factoryId, catalog.value.dataset, saveViewName.value, current);
+  const name = saveViewName.value.trim();
+  const opts = currentViewOptions();
   saveViewName.value = '';
   savePopoverOpen.value = false;
+  try {
+    const res = await saveFactoryExplorerView({
+      factoryId: props.factoryId, dataset: catalog.value.dataset, name, spec: current, viewOptions: opts,
+    });
+    if (res.success && Array.isArray(res.data)) {
+      savedViews.value = res.data;
+      syncSavedViewsCache(props.factoryId, catalog.value.dataset, res.data);
+      return;
+    }
+  } catch {
+    // Fallback to local storage when DB unavailable
+  }
+  savedViews.value = saveNamedView(props.factoryId, catalog.value.dataset, name, current, opts);
 }
 
-function removeSavedView(id: string) {
+async function removeSavedView(id: string) {
   if (!catalog.value) return;
-  savedViews.value = deleteSavedView(props.factoryId, catalog.value.dataset, id);
+  const ds = catalog.value.dataset;
+  try {
+    const res = await deleteFactoryExplorerView({ factoryId: props.factoryId, dataset: ds, id });
+    if (res.success && Array.isArray(res.data)) {
+      savedViews.value = res.data;
+      syncSavedViewsCache(props.factoryId, ds, res.data);
+      return;
+    }
+  } catch {
+    // Fallback to local deletion
+  }
+  savedViews.value = deleteSavedView(props.factoryId, ds, id);
+}
+
+function applySavedView(sv: ExplorerSavedView) {
+  if (!catalog.value) return;
+  if (sv.viewOptions) applyViewOptions(sv.viewOptions);
+  void replaceSpec(sanitizeSpecForCatalog(sv.spec, catalog.value));
+}
+
+function fmtIso(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function applyDatePreset(preset: '7d' | '30d' | 'thisMonth' | 'lastMonth' | '90d' | 'all') {
+  const current = spec.value;
+  if (!current) return;
+  if (preset === 'all') {
+    void change({ filters: { startDate: null, endDate: null } });
+    return;
+  }
+  const end = new Date();
+  let start = new Date(end);
+  if (preset === '7d') start.setDate(end.getDate() - 6);
+  else if (preset === '30d') start.setDate(end.getDate() - 29);
+  else if (preset === '90d') start.setDate(end.getDate() - 89);
+  else if (preset === 'thisMonth') start = new Date(end.getFullYear(), end.getMonth(), 1);
+  else if (preset === 'lastMonth') {
+    start = new Date(end.getFullYear(), end.getMonth() - 1, 1);
+    const lastEnd = new Date(end.getFullYear(), end.getMonth(), 0);
+    void change({ filters: { startDate: fmtIso(start), endDate: fmtIso(lastEnd) } });
+    return;
+  }
+  void change({ filters: { startDate: fmtIso(start), endDate: fmtIso(end) } });
+}
+
+function goCostSetup() {
+  void router.push({ name: 'ProductManagement' });
+}
+
+function filterByDriver(dimension: string, key: string) {
+  const current = spec.value;
+  if (!current) return;
+  if (dimension === 'product') {
+    void change({ filters: { productTypeIds: [key], excludeProductTypeIds: (current.filters.excludeProductTypeIds ?? []).filter(id => id !== key) } });
+  } else if (dimension === 'process') {
+    void change({ filters: { processNames: [key], excludeProcessNames: (current.filters.excludeProcessNames ?? []).filter(n => n !== key) } });
+  }
+}
+
+async function explainPendingPoint() {
+  const pa = pointAction.value;
+  const current = queryData.value?.resolvedSpec ?? spec.value;
+  if (!pa || !current) return;
+  pointAction.value = null;
+  if (aiLayout.value === 'hidden') setAiLayout(lastOpenLayout.value);
+  railTab.value = 'chat';
+  const promptText = `${t('explainPrefix')}${pa.title}`;
+  chatTurns.value = [...chatTurns.value, { id: ++turnSeq, role: 'user' as const, text: promptText, displayedText: promptText }].slice(-20);
+  scrollChatToBottom();
+  editing.value = true;
+  draftStage.value = 2;
+  const id = revision;
+  try {
+    const res = await explainFactoryExplorer({
+      factoryId: props.factoryId, spec: current, xValue: pa.xValue, seriesValue: pa.seriesValue,
+    });
+    if (id !== revision) return;
+    if (res.success && res.data && res.data.status === 'ok') {
+      appendAssistantTurn(res.data.headline || t('explainFailed'), {
+        mode: 'answer',
+        explainData: res.data,
+        focusKey: pa.xValue,
+      });
+      scheduleAiSpotlight('none', pa.xValue, true);
+    } else {
+      appendAssistantTurn(res.data?.message || res.message || t('explainFailed'), { unsupported: true });
+    }
+  } catch (error) {
+    if (id === revision) appendAssistantTurn(errorMessage(error) || t('explainFailed'), { unsupported: true });
+  } finally {
+    if (id === revision) {
+      stopDraftStages();
+      editing.value = false;
+    }
+  }
 }
 
 function swapDimensions() {
@@ -1176,7 +1313,7 @@ async function drill(params: {
   }
 }
 
-watch([chartEl, queryData, showMeanLine, enableZoom, showDataLabels, horizontalBars, percentStack, targetLine, targetLabel], ([el, data, meanLine, zoom, dataLabels, horizontal, pctStack, tLine, tLabel], _, cleanup) => {
+watch([chartEl, queryData, showMeanLine, enableZoom, showDataLabels, horizontalBars, percentStack, showPareto, targetLine, targetLabel, locale], ([el, data, meanLine, zoom, dataLabels, horizontal, pctStack, pareto, tLine, tLabel, loc], _, cleanup) => {
   if (!el || data?.status !== 'ok' || !data.echartsOption) {
     activeChart = null;
     return;
@@ -1194,6 +1331,9 @@ watch([chartEl, queryData, showMeanLine, enableZoom, showDataLabels, horizontalB
     horizontal,
     xKeys: data.xKeys,
     percentStack: pctStack,
+    showPareto: pareto,
+    paretoLabel: t('paretoCurve'),
+    locale: loc,
     targetLine: tLine,
     targetLabel: tLabel,
   };
@@ -1327,8 +1467,8 @@ const draftStageLabel = computed(() =>
                 class="preset-pill" :class="{ 'preset-pill--active': matchesPresetSpec(spec, p.spec) }"
                 :aria-pressed="matchesPresetSpec(spec, p.spec)" @click="replaceSpec(p.spec)"
               >{{ p.label }}</button>
-              <span v-for="sv in savedViews" :key="sv.id" class="saved-pill">
-                <button type="button" class="saved-pill-main" @click="replaceSpec(sanitizeSpecForCatalog(sv.spec, catalog))">
+              <span v-for="sv in savedViews" :key="sv.id" class="saved-pill" :title="sv.shared ? t('sharedBadge') : undefined">
+                <button type="button" class="saved-pill-main" @click="applySavedView(sv)">
                   <span aria-hidden="true">★</span> {{ sv.name }}
                 </button>
                 <button type="button" class="saved-pill-del" :aria-label="t('removeView')" @click.stop="removeSavedView(sv.id)">×</button>
@@ -1455,7 +1595,13 @@ const draftStageLabel = computed(() =>
                   </CompatSelect>
                 </label>
               </div>
-              <div v-if="activeFilterChips.length" class="active-chips-bar">
+              <div class="active-chips-bar">
+                <div class="date-quick-pills" role="group">
+                  <button type="button" class="date-pill" @click="applyDatePreset('7d')">{{ t('date7d') }}</button>
+                  <button type="button" class="date-pill" @click="applyDatePreset('30d')">{{ t('date30d') }}</button>
+                  <button type="button" class="date-pill" @click="applyDatePreset('thisMonth')">{{ t('dateThisMonth') }}</button>
+                  <button type="button" class="date-pill" @click="applyDatePreset('lastMonth')">{{ t('dateLastMonth') }}</button>
+                </div>
                 <span v-for="chip in activeFilterChips" :key="chip.key" class="filter-chip"
                   :class="{ 'filter-chip--exclude': chip.exclude }">
                   <span>{{ chip.label }}</span>
@@ -1488,6 +1634,9 @@ const draftStageLabel = computed(() =>
                   <button v-if="canShowPercentStack" type="button" class="mini-toggle"
                     :class="{ 'mini-toggle--active': percentStack }" :aria-pressed="percentStack"
                     @click="percentStack = !percentStack">{{ t('percentStack') }}</button>
+                  <button v-if="canShowPareto" type="button" class="mini-toggle"
+                    :class="{ 'mini-toggle--active': showPareto }" :aria-pressed="showPareto"
+                    @click="showPareto = !showPareto">{{ t('pareto') }}</button>
                   <button v-if="canShowLabels" type="button" class="mini-toggle"
                     :class="{ 'mini-toggle--active': showDataLabels }" :aria-pressed="showDataLabels"
                     @click="showDataLabels = !showDataLabels">{{ t('dataLabels') }}</button>
@@ -1541,6 +1690,7 @@ const draftStageLabel = computed(() =>
                   <button type="button" class="point-popover-close" @click="pointAction = null">×</button>
                 </div>
                 <div class="point-popover-actions">
+                  <button type="button" class="pop-btn pop-btn--explain" @click="explainPendingPoint">✦ {{ t('explainPoint') }}</button>
                   <button type="button" class="pop-btn pop-btn--primary" @click="drillPendingPoint">{{ t('viewDetails') }}</button>
                   <button v-if="canKeepOnlyPoint" type="button" class="pop-btn" @click="keepOnlyPoint">{{ t('keepOnly') }}</button>
                   <button v-if="canExcludePoint" type="button" class="pop-btn pop-btn--danger" @click="excludePoint">{{ t('excludeItem') }}</button>
@@ -1621,10 +1771,20 @@ const draftStageLabel = computed(() =>
                   </div>
                 </Transition>
                 <CompatAlert v-if="queryData.status === 'forbidden'" type="error" :closable="false" :title="queryData.message" />
-                <CompatEmpty v-else-if="queryData.status === 'empty'" :description="queryData.message || t('noChart')" />
+                <div v-else-if="queryData.status === 'empty'" class="actionable-empty">
+                  <CompatEmpty :description="queryData.message || t('noChart')" />
+                  <div class="empty-actions">
+                    <CompatButton size="small" type="primary" plain @click="applyDatePreset('90d')">{{ t('expand90d') }}</CompatButton>
+                    <CompatButton size="small" @click="applyDatePreset('all')">{{ t('viewAllDates') }}</CompatButton>
+                    <CompatButton v-if="kind === 'cost'" size="small" @click="goCostSetup">{{ t('goCostSetup') }}</CompatButton>
+                  </div>
+                </div>
                 <div v-if="coverage || scopeText(queryData.costScope)" class="footer-note">
                   <span v-if="coverage">{{ coverage }}</span>
                   <span v-if="scopeText(queryData.costScope)">{{ scopeText(queryData.costScope) }}</span>
+                  <button v-if="(queryData.coverage?.excludedUncosted ?? 0) > 0" type="button" class="inline-action-link" @click="goCostSetup">
+                    {{ t('fixUncosted') }}
+                  </button>
                 </div>
               </template>
             </div>
@@ -1790,6 +1950,24 @@ const draftStageLabel = computed(() =>
                     <div class="bubble-body">
                       <span v-if="turn.mode === 'answer'" class="answer-mode-tag">{{ t('answerBadge') }}</span>
                       <p class="bubble-text" :class="{ 'typing-cursor': turn.typing }">{{ turn.displayedText || turn.text }}</p>
+                      <div v-if="turn.explainData" class="explain-card">
+                        <div class="explain-metrics">
+                          <span v-if="turn.explainData.ratioToAverage != null" class="explain-chip">{{ t('vsAvg', { n: turn.explainData.ratioToAverage }) }}</span>
+                          <span v-if="turn.explainData.shareOfTotalPct != null" class="explain-chip">{{ t('ofTotal', { n: turn.explainData.shareOfTotalPct }) }}</span>
+                          <span v-if="turn.explainData.rowCount != null" class="explain-chip">{{ t('recordsCount', { n: turn.explainData.rowCount }) }}</span>
+                        </div>
+                        <div v-for="grp in turn.explainData.drivers ?? []" :key="grp.dimension" class="driver-group">
+                          <span class="driver-title">{{ grp.label }}</span>
+                          <div v-for="item in grp.items" :key="item.key" class="driver-row">
+                            <span class="driver-label" :title="item.label">{{ item.label }}</span>
+                            <span v-if="item.sharePct != null" class="driver-bar-track">
+                              <span class="driver-bar-fill" :style="{ width: Math.min(100, Math.max(4, item.sharePct)) + '%' }" />
+                            </span>
+                            <span class="driver-val">{{ item.sharePct != null ? `${item.sharePct}%` : formatExplorerCell(item.value) }}</span>
+                            <button v-if="grp.filterable" type="button" class="driver-filter-btn" :title="t('filterByDriver')" @click="filterByDriver(grp.dimension, item.key)">↗</button>
+                          </div>
+                        </div>
+                      </div>
                       <div v-if="turn.diffs?.length" class="bubble-diffs">
                         <span v-for="pill in visibleDiffs(turn)" :key="pill.key" class="diff-chip diff-chip--sm">{{ pill.label }}</span>
                         <button
@@ -3178,6 +3356,89 @@ const draftStageLabel = computed(() =>
   animation: storyBar 2.8s linear forwards;
 }
 .story-hud-bar--paused { animation-play-state: paused; }
+
+/* ── Maturity Pack: Date Quick Pills, Actionable Empty, Attribution Card ── */
+.date-quick-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  background: #f1f5f9;
+  border-radius: 999px;
+  margin-inline-end: 4px;
+}
+.date-pill {
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 130ms ease;
+}
+.date-pill:hover { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
+.pop-btn--explain {
+  background: linear-gradient(135deg, #eef2ff, #f5f3ff);
+  border-color: rgba(79, 70, 229, 0.25);
+  color: #4338ca;
+  font-weight: 600;
+}
+.pop-btn--explain:hover { background: #e0e7ff; border-color: rgba(79, 70, 229, 0.45); }
+.actionable-empty { display: grid; justify-items: center; gap: 10px; padding: 12px 0; }
+.empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.inline-action-link {
+  border: 0;
+  background: transparent;
+  color: #4f46e5;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.inline-action-link:hover { text-decoration: underline; }
+.explain-card {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: #f8f9fc;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+.explain-metrics { display: flex; flex-wrap: wrap; gap: 5px; }
+.explain-chip {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4338ca;
+  background: rgba(79, 70, 229, 0.08);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.driver-group { display: grid; gap: 4px; }
+.driver-title { font-size: 11px; font-weight: 600; color: #64748b; }
+.driver-row {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) 64px auto auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #1e293b;
+}
+.driver-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.driver-bar-track { height: 5px; border-radius: 999px; background: rgba(15, 23, 42, 0.08); overflow: hidden; }
+.driver-bar-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #6366f1, #3b82f6); }
+.driver-val { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: #0f172a; }
+.driver-filter-btn {
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 0 3px;
+}
+.driver-filter-btn:hover { color: #4f46e5; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .pulse { outline: 2px solid #1b65a8; outline-offset: 2px; }

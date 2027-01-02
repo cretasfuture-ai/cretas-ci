@@ -203,6 +203,43 @@ describe('chart presentation', () => {
     const hTarget = (horizTarget.series as Array<{ markLine?: { data: Array<Record<string, unknown>> } }>)[0];
     expect(hTarget.markLine?.data[0].xAxis).toBe(150);
   });
+
+  it('adds Pareto 80/20 cumulative line on single-metric bars and BCG quadrant labels on scatter', () => {
+    const pareto = enhanceExplorerOption({
+      xAxis: category(3),
+      yAxis: { type: 'value' },
+      series: [{ type: 'bar', name: 'Qty', data: [600, 300, 100] }],
+    }, { ...spec, chartType: 'bar' }, false, true, { showPareto: true, paretoLabel: '累计占比' });
+    const pSeries = pareto.series as Array<{ type?: string; data?: number[]; yAxisIndex?: number; markLine?: { data: Array<{ yAxis: number }> } }>;
+    expect(pSeries).toHaveLength(2);
+    expect(pSeries[1]).toMatchObject({ type: 'line', yAxisIndex: 1, data: [60, 90, 100] });
+    expect(pSeries[1].markLine?.data[0].yAxis).toBe(80);
+    expect(Array.isArray(pareto.yAxis)).toBe(true);
+    expect((pareto.yAxis as Array<{ max?: number }>)[1].max).toBe(100);
+
+    const scatCost = enhanceExplorerOption({
+      xAxis: { type: 'value', name: 'Qty' },
+      yAxis: { type: 'value', name: 'Unit cost' },
+      series: [{ type: 'scatter', data: [{ name: 'A', value: [10, 50] }, { name: 'B', value: [30, 20] }] }],
+    }, {
+      ...spec, chartType: 'scatter',
+      y: [{ metric: 'output_qty', axis: 'auto', seriesType: 'auto' }, { metric: 'unit_cost', axis: 'auto', seriesType: 'auto' }],
+    }, false, true, { locale: 'zh-CN' });
+    const graphics = scatCost.graphic as Array<{ style: { text: string } }>;
+    expect(graphics).toHaveLength(4);
+    expect(graphics.some(g => g.style.text.includes('高产高本'))).toBe(true);
+    expect(graphics.some(g => g.style.text.includes('高产优效'))).toBe(true);
+
+    const scatYieldEn = enhanceExplorerOption({
+      xAxis: { type: 'value', name: 'Qty' },
+      yAxis: { type: 'value', name: 'Yield' },
+      series: [{ type: 'scatter', data: [{ name: 'A', value: [10, 90] }, { name: 'B', value: [30, 80] }] }],
+    }, {
+      ...spec, chartType: 'scatter',
+      y: [{ metric: 'good_qty', axis: 'auto', seriesType: 'auto' }, { metric: 'weighted_yield_rate', axis: 'auto', seriesType: 'auto' }],
+    }, false, true, { locale: 'en-US' });
+    expect((scatYieldEn.graphic as Array<{ style: { text: string } }>)[0].style.text).toContain('Star');
+  });
 });
 
 describe('table and drill keys', () => {

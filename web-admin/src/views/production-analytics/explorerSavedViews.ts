@@ -1,9 +1,11 @@
-import type { ExplorerTable, FactoryChartSpec } from '@/api/smartbi/factoryExplorer';
+import type { ExplorerTable, ExplorerViewOptions, FactoryChartSpec } from '@/api/smartbi/factoryExplorer';
 
 export interface ExplorerSavedView {
   id: string;
   name: string;
   spec: FactoryChartSpec;
+  viewOptions?: ExplorerViewOptions;
+  shared?: boolean;
   createdAt: number;
 }
 
@@ -91,11 +93,25 @@ export function loadSavedViews(factoryId: string, dataset: string): ExplorerSave
   }
 }
 
+export function syncSavedViewsCache(
+  factoryId: string,
+  dataset: string,
+  views: ExplorerSavedView[],
+): void {
+  if (typeof window === 'undefined' || !factoryId || !dataset) return;
+  try {
+    window.localStorage.setItem(storageKey(factoryId, dataset), JSON.stringify(views.slice(0, MAX_SAVED_VIEWS)));
+  } catch {
+    // Ignore quota / privacy mode errors
+  }
+}
+
 export function saveNamedView(
   factoryId: string,
   dataset: string,
   name: string,
   spec: FactoryChartSpec,
+  viewOptions?: ExplorerViewOptions,
 ): ExplorerSavedView[] {
   const trimmed = name.trim().slice(0, 32);
   if (!trimmed || !factoryId || !dataset || typeof window === 'undefined') {
@@ -106,6 +122,7 @@ export function saveNamedView(
     id: `view_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     name: trimmed,
     spec: JSON.parse(JSON.stringify(spec)),
+    ...(viewOptions ? { viewOptions: JSON.parse(JSON.stringify(viewOptions)) } : {}),
     createdAt: Date.now(),
   };
   const next = [entry, ...existing].slice(0, MAX_SAVED_VIEWS);

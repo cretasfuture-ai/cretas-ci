@@ -19,7 +19,8 @@ import java.util.Set;
  * 进 {@link #CONDITION_CHECKED} (用户说了本工具表达不了的条件 → 如实拒绝)。
  * 一致性由 {@code ReadToolPathBatch2ContractTest} 核。
  *
- * <p>执行仍按绑定意图走旧的统一入口, 所以这里必须写明意图码; 运行时意图不在用 / 绑定的工具对不上 = 该工具不给模型看。
+ * <p>销售汇总与发货毛利共用销售汇总意图。只允许该意图的服务端工具组内明确列出的系统读工具，
+ * 上传表仍走独立的凭证校验。两项报表都由 ToolDispatchService.guardsOptionalConditions 核对条件。
  */
 final class ReadToolPathCatalog {
 
@@ -28,7 +29,11 @@ final class ReadToolPathCatalog {
 
     static final Map<String, String> FIRST_BATCH;
     static final Map<String, String> SECOND_BATCH;
-    /** 新路径给模型看的全部工具 (首批 + 第二批), 顺序固定。 */
+    static final String SALES_INTENT = "REPORT_SALES_MARGIN_SUMMARY";
+    static final String SALES_SUMMARY = "report_sales_margin_summary";
+    static final String SHIPPED_PROFIT = "report_shipped_gross_profit";
+    private static final Set<String> SALES_GROUP = new IntentToolGroups().candidates(SALES_INTENT);
+    /** 新路径给模型看的全部工具，顺序固定。 */
     static final Map<String, String> OFFERED;
 
     static final String MEASURE = "measure";
@@ -85,7 +90,15 @@ final class ReadToolPathCatalog {
         SECOND_BATCH = Collections.unmodifiableMap(second);
         Map<String, String> offered = new LinkedHashMap<>(first);
         offered.putAll(second);
+        offered.put(SALES_SUMMARY, SALES_INTENT);
+        offered.put(SHIPPED_PROFIT, SALES_INTENT);
         OFFERED = Collections.unmodifiableMap(offered);
+    }
+
+    static boolean matchesBinding(String toolName, String intentCode, String boundTool) {
+        if (!SALES_INTENT.equals(intentCode)) return toolName.equals(boundTool);
+        return SALES_SUMMARY.equals(boundTool) && SALES_GROUP != null
+                && SALES_GROUP.contains(boundTool) && SALES_GROUP.contains(toolName);
     }
 
     static boolean contains(String toolName) {

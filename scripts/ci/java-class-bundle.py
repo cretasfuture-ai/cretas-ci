@@ -1,4 +1,5 @@
 """Pack only test and production bytecode. Run in the Maven module directory."""
+from collections import Counter
 import hashlib
 import os
 import stat
@@ -30,6 +31,56 @@ def split_test_compile():
         ':(exclude)src/test/java/com/cretas/aims/service/rules/**',
     ], stdout=subprocess.DEVNULL)
     return result.returncode == 1
+
+
+TEST_SRC = Path('src/test/java')
+PARTS = Path('target/parts')
+LOMBOK = ('com/cretas/aims/test/', 'com/cretas/aims/service/rules/')
+
+
+def prepare_parts():
+    """Distribute large files first. Only the clean CI producer uses this path."""
+    files = [p for p in TEST_SRC.rglob('*.java')
+             if not p.relative_to(TEST_SRC).as_posix().startswith(LOMBOK)]
+    files.sort(key=lambda p: (-p.stat().st_size, p))
+    PARTS.mkdir(parents=True)
+    for i in range(3):
+        (PARTS / str(i)).mkdir()
+        names = [p.relative_to(TEST_SRC).as_posix() for p in files[i::3]]
+        (PARTS / f'{i}.lst').write_text(''.join(n + '\n' for n in names), encoding='utf8')
+
+
+def merge_parts():
+    """Require disjoint inputs and outputs before publishing any shared bytecode."""
+    seed = Path('target/maven-status/maven-compiler-plugin/testCompile/ci-lombok-tests/inputFiles.lst')
+    compiled = {Path(line).resolve() for line in seed.read_text(encoding='utf8').splitlines()}
+    if not compiled:
+        raise ValueError('missing Lombok compilation')
+    dest = Path('target/test-classes')
+    outputs = {}
+    for i in range(3):
+        part = PARTS / str(i)
+        names = (PARTS / f'{i}.lst').read_text(encoding='utf8').splitlines()
+        paths = {(TEST_SRC / name).resolve() for name in names}
+        if not paths or len(paths) != len(names) or paths & compiled:
+            raise ValueError('empty or overlapping test compilation')
+        compiled.update(paths)
+        classes = list(part.rglob('*.class'))
+        # Some sources use a different directory from their declared package.
+        missing = Counter(p.stem for p in paths) - Counter(p.stem for p in classes)
+        if missing:
+            raise ValueError(f'missing test bytecode: {missing}')
+        for path in classes:
+            target = dest / path.relative_to(part)
+            if target in outputs or target.exists():
+                raise ValueError(f'duplicate test bytecode: {target}')
+            outputs[target] = path
+        print(f'JAVA_COMPILE_INPUTS part-{i}={len(paths)} classes={len(classes)}')
+    if compiled != {p.resolve() for p in TEST_SRC.rglob('*.java')}:
+        raise ValueError('incomplete test compilation')
+    for target, path in outputs.items():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        path.rename(target)
 
 
 def verify_test_inputs():
@@ -155,6 +206,10 @@ def restore(path, expected):
 if __name__ == '__main__':
     if sys.argv[1] == 'split-test-compile':
         sys.exit(0 if split_test_compile() else 1)
+    elif sys.argv[1] == 'prepare-parts':
+        prepare_parts()
+    elif sys.argv[1] == 'merge-parts':
+        merge_parts()
     elif sys.argv[1] == 'verify-test-inputs':
         verify_test_inputs()
     elif sys.argv[1] == 'compile-inputs':

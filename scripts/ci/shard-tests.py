@@ -69,15 +69,51 @@ def read_weights(path, suite="fast"):
     return out
 
 
-def assign_balanced(names, n, weights):
-    """Deterministic LPT: heaviest first (ties by name), each to the currently lightest shard
-    (ties by lowest index). Every class lands in exactly one shard."""
+# These full-context tests have the same test profile and no bean overrides or
+# dirty contexts. Schedule compatible classes together so Spring's normal cache
+# can reuse startup. Keep RANDOM_PORT and MOCK separate. These are scheduling
+# hints only: the selector remains the sole source of membership.
+FAST_CONTEXT_GROUPS = (
+    (
+        "CcpMonitoringContractTest",
+        "ClerkProcessEntryIntegrationTest",
+        "MaterialConsumptionPlanWideIncludingWipRepositoryQueryValidationTest",
+        "MaterialConsumptionUnsettledFamilyGateTest",
+        "PendingFeedGhostPlanExclusionContractTest",
+        "ProductionPotContractTest",
+        "QcReleaseWebDrawContractTest",
+    ),
+    (
+        "MaterialAliasMergeContractTest",
+        "PendingFeedWiringContractTest",
+        "RestaurantJavaSurfaceRemovalStartupGuardTest",
+        "YieldPartialOutputPhaseContractTest",
+        "YieldReportProcessParamsContractTest",
+        "YieldReportProductStandardsContractTest",
+    ),
+)
+
+
+def assign_balanced(names, n, weights, suite="fast"):
+    """LPT by scheduling unit, breaking ties by name and then shard index."""
+    pending = set(names)
+    units = []
+    if suite == "fast":
+        for group in FAST_CONTEXT_GROUPS:
+            members = tuple(sorted(pending.intersection(group)))
+            if members:
+                # Reserve one cold start plus a warm test allowance per extra class.
+                cold = max(weights.get(name, DEFAULT_WEIGHT) for name in members)
+                units.append((cold + 5 * (len(members) - 1), members))
+                pending.difference_update(members)
+    units.extend((weights.get(name, DEFAULT_WEIGHT), (name,)) for name in pending)
     loads = [0.0] * n
     owner = {}
-    for name in sorted(names, key=lambda x: (-weights.get(x, DEFAULT_WEIGHT), x)):
+    for weight, members in sorted(units, key=lambda unit: (-unit[0], unit[1])):
         i = min(range(n), key=lambda k: (loads[k], k))
-        owner[name] = i
-        loads[i] += weights.get(name, DEFAULT_WEIGHT)
+        for name in members:
+            owner[name] = i
+        loads[i] += weight
     return owner
 
 
@@ -127,7 +163,7 @@ def main():
         else:
             if a.jpa:
                 weights = {name: weights.get(name.rsplit(".", 1)[-1], DEFAULT_WEIGHT) for name in names}
-            owner = assign_balanced(names, a.shards, weights)
+            owner = assign_balanced(names, a.shards, weights, suite)
             names = [n for n in names if owner[n] == a.shard]
         if not names:
             sys.exit("ERROR: shard %d/%d is empty" % (a.shard, a.shards))

@@ -62,6 +62,43 @@ def test_split_must_compile_every_source_once(tmp_path, monkeypatch):
                 BUNDLE["verify_test_inputs"]()
 
 
+@pytest.mark.parametrize("fault", [None, "missing", "overlap", "collision", "unlisted"])
+def test_parallel_compile_is_a_complete_partition(tmp_path, monkeypatch, fault):
+    monkeypatch.chdir(tmp_path)
+    src = Path("src/test/java")
+    seed = src / "com/cretas/aims/test/Fixture.java"
+    seed.parent.mkdir(parents=True)
+    seed.touch()
+    status = Path("target/maven-status/maven-compiler-plugin/testCompile/ci-lombok-tests")
+    status.mkdir(parents=True)
+    (status / "inputFiles.lst").write_text(str(seed.resolve()), encoding="utf8")
+    for i in range(8):
+        (src / f"Case{i}.java").write_text(" " * i)
+    BUNDLE["prepare_parts"]()
+    parts = Path("target/parts")
+    for i in range(3):
+        names = (parts / f"{i}.lst").read_text().splitlines()
+        assert names and "Fixture.java" not in "".join(names)
+        for name in names:
+            (parts / str(i) / Path(name).with_suffix(".class")).touch()
+    (parts / "0/Case7$Inner.class").touch()
+    if fault == "missing":
+        (parts / "0/Case7.class").unlink()
+    elif fault == "overlap":
+        (parts / "1.lst").write_text("Case7.java\n")
+    elif fault == "collision":
+        (parts / "2/Case7$Inner.class").touch()
+    elif fault == "unlisted":
+        (src / "Extra.java").touch()
+    if fault:
+        with pytest.raises(ValueError):
+            BUNDLE["merge_parts"]()
+        assert not Path("target/test-classes").exists()
+    else:
+        BUNDLE["merge_parts"]()
+        assert len(list(Path("target/test-classes").glob("*.class"))) == 9
+
+
 def test_only_non_compiled_changes_can_reuse(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     git("init", "-q")

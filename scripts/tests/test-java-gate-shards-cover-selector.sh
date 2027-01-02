@@ -91,7 +91,11 @@ for job, listfile in JOBS.items():
         if size in sizes:
             continue
         sizes.add(size)
-        owners = selector["assign_balanced"](full, size, weights)
+        owners = selector["assign_balanced"](full, size, weights, suite)
+        if suite == "fast":
+            for group in selector["FAST_CONTEXT_GROUPS"]:
+                if len({owners[name] for name in group if name in owners}) > 1:
+                    problems.append("%s/%d: split Spring context %s" % (job, size, group))
         dynamic = [{name for name, owner in owners.items() if owner == i} for i in axis]
         problems.extend("%s/%d: %s" % (job, size, b) for b in verdict(full, dynamic))
     print("READING: %s live sizes=%s fallback=%d" % (job, sorted(sizes), total))

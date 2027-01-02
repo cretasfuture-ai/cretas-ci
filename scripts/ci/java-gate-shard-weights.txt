@@ -5,6 +5,9 @@
 #      53299039510 53301849972 53302118906 53303382698 53304934247 53308809244
 # Standalone JPA: top-level seconds from 53304906077. New or <1s classes default to 1s.
 # PG median seconds (unchanged): 53276688761, 53278452749, 53279862316.
+# Two isolated application boots cannot share Spring's cache. Reserve extra room
+# for process startup variance and keep other cold contexts off the 53317197251 tail.
+LineageBackfillProcessIsolationTest 137.0
 RestaurantJavaSurfaceRemovalStartupGuardTest 97.0
 MaterialConsumptionUnsettledFamilyGateTest 84.6
 ProductionPotContractTest 83.7
@@ -14,7 +17,6 @@ PurchaseGrantTimerPostgresLifecycleContractTest 81.6
 PendingFeedWiringContractTest 81.1
 QcReleaseWebDrawContractTest 80.6
 ProcessSheetRawBatchStatusGateContractTest 79.3
-LineageBackfillProcessIsolationTest 79.2
 MaterialAliasMergeContractTest 78.8
 PendingFeedGhostPlanExclusionContractTest 78.5
 ProcessParamDeviationContractTest 77.5

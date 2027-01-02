@@ -730,8 +730,44 @@
     </build>
 
     <!-- ========================================== -->
-    <!-- Maven Profiles for Platform-Specific Builds -->
+    <!-- Opt-in profiles -->
     <!-- ========================================== -->
     <profiles>
+        <!-- The gate uses this only for a clean full test compile. Its preflight
+             verifies that these are the only test packages using Lombok. -->
+        <profile>
+            <id>ci-test-processors</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>ci-lombok-tests</id>
+                                <phase>process-test-resources</phase>
+                                <goals><goal>testCompile</goal></goals>
+                                <configuration>
+                                    <testIncludes combine.self="override">
+                                        <include>com/cretas/aims/test/**/*.java</include>
+                                        <include>com/cretas/aims/service/rules/**/*.java</include>
+                                    </testIncludes>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>default-testCompile</id>
+                                <configuration>
+                                    <proc>none</proc>
+                                    <testExcludes>
+                                        <exclude>com/cretas/aims/test/**/*.java</exclude>
+                                        <exclude>com/cretas/aims/service/rules/**/*.java</exclude>
+                                    </testExcludes>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>

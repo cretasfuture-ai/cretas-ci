@@ -816,16 +816,24 @@ async def answer(
                                 "currentChart": {key: scope[key] for key in ("year", "period_type", "start_month", "end_month")}},
             )
         display_mode = {key: value for key, value in period_mode.items() if key != "periods"}
-        if unsupported := period_mode.get("unsupported"):
-            text = conversation.unsupported_scope_message(unsupported, locale, period_mode.get("unsupportedFilter", ""))
-            return respond(scope, period, text, "unavailable", planner_mode=display_mode)
         decided = period_mode.get("mode") == "ai" and "periods" in period_mode
+        if unsupported := period_mode.get("unsupported"):
+            filt = str(period_mode.get("unsupportedFilter") or "").strip()
+            if filt and re.fullmatch(r"(?:20\d{2}\s*年\s*)?(?:1[0-2]|0?[1-9])\s*月|20\d{2}-\d{2}(?:-\d{2})?", filt):
+                decided = False
+            else:
+                text = conversation.unsupported_scope_message(unsupported, locale, filt)
+                return respond(scope, period, text, "unavailable", planner_mode=display_mode)
         if decided and period_mode["periods"] in ([], None) and blacklake_ask.CHINESE_EXACT_DAY.search(period_question):
             # An empty or unresolved plan cannot widen a written date to the chart's whole period.
             decided = False
         if not decided and not metric and not use_chart_report:
             # The decision model gave no usable decision: only now may the keyword route answer.
             metric = _metric(metric_question)
+        if not metric and _daily_extreme_kind(metric_question) and re.search(
+            r"产量|产出|成品入库|production|output|produzione", metric_question, re.I
+        ):
+            metric = "production"
         relative_scope = None
         # Gate on how many periods the model gave, not on which family it picked: a
         # compare family with a single period is still a single relative window.

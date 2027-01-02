@@ -193,7 +193,7 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "PURCHASE_ORDER_PERIOD_SUMMARY": "按下单月份或日期范围汇总未税采购金额，可同时返回单数。仅查单数选采购订单查询。",
     "ORDER_LIST": "列出或计数销售订单，可限定下单日期区间或筛选状态。",
     "ORDER_STATUS": "仅查询一笔指定销售订单的当前状态，需要订单号。未指定单笔时用销售订单列表。",
-    "SHIPMENT_STATS": "汇总实际出货记录，按出货日期统计件数、数量或金额。",
+    "SHIPMENT_STATS": "按期间汇总出货单总数和各状态单数，按出货日期统计，不修改销售统计口径配置。",
     # B275-ZH-INTENT-R2-1202: 线上 LAB 回放中描述过短或与近邻意图边界不清的几项, 只补边界, 不含任何句式规则。
     # 注意: Choice 选项和兜底选项文本都截 intent_text()[:60] (含「名称：」前缀), 所以边界必须写在前 50 字内。
     "EFFICIENCY_COMPARISON": "跨时期或工人、班组对比效率，问有没有提升；单时段效率用效率报表。",
@@ -259,6 +259,8 @@ _SHORT_SCOPES = {
     "MATERIAL_BATCH_QUERY": "按批次号或品名查原辅料、包装材料还剩多少，列原料入库批次列表，不合计入库量，库存金额排名仅限全厂",
     "SCHEDULING_LIST": "查询排班计划、班组排产情况和今日或期间排产安排",
     "PRODUCTION_LINE_OUTPUT_RANK": "仅按产线统计完工合格产出并排名，不查排班或排产计划",
+    "FACTORY_CONFIG_AGENT": "工厂配置助手（写操作，需预览确认）：设置缺料开工拦截、销售/采购统计口径（如按发货/开票/订单日期）和工厂默认报表语言",
+    "SHIPMENT_STATS": "按期间汇总出货单总数和各状态单数，按出货日期统计，不修改销售统计口径配置。",
 }
 
 
@@ -454,7 +456,8 @@ _LOCAL_SCOPE = {
     "SKU_GROSS_MARGIN": "指定商品、逐个产品、SKU毛利排名或目录价理论毛利",
     "REPORT_PRODUCTION": "统计期间产量、报工或完工批次",
     "PRODUCTION_PROGRESS_DASHBOARD": "当日生产进度与完工情况",
-    "SHIPMENT_STATS": "按期间或客户汇总出货情况、出货单总数和各状态单数",
+    "FACTORY_CONFIG_AGENT": _SHORT_SCOPES["FACTORY_CONFIG_AGENT"],
+    "SHIPMENT_STATS": _SHORT_SCOPES["SHIPMENT_STATS"],
     "ATTENDANCE_DEPARTMENT": "指定一个部门的出勤人数、缺勤和迟到早退汇总",
     "ATTENDANCE_STATS_BY_DEPT": "按部门分别统计各部门出勤，供多个部门之间比较",
     "ATTENDANCE_STATS": "考勤总体指标，如出勤率、迟到率和平均工时",

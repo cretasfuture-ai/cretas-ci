@@ -278,3 +278,61 @@ def test_configured_blacklake_peak_day_separates_units_and_handles_ties(locale, 
     total_ans = configured_blacklake_ask._production_answer(sample_rows, total_q, tr, locale=locale)
     assert "230" in total_ans and "40" in total_ans, total_ans
 
+
+@pytest.mark.asyncio
+async def test_configured_blacklake_answer_handles_peak_day_when_decided_and_calendar_unsupported(monkeypatch):
+    import re
+    from types import SimpleNamespace
+    from . import configured_blacklake_ask, configured_source, conversation
+
+    sample_rows = [
+        {"report_date": date(2026, 11, 3), "product_code": "P1", "product_name": "A",
+         "process_name": "成品入库", "unit": "KG", "good_qty": Decimal("80"), "defect_qty": Decimal("0")},
+        {"report_date": date(2026, 11, 5), "product_code": "P1", "product_name": "A",
+         "process_name": "成品入库", "unit": "KG", "good_qty": Decimal("150"), "defect_qty": Decimal("0")},
+        {"report_date": date(2026, 11, 4), "product_code": "P3", "product_name": "C",
+         "process_name": "成品入库", "unit": "盒", "good_qty": Decimal("20"), "defect_qty": Decimal("0")},
+    ]
+    monkeypatch.setattr(configured_source, "is_blacklake", AsyncMock(return_value=True))
+    monkeypatch.setattr(external_production, "load_external_production",
+                        AsyncMock(return_value=ExternalProduction(COLLECTED, sample_rows)))
+    monkeypatch.setattr(ExternalProduction, "stale", property(lambda _: False))
+    monkeypatch.setattr(configured_blacklake_ask.blacklake_gaps, "coverage_notice", AsyncMock(return_value=""))
+
+    def make_req(q):
+        return SimpleNamespace(question=q, period_type=None, year=None, start_month=None, end_month=None,
+                               analysis_subject=None, point_focus=None)
+
+    def make_http(locale):
+        return SimpleNamespace(state=SimpleNamespace(role="factory_super_admin", locale=locale),
+                               headers={"Accept-Language": locale})
+
+    base_scope = {"year": 2026, "period_type": "all", "start_month": 1, "end_month": 12}
+
+    # 1. decided=True for IT and EN peak-day questions must NOT fall through to generic planner.
+    monkeypatch.setattr(
+        conversation, "plan",
+        AsyncMock(return_value=([], {"mode": "ai", "periods": [{"start": "2026-11-01", "end": "2026-11-30", "label": "2026-11"}]})),
+    )
+    for locale, q, expected in [
+        ("it-IT", "Qual è stato il giorno con la produzione più alta a novembre 2026?", ["2026-11-05 (150 kg)", "2026-11-04 (20 scatole)"]),
+        ("en-US", "What was the highest production day in November 2026?", ["2026-11-05 (150 kg)", "2026-11-04 (20 boxes)"]),
+    ]:
+        out = await configured_blacklake_ask.answer(make_req(q), make_http(locale), FACTORY, dict(base_scope), "business")
+        assert out is not None and out.status == "answered", out
+        for part in expected:
+            assert part in out.text, out.text
+        assert not re.search(r"[\u4e00-\u9fff]", out.text), out.text
+
+    # 2. Planner falsely marking calendar period "2026年11月" as unsupported filter must recover cleanly.
+    monkeypatch.setattr(
+        conversation, "plan",
+        AsyncMock(return_value=([], {"mode": "ai", "unsupported": "filter", "unsupportedFilter": "2026年11月"})),
+    )
+    zh_out = await configured_blacklake_ask.answer(
+        make_req("2026年11月哪一天产量最高？"), make_http("zh-CN"), FACTORY, dict(base_scope), "business"
+    )
+    assert zh_out is not None and zh_out.status == "answered", zh_out
+    assert "2026-11-05 (150 KG)" in zh_out.text and "2026-11-04 (20 盒)" in zh_out.text, zh_out.text
+
+

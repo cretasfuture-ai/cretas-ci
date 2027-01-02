@@ -54,6 +54,7 @@ def test_local_protocols_keep_roles_history_and_codes(monkeypatch, native, choic
         check_state(state)
         assert "可能相关的功能" not in state
         assert "总和必须为1" in state
+        assert "明确不办" in state
         assert choices == list(zip(d.LETTERS, labels))
         return {key: float(key == letter) for key, _ in choices}
 
@@ -98,3 +99,58 @@ def test_distinct_codes_and_compact_labels():
     assert "数量" in batch and "受影响客户" in full
     assert "期间" in stats and "必须指定批次号" in quality
     assert sum(map(len, labels)) < sum(len(d.intent_text(r)[:60]) for r in ROWS + d.SPECIAL_OPTIONS)
+
+
+def test_local_labels_capture_tool_direction_and_suggested_replenishment():
+    stock, buy, forward, reverse = d._local_labels([
+        {"intent_code": code} for code in
+        ("MATERIAL_LOW_STOCK_ALERT", "STOCK_ALERT", "LINEAGE_QUERY", "BATCH_TRACE_BY_CUSTOMER")
+    ])
+    assert "安全库存" in stock and "建议补货数量" not in stock
+    assert "建议补货数量" in buy
+    assert "原料批次" in forward and "下游生产批次" in forward
+    assert "反查生产批次" in reverse
+    chart, full = d._local_labels([
+        {"intent_code": "FINANCIAL_CHART_GENERATE"}, {"intent_code": "TRACE_FULL"}
+    ])
+    assert "毛利率趋势图" in chart and "出货客户" in full
+
+
+def test_shipment_counts_are_distinct_from_record_filters():
+    detail, stats = d._local_labels([
+        {"intent_code": "SHIPMENT_QUERY", "description": "按状态筛选出货记录"},
+        {"intent_code": "SHIPMENT_STATS"},
+    ])
+    assert "按状态筛选" in detail and "各状态单数" not in detail
+    assert "出货单总数" in stats and "各状态单数" in stats
+
+
+def test_attendance_detail_and_monthly_totals_have_distinct_scopes():
+    history, monthly = d._local_labels([
+        {"intent_code": "ATTENDANCE_HISTORY"}, {"intent_code": "ATTENDANCE_MONTHLY"}
+    ])
+    assert "逐日" in history and "打卡时间" in history
+    assert "整月" in monthly and "缺勤天数" in monthly and "迟到早退次数" in monthly
+
+
+def test_short_preview_preserves_unique_codes_and_safe_exits():
+    rows = [{"intent_code": k, "intent_name": "同名", "description": "长" * 55 + k}
+            for k in ("LEFT", "RIGHT")]
+    left, right, none, clarify = d._local_labels(rows + d.SPECIAL_OPTIONS)
+    assert left.startswith("LEFT：") and right.startswith("RIGHT：")
+    assert [none, clarify] == [d.intent_text(r)[:60] for r in d.SPECIAL_OPTIONS]
+
+
+def test_local_json_without_exits_only_mentions_available_choices(monkeypatch):
+    monkeypatch.setenv("AI_LOCAL_COMPACT_CHOICE", "1")
+    monkeypatch.setattr(router, "decision_cloud_enabled", lambda: False)
+    monkeypatch.setattr(router, "local_decision_logprobs", lambda: False)
+
+    async def capture(state, choices, **kwargs):
+        assert "明确不办" not in state
+        assert "总和必须为1" in state and len(choices) == len(ROWS)
+        return {"A": 1}
+
+    monkeypatch.setattr(router, "local_choice", capture)
+    result = asyncio.run(d.DecisionMatcher().choose_qwen("库存", "viewer", ROWS, [], False))
+    assert set(result) == {r["intent_code"] for r in ROWS}

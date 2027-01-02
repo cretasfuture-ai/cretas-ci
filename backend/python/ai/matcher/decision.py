@@ -404,10 +404,16 @@ def parse_shortlist(raw: str, visible_codes: set, size: int = 8) -> Optional[Lis
 # Model-neutral descriptions for local inference. These are candidate metadata,
 # never predicates over the user text. Keep the catalog and retrieval unchanged.
 _LOCAL_SCOPE = {
-    "REPORT_INVENTORY": "库存总览、总货值、库龄分析和周转情况",
-    "MATERIAL_BATCH_QUERY": "查原料入库批次列表、原辅料或包装材料还剩多少、原料货值排名",
+    "ATTENDANCE_HISTORY": "个人一段时间内逐日考勤明细、上下班打卡时间",
+    "ATTENDANCE_MONTHLY": "个人整月考勤统计，汇总出勤与缺勤天数、迟到早退次数和加班时长",
+    "REPORT_INVENTORY": "当前原料库存汇总、库存金额与总货值、库龄和周转",
     "REPORT_FINISHED_GOODS_STOCK": "成品仓现有、可用、冻结的成品数量",
-    "MATERIAL_LOW_STOCK_ALERT": "列出低于安全存量的原料",
+    "MATERIAL_BATCH_QUERY": "查原料入库批次列表、原辅料或包装材料还剩多少、库存金额排名",
+    "MATERIAL_LOW_STOCK_ALERT": "仓库安全库存预警，只看余量和安全线，不提供补货建议",
+    "STOCK_ALERT": "物料短缺量、建议补货数量，采购计划补货清单",
+    "LINEAGE_QUERY": "原料批次谱系关系、上游各批次及下游生产批次和客户影响范围",
+    "FINANCIAL_CHART_GENERATE": "生成毛利率趋势图、预算完成图、同比环比图和损益图",
+    "BATCH_TRACE_BY_CUSTOMER": "按客户、投诉日期或发货日期反查生产批次",
     "MATERIAL_EXPIRING_ALERT": "按保质期查未来将过期的原料批次",
     "QUALITY_STATS": "按日期或期间汇总全厂质检结果、合格率和问题数",
     "QUALITY_CHECK_SUMMARY": "必须指定批次号，汇总该批次全部质检记录和通过率",
@@ -416,9 +422,10 @@ _LOCAL_SCOPE = {
     "SKU_GROSS_MARGIN": "指定商品、逐个产品、SKU毛利排名或目录价理论毛利",
     "REPORT_PRODUCTION": "统计期间产量、报工或完工批次",
     "PRODUCTION_PROGRESS_DASHBOARD": "当日生产进度与完工情况",
+    "SHIPMENT_STATS": "按期间或客户汇总出货情况、出货单总数和各状态单数",
     "TRACE_BATCH": "批次基本信息、生产日期、质检状态、记录数量，或按销售单追溯",
     "BATCH_FULL_TRACE": "完整追溯批次原料来源、供应商、出货去向和受影响客户",
-    "TRACE_FULL": "全流程溯源链条，含加工环节和质检记录",
+    "TRACE_FULL": "按生产批号追溯原料来源、加工质检和出货客户，或凭销售单号追溯",
 }
 
 
@@ -431,7 +438,10 @@ def _local_labels(opts):
         if scope:
             labels.append(f"{name}：{scope}")
         else:
-            labels.append(intent_text(row)[:60].rstrip("："))
+            # Keep the fallback exit descriptions intact. A short catalog
+            # preview avoids spending most of the prompt on examples.
+            limit = 60 if code in _SPECIAL_KEYS else 36
+            labels.append(intent_text(row)[:limit].rstrip("："))
     # Different tools can share a translated label. Preserve their identifiers.
     return [f"{r['intent_code']}：{label}" if labels.count(label) > 1 else label
             for r, label in zip(opts, labels)]
@@ -1205,6 +1215,8 @@ class DecisionMatcher:
             from common.llm_redactor import utterance_egress
             from common.llm_metrics import llm_caller_context
             if compact:
+                if n_special:
+                    state += " 明确不办选“以上都不是”，仅在仍要办但目标不明时选“需要先问清楚”。"
                 state += " 把全部概率分配给提供的选项，总和必须为1，不能留空。"
             else:
                 from ai.matcher.fallback_combo import _state_text

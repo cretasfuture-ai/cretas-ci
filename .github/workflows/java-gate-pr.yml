@@ -235,6 +235,7 @@ jobs:
         env:
           # Only javac runs here. This hosted VM has no concurrent Surefire fork or database.
           MAVEN_OPTS: -Xms2g -Xmx6g -XX:+UseParallelGC
+          CI_PARALLEL_TEST_COMPILE: "1"
         run: |
           set -euo pipefail
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"

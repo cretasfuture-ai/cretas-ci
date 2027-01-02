@@ -766,6 +766,41 @@
                             </execution>
                         </executions>
                     </plugin>
+                    <!-- Invoked explicitly by the clean gate producer after ci-lombok-tests.
+                         Each javac reads common sources but emits only its own input list. -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>ci-parallel-tests</id>
+                                <configuration>
+                                    <target>
+                                        <macrodef name="compile-part">
+                                            <attribute name="part"/>
+                                            <sequential>
+                                                <javac srcdir="${project.build.testSourceDirectory}"
+                                                       destdir="${project.build.directory}/parts/@{part}"
+                                                       includesfile="${project.build.directory}/parts/@{part}.lst"
+                                                       classpathref="maven.test.classpath"
+                                                       includeantruntime="false" debug="true"
+                                                       release="21" encoding="UTF-8">
+                                                    <compilerarg value="-parameters"/>
+                                                    <compilerarg value="-proc:none"/>
+                                                    <compilerarg value="-implicit:none"/>
+                                                </javac>
+                                            </sequential>
+                                        </macrodef>
+                                        <parallel>
+                                            <compile-part part="0"/>
+                                            <compile-part part="1"/>
+                                            <compile-part part="2"/>
+                                        </parallel>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
                 </plugins>
             </build>
         </profile>

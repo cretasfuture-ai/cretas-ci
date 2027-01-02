@@ -11,8 +11,8 @@ import { CompatAlert, CompatTabPane, CompatTabs } from '@/components/compat';
  * 每个 tab 内嵌的是**原样未改动**的页面组件 —— 本 hub 只做容器编排，不改任何一个
  * 子视图的查询逻辑/接口/字段。
  *
- * 车间报表和成品出厂核算沿用原有业态门控。生产数据分析也向已确认有外部生产
- * 来源的工厂开放，见 productionAnalysisTab.ts。
+ * 车间报表和成品出厂核算沿用原有业态门控。生产数据分析在核实来源后
+ * 也向本系统工厂开放，见 productionAnalysisTab.ts。
  *
  * 旧路径仍可直接访问 (redirect 保书签，见 router/index.ts +
  * router/productionHubRedirect.ts): '/analytics/production-report'
@@ -56,9 +56,13 @@ watch([factoryId, showAnalyticsTabs], async ([id, showAll], _, onCleanup) => {
   if (!cancelled && source !== 'obsolete') externalSource.value = source;
 }, { immediate: true });
 
-const hasExternalSource = computed(() => externalSource.value === 'external');
+const hasExternalSource = computed(() => {
+  if (externalSource.value === 'native') return false;
+  if (externalSource.value === 'external') return true;
+  return null;
+});
 const showDataAnalysis = computed(() => canSeeProductionDataAnalysis(factoryType.value, hasExternalSource.value));
-const activeTab = ref(resolveProductionAnalysisTab(route.query, factoryType.value));
+const activeTab = ref(resolveProductionAnalysisTab(route.query, factoryType.value, hasExternalSource.value));
 watch(
   [() => route.query.tab, factoryType, hasExternalSource],
   () => { activeTab.value = resolveProductionAnalysisTab(route.query, factoryType.value, hasExternalSource.value); },

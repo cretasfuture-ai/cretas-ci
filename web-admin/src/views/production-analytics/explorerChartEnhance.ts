@@ -58,7 +58,12 @@ function formatValue(value: unknown, percent = false) {
   return formatExplorerCell(value) + (percent && typeof value === 'number' && Number.isFinite(value) ? '%' : '');
 }
 
-export function enhanceExplorerOption(option: Fields, spec: FactoryChartSpec, narrow: boolean): Fields {
+export function enhanceExplorerOption(
+  option: Fields,
+  spec: FactoryChartSpec,
+  narrow: boolean,
+  reducedMotion = false,
+): Fields {
   const enhanced: ChartOption = structuredClone(option);
   const series = enhanced.series ?? [];
   const x = axes(enhanced.xAxis)[0];
@@ -69,6 +74,16 @@ export function enhanceExplorerOption(option: Fields, spec: FactoryChartSpec, na
   const isRate = (i: number) => spec.y[i]?.metric.endsWith('_rate') ?? false;
   const percentAxis = (axis: Axis, i: number) => axis.name === '%' || axis.position === 'right' || i === 1
     || (type === 'scatter' ? isRate(1) : spec.y.length > 0 && spec.y.every((_, j) => isRate(j)));
+
+  if (reducedMotion) {
+    enhanced.animation = false;
+  } else {
+    enhanced.animation = true;
+    enhanced.animationDuration = 760;
+    enhanced.animationEasing = 'cubicOut';
+    enhanced.animationDurationUpdate = 520;
+    enhanced.animationEasingUpdate = 'cubicInOut';
+  }
 
   enhanced.tooltip = { ...enhanced.tooltip, confine: true, valueFormatter: formatExplorerCell };
   if (hasLegend) {
@@ -112,10 +127,27 @@ export function enhanceExplorerOption(option: Fields, spec: FactoryChartSpec, na
       s.barMaxWidth = 44;
       s.itemStyle = { ...s.itemStyle, borderRadius: stacked ? [0, 0, 0, 0] : [4, 4, 0, 0] };
       s.emphasis = { ...s.emphasis, focus: 'series' };
+      if (!reducedMotion) {
+        s.animationDuration = 720;
+        s.animationEasing = 'cubicOut';
+        s.animationDelay = (idx: number) => Math.min(idx * 48 + i * 130, 620);
+        s.animationDelayUpdate = (idx: number) => Math.min(idx * 28, 320);
+      }
     } else if (s.type === 'line') {
       s.symbolSize = 7;
       s.lineStyle = { ...s.lineStyle, width: 2.5 };
       s.connectNulls = false;
+      if (!reducedMotion) {
+        s.animationDuration = 820;
+        s.animationEasing = 'cubicOut';
+        s.animationDelay = i * 180;
+      }
+    } else if (!reducedMotion && s.type === 'scatter') {
+      s.animationDuration = 680;
+      s.animationDelay = (idx: number) => Math.min(idx * 40 + i * 120, 560);
+    } else if (!reducedMotion && s.type === 'heatmap') {
+      s.animationDuration = 640;
+      s.animationDelay = (idx: number) => Math.min(idx * 16, 480);
     }
     // The engine repeats the ordered metric list for each split.
     const metric = i % spec.y.length;

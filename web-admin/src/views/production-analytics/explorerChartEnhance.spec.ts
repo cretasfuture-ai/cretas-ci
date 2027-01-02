@@ -78,6 +78,45 @@ describe('chart presentation', () => {
       series: [{ ...original.series[0], cursor: 'pointer' }],
     });
   });
+
+  it('adds staggered build-up animations by series type and honors reducedMotion', () => {
+    const combo = enhanceExplorerOption({
+      xAxis: category(6),
+      series: [{ type: 'bar', data: [1, 2, 3] }, { type: 'line', yAxisIndex: 1, data: [10, 20, 30] }],
+    }, { ...spec, chartType: 'combo' }, false);
+    expect(combo).toMatchObject({
+      animation: true, animationDuration: 760, animationEasing: 'cubicOut', animationDurationUpdate: 520,
+    });
+    const comboSeries = combo.series as Array<{
+      animationDelay?: number | ((idx: number) => number);
+      animationDelayUpdate?: (idx: number) => number;
+    }>;
+    expect((comboSeries[0].animationDelay as (idx: number) => number)(0)).toBe(0);
+    expect((comboSeries[0].animationDelay as (idx: number) => number)(2)).toBe(96);
+    expect((comboSeries[0].animationDelay as (idx: number) => number)(20)).toBe(620);
+    expect(comboSeries[0].animationDelayUpdate?.(2)).toBe(56);
+    expect(comboSeries[1].animationDelay).toBe(180);
+
+    const heatmap = enhanceExplorerOption({
+      xAxis: category(3), series: [{ type: 'heatmap', data: [[0, 0, 1]] }],
+    }, { ...spec, chartType: 'heatmap' }, false);
+    const hmDelay = (heatmap.series as Array<{ animationDelay: (idx: number) => number }>)[0].animationDelay;
+    expect(hmDelay(2)).toBe(32);
+    expect(hmDelay(50)).toBe(480);
+
+    const scatter = enhanceExplorerOption({
+      series: [{ type: 'scatter', data: [[1, 2]] }],
+    }, { ...spec, chartType: 'scatter' }, false);
+    const scDelay = (scatter.series as Array<{ animationDelay: (idx: number) => number }>)[0].animationDelay;
+    expect(scDelay(3)).toBe(120);
+    expect(scDelay(30)).toBe(560);
+
+    const reduced = enhanceExplorerOption({
+      xAxis: category(4), series: [{ type: 'bar', data: [1, 2] }],
+    }, spec, false, true);
+    expect(reduced.animation).toBe(false);
+    expect((reduced.series as Array<Record<string, unknown>>)[0].animationDelay).toBeUndefined();
+  });
 });
 
 describe('table and drill keys', () => {

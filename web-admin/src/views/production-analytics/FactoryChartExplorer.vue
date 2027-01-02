@@ -46,6 +46,9 @@ const derivedTable = computed(() => {
 const instruction = ref('');
 const editing = ref(false);
 const banner = ref('');
+const displayedBanner = ref('');
+const typingBanner = ref(false);
+let typingTimer: ReturnType<typeof setInterval> | undefined;
 const unsupported = ref(false);
 const highlightedControls = ref<ExplorerControl[]>([]);
 let pulseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -56,6 +59,38 @@ const detail = shallowRef<ExplorerDrilldownData>();
 const detailError = ref('');
 let revision = 0;
 let detailRevision = 0;
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+function stopTyping() {
+  if (typingTimer !== undefined) {
+    clearInterval(typingTimer);
+    typingTimer = undefined;
+  }
+  typingBanner.value = false;
+}
+
+watch(banner, text => {
+  stopTyping();
+  if (!text) {
+    displayedBanner.value = '';
+    return;
+  }
+  if (prefersReducedMotion()) {
+    displayedBanner.value = text;
+    return;
+  }
+  const step = Math.max(1, Math.ceil(text.length / 36));
+  let index = 0;
+  displayedBanner.value = '';
+  typingBanner.value = true;
+  typingTimer = setInterval(() => {
+    index = Math.min(text.length, index + step);
+    displayedBanner.value = text.slice(0, index);
+    if (index >= text.length) stopTyping();
+  }, 20);
+});
 
 const kind = computed<ExplorerDatasetKind>(() =>
   (catalog.value?.dataset === 'external_cost' ? 'cost' : props.defaultDatasetKind ?? 'production'));
@@ -85,8 +120,10 @@ function errorMessage(error: unknown) {
 
 function clearEdit() {
   clearTimeout(pulseTimer);
+  stopTyping();
   highlightedControls.value = [];
   banner.value = '';
+  displayedBanner.value = '';
   editing.value = false;
 }
 function invalidate() {
@@ -286,13 +323,14 @@ watch([chartEl, queryData], ([el, data], _, cleanup) => {
   const current = data.resolvedSpec ?? spec.value!;
   const option = data.echartsOption;
   let narrow = el.clientWidth <= 768;
-  chart.setOption(enhanceExplorerOption(option, current, narrow), true);
+  const reduced = prefersReducedMotion();
+  chart.setOption(enhanceExplorerOption(option, current, narrow, reduced), true);
   chart.on('click', params => { void drill(params); });
   const observer = new ResizeObserver(() => {
     const next = el.clientWidth <= 768;
     if (narrow !== next) {
       narrow = next;
-      chart.setOption(enhanceExplorerOption(option, current, narrow), true);
+      chart.setOption(enhanceExplorerOption(option, current, narrow, reduced), true);
     }
     chart.resize();
   });
@@ -317,6 +355,7 @@ onBeforeUnmount(() => {
   revision++;
   detailRevision++;
   clearTimeout(pulseTimer);
+  stopTyping();
 });
 </script>
 
@@ -328,9 +367,14 @@ onBeforeUnmount(() => {
       <CompatButton @click="spec ? runQuery(spec) : loadCatalog(retryDataset)">{{ t('retry') }}</CompatButton>
       <CompatButton v-if="!catalog && history.length" @click="undo">↶ {{ t('undo') }}</CompatButton>
     </div>
-    <div v-if="!catalog && loading" role="status">{{ t('loading') }}</div>
+    <div v-if="!catalog && loading" class="chart-skeleton" role="status" :aria-label="t('loading')">
+      <span class="sr-only">{{ t('loading') }}</span>
+      <div class="skeleton-bars" aria-hidden="true">
+        <span v-for="n in 5" :key="n" class="skeleton-bar" :style="{ '--bar-idx': n }" />
+      </div>
+    </div>
     <template v-if="catalog && spec">
-      <div class="row toolbar">
+      <div class="row toolbar build-step" style="--build-delay: 0ms">
         <div v-if="catalog.datasets.length > 1" class="row" :class="{ pulse: highlightedControls.includes('dataset') }">
           <CompatButton v-for="d in catalog.datasets" :key="d.id" round
             :type="spec.dataset === d.id ? 'primary' : 'default'" :aria-pressed="spec.dataset === d.id"
@@ -347,12 +391,12 @@ onBeforeUnmount(() => {
           <CompatButton @click="replaceSpec(sanitizeSpecForCatalog(catalog.defaultSpec, catalog))">{{ t('reset') }}</CompatButton>
         </div>
       </div>
-      <div v-if="catalog.presets.length" class="row presets">
+      <div v-if="catalog.presets.length" class="row presets build-step" style="--build-delay: 55ms">
         <CompatButton v-for="p in catalog.presets" :key="p.id" size="small" round
           :type="matchesPresetSpec(spec, p.spec) ? 'primary' : 'default'" :plain="matchesPresetSpec(spec, p.spec)"
           :aria-pressed="matchesPresetSpec(spec, p.spec)" @click="replaceSpec(p.spec)">{{ p.label }}</CompatButton>
       </div>
-      <div class="control-panel">
+      <div class="control-panel build-step" style="--build-delay: 110ms">
         <div role="group" :aria-label="t('axisGroup')" class="band">
           <h3>{{ t('axisGroup') }}</h3>
           <div class="controls">
@@ -423,37 +467,49 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-      <div v-if="loading" class="loading" role="status">{{ t('loading') }}</div>
-      <template v-else-if="queryData">
-        <template v-if="queryData.status === 'ok' && queryData.echartsOption">
-          <div ref="chartEl" class="chart" />
-          <div class="row meta">
-            <span>{{ t('buckets', { n: queryData.xKeys?.length ?? 0 }) }}</span>
-            <span>{{ t('drillHint') }}</span>
-            <span v-if="derivedTable.rows.length">{{ t('clickRowHint') }}</span>
+      <div class="chart-stage build-step" style="--build-delay: 175ms">
+        <div v-if="editing" class="draft-progress" aria-hidden="true" />
+        <div v-if="loading" class="chart-skeleton" role="status" :aria-label="t('loading')">
+          <span class="sr-only">{{ t('loading') }}</span>
+          <div class="skeleton-bars" aria-hidden="true">
+            <span v-for="n in 5" :key="n" class="skeleton-bar" :style="{ '--bar-idx': n }" />
           </div>
-        </template>
-        <template v-else-if="queryData.status === 'needs_action'">
-          <CompatAlert type="warning" :closable="false" :title="queryData.message" />
-          <div class="row">
-            <CompatButton v-for="a in queryData.suggestedActions ?? []" :key="a.id" @click="change(a.patch)">{{ a.label }}</CompatButton>
+        </div>
+        <template v-else-if="queryData">
+          <template v-if="queryData.status === 'ok' && queryData.echartsOption">
+            <div ref="chartEl" class="chart" />
+            <div class="row meta">
+              <span>{{ t('buckets', { n: queryData.xKeys?.length ?? 0 }) }}</span>
+              <span>{{ t('drillHint') }}</span>
+              <span v-if="derivedTable.rows.length">{{ t('clickRowHint') }}</span>
+            </div>
+          </template>
+          <Transition name="explorer-reveal">
+            <div v-if="queryData.status === 'needs_action'" class="reveal-block">
+              <CompatAlert type="warning" :closable="false" :title="queryData.message" />
+              <div class="row action-chips">
+                <CompatButton v-for="a in queryData.suggestedActions ?? []" :key="a.id" @click="change(a.patch)">{{ a.label }}</CompatButton>
+              </div>
+            </div>
+          </Transition>
+          <CompatAlert v-if="queryData.status === 'forbidden'" type="error" :closable="false" :title="queryData.message" />
+          <CompatEmpty v-else-if="queryData.status === 'empty'" :description="queryData.message || t('noChart')" />
+          <div class="row footer">
+            <span v-if="coverage">{{ coverage }}</span>
+            <span v-if="scopeText(queryData.costScope)">{{ scopeText(queryData.costScope) }}</span>
           </div>
+          <Transition name="explorer-reveal">
+            <div v-if="showTable && derivedTable.rows.length" ref="tableEl" class="table-wrap data-table">
+              <CompatTable :data="derivedTable.rows" stripe size="small" @row-click="onTableRowClick">
+                <CompatTableColumn v-for="col in derivedTable.columns" :key="col.key" :prop="col.key" :label="col.label" min-width="120">
+                  <template #default="{ row }">{{ formatExplorerCell(row[col.key]) }}</template>
+                </CompatTableColumn>
+              </CompatTable>
+            </div>
+          </Transition>
         </template>
-        <CompatAlert v-else-if="queryData.status === 'forbidden'" type="error" :closable="false" :title="queryData.message" />
-        <CompatEmpty v-else :description="queryData.message || t('noChart')" />
-        <div class="row footer">
-          <span v-if="coverage">{{ coverage }}</span>
-          <span v-if="scopeText(queryData.costScope)">{{ scopeText(queryData.costScope) }}</span>
-        </div>
-        <div v-if="showTable && derivedTable.rows.length" ref="tableEl" class="table-wrap data-table">
-          <CompatTable :data="derivedTable.rows" stripe size="small" @row-click="onTableRowClick">
-            <CompatTableColumn v-for="col in derivedTable.columns" :key="col.key" :prop="col.key" :label="col.label" min-width="120">
-              <template #default="{ row }">{{ formatExplorerCell(row[col.key]) }}</template>
-            </CompatTableColumn>
-          </CompatTable>
-        </div>
-      </template>
-      <div class="ai">
+      </div>
+      <div class="ai build-step" style="--build-delay: 235ms">
         <div class="row ai-prompt-row">
           <CompatTag>{{ t('ai') }}</CompatTag>
           <CompatInput v-model="instruction" class="prompt" :disabled="editing" :placeholder="t('placeholder')"
@@ -464,10 +520,12 @@ onBeforeUnmount(() => {
           <CompatButton v-for="example in examples" :key="example" :disabled="editing" size="small" round
             @click="instruction = example">{{ example }}</CompatButton>
         </div>
-        <div v-if="banner" class="row" role="status">
-          <CompatAlert :type="unsupported ? 'warning' : 'success'" :title="banner" :closable="false" />
-          <CompatButton v-if="!unsupported" @click="undo">↶ {{ t('undo') }}</CompatButton>
-        </div>
+        <Transition name="explorer-reveal">
+          <div v-if="banner" class="row banner-row" :class="{ 'typing-banner': typingBanner }" role="status">
+            <CompatAlert :type="unsupported ? 'warning' : 'success'" :title="displayedBanner || banner" :closable="false" />
+            <CompatButton v-if="!unsupported" @click="undo">↶ {{ t('undo') }}</CompatButton>
+          </div>
+        </Transition>
       </div>
     </template>
     <CompatDrawer v-model="drawer" :append-to-body="!isFullscreen" :title="bucket" size="min(760px, 100vw)">
@@ -560,11 +618,59 @@ onBeforeUnmount(() => {
   padding: 4px;
 }
 .controls .costed { display: flex; align-items: center; gap: 8px; min-height: 36px; }
-.chart, .loading { height: clamp(380px, 50vh, 560px); width: 100%; }
-.explorer--fullscreen .chart, .explorer--fullscreen .loading { height: calc(100vh - 300px); min-height: 420px; }
-.loading { display: grid; place-items: center; }
+.chart-stage { position: relative; display: grid; gap: 12px; min-width: 0; }
+.reveal-block { display: grid; gap: 10px; }
+.action-chips { margin-top: 2px; }
+.chart, .chart-skeleton { height: clamp(380px, 50vh, 560px); width: 100%; }
+.explorer--fullscreen .chart, .explorer--fullscreen .chart-skeleton { height: calc(100vh - 300px); min-height: 420px; }
+.chart-skeleton {
+  display: grid;
+  align-items: end;
+  padding: 28px 32px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px dashed #e2e8f0;
+  overflow: hidden;
+  position: relative;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.skeleton-bars { display: flex; align-items: flex-end; gap: 18px; height: 72%; width: 100%; max-width: 720px; margin: 0 auto; }
+.skeleton-bar {
+  flex: 1;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  height: calc(32% + (var(--bar-idx) % 3) * 22%);
+}
+.draft-progress {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #dbeafe;
+  z-index: 4;
+}
+.draft-progress::after {
+  content: '';
+  display: block;
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(90deg, #2563eb, #38bdf8);
+  border-radius: 999px;
+}
+.banner-row { align-items: stretch; }
+.banner-row :deep([role="alert"]), .banner-row > :first-child { flex: 1 1 280px; }
 .meta, .footer { color: #64748b; font-size: 13px; font-variant-numeric: tabular-nums; }
-.meta { margin-top: -8px; }
+.meta { margin-top: -4px; }
 .meta span + span::before { content: '·'; margin-inline-end: 8px; }
 .footer:empty { display: none; }
 .table-wrap { overflow: auto; max-height: 55vh; font-variant-numeric: tabular-nums; }
@@ -577,6 +683,55 @@ onBeforeUnmount(() => {
 }
 .pulse { outline: 2px solid #1b65a8; outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) {
+  .build-step {
+    animation: explorerBuildIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--build-delay, 0ms);
+  }
+  @keyframes explorerBuildIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .explorer--fullscreen { animation: explorerZoomIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  @keyframes explorerZoomIn {
+    from { opacity: 0; transform: scale(0.985); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .skeleton-bar { animation: skeletonShimmer 1.4s ease-in-out infinite, skeletonRise 600ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--bar-idx) * 80ms); }
+  @keyframes skeletonShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @keyframes skeletonRise {
+    from { transform: scaleY(0.18); transform-origin: bottom; opacity: 0.4; }
+    to { transform: scaleY(1); transform-origin: bottom; opacity: 1; }
+  }
+  .draft-progress::after { animation: draftSlide 1.2s ease-in-out infinite; }
+  @keyframes draftSlide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(300%); }
+  }
+  .explorer-reveal-enter-active, .explorer-reveal-leave-active {
+    transition: opacity 260ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .explorer-reveal-enter-from, .explorer-reveal-leave-to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  .data-table :deep(tbody tr) {
+    animation: rowFadeIn 280ms ease both;
+  }
+  @keyframes rowFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .typing-banner :deep(.el-alert__title)::after,
+  .typing-banner :deep([data-slot="title"])::after {
+    content: '▍';
+    margin-inline-start: 2px;
+    color: #2563eb;
+    animation: cursorBlink 720ms steps(2, start) infinite;
+  }
+  @keyframes cursorBlink { to { opacity: 0; } }
   .pulse { animation: glow 1s ease-in-out 2; }
   @keyframes glow { 50% { outline-color: rgba(27, 101, 168, .25); } }
 }

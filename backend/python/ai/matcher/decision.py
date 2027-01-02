@@ -420,6 +420,7 @@ _LOCAL_SCOPE = {
     "SKU_GROSS_MARGIN": "指定商品、逐个产品、SKU毛利排名或目录价理论毛利",
     "REPORT_PRODUCTION": "统计期间产量、报工或完工批次",
     "PRODUCTION_PROGRESS_DASHBOARD": "当日生产进度与完工情况",
+    "SHIPMENT_STATS": "按期间或客户汇总出货情况、出货单总数和各状态单数",
     "TRACE_BATCH": "批次基本信息、生产日期、质检状态、记录数量，或按销售单追溯",
     "BATCH_FULL_TRACE": "完整追溯批次原料来源、供应商、出货去向和受影响客户",
     "TRACE_FULL": "按生产批号追溯原料来源、加工质检和出货客户，或凭销售单号追溯",

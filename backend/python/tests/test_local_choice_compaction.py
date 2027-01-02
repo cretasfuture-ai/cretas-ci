@@ -116,6 +116,15 @@ def test_local_labels_capture_tool_direction_and_suggested_replenishment():
     assert "毛利率趋势图" in chart and "出货客户" in full
 
 
+def test_shipment_counts_are_distinct_from_record_filters():
+    detail, stats = d._local_labels([
+        {"intent_code": "SHIPMENT_QUERY", "description": "按状态筛选出货记录"},
+        {"intent_code": "SHIPMENT_STATS"},
+    ])
+    assert "按状态筛选" in detail and "各状态单数" not in detail
+    assert "出货单总数" in stats and "各状态单数" in stats
+
+
 def test_attendance_detail_and_monthly_totals_have_distinct_scopes():
     history, monthly = d._local_labels([
         {"intent_code": "ATTENDANCE_HISTORY"}, {"intent_code": "ATTENDANCE_MONTHLY"}

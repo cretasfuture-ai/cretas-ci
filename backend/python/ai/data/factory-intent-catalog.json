@@ -2385,7 +2385,7 @@
       "intent_code": "REPORT_SALES_MARGIN_SUMMARY",
       "intent_name": "销售额与毛利汇总",
       "intent_category": "REPORT",
-      "description": "期间毛利率默认按全厂发货汇总。也查发货毛利、订单毛利、收入、成本及单一渠道汇总。支持销售额和成本覆盖率，指定销售渠道须保留渠道条件。",
+      "description": "明确要求业务系统销售订单明细时，查询销售额、成本、毛利、毛利率与成本覆盖率。一般毛利问法使用发货毛利；利润表与净利润使用已过账利润表。指定销售渠道须保留渠道条件。",
       "description_override": true,
       "tool_name": "report_sales_margin_summary",
       "required_entities": null,

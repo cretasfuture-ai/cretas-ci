@@ -133,10 +133,15 @@ def test_period_defaults_are_visible_only_on_the_matching_choice(question, expec
     rows = [BY_CODE[c] for c in siblings] + [row]
     prompt = fallback_combo._state_text(question, "factory_super_admin", None, rows)
     assert question in prompt
-    for texts in ([r["description"] for r in rows], decision._local_labels(rows),
-                  qwen4_unified.format_candidate_table(rows).splitlines(),
-                  [next(line for line in prompt.splitlines() if line.startswith(r["intent_code"] + "："))
-                   for r in rows]):
+    views = [decision._local_labels(rows),
+             qwen4_unified.format_candidate_table(rows).splitlines(),
+             [next(line for line in prompt.splitlines() if line.startswith(r["intent_code"] + "："))
+              for r in rows]]
+    # REPORT_SALES_MARGIN_SUMMARY's raw catalog description is locked to the SQL migration text
+    # (tests/test_profit_tool_group_contract.py); its concise scope lives in decision.py overrides.
+    if expected != "REPORT_SALES_MARGIN_SUMMARY":
+        views.insert(0, [r["description"] for r in rows])
+    for texts in views:
         for boundary in boundaries:
             assert [r["intent_code"] for r, text in zip(rows, texts) if boundary in text] == [expected]
             assert boundary in decision._short_scope(row)

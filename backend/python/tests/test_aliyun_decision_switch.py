@@ -33,6 +33,8 @@ def test_decision_main_golden(monkeypatch):
                 snapshot.split("== decision (len=7)\n")[1].splitlines()]
     assert r.ALIYUN_DECISION_PAIRS == (("aliyun_b_vl", "decision-model"),
                                       ("aliyun_c_vl", "decision-model"))
+    assert r._build_chain(SLOT.DECISION) == [r._LOCAL_QWEN4_PAIR]
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     assert r._build_chain(SLOT.DECISION) == expected
     assert r._action_logprob_chain() == [("local_canada", "qwen4:35b-a3b")]
     monkeypatch.setenv("LLM_EGRESS_PROXY", "socks5h://127.0.0.1:11438")
@@ -43,7 +45,7 @@ def test_decision_main_golden(monkeypatch):
             t.decisive_write_margin, t.unavailable_action_read) == (.2, .05, .3, .25, .4, .9, .3, .5)
     for value in ("false", " 0", "1", ""):
         monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", value)
-        assert r.SLOT_MODELS[SLOT.DECISION] == expected
+        assert r.SLOT_MODELS[SLOT.DECISION] == (expected if value == "1" else [r._LOCAL_QWEN4_PAIR])
     monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "0")
     monkeypatch.setenv("LLM_ALIYUN_ENABLED", "1")
     assert r.SLOT_MODELS[SLOT.DECISION] == [r._LOCAL_QWEN4_PAIR]
@@ -60,10 +62,7 @@ def test_base_slots(model, monkeypatch):
     spec.loader.exec_module(router)
     for slot in router.SLOT:
         if slot.value == "decision":
-            chain = router._build_chain(slot)
-            assert chain[0] == router._LOCAL_QWEN4_PAIR
-            assert chain[-1] == router._LOCAL_PAIR
-            assert all(a.startswith("aliyun") for a, _ in chain[1:-1])
+            assert router._build_chain(slot) == [router._LOCAL_QWEN4_PAIR]
             continue
         expected = [] if slot.value in ("vl", "warehouse_vl") else [("local_canada", "qwen3:8b")]
         if slot.value in ("chat", "insights"):
@@ -75,6 +74,7 @@ def test_base_slots(model, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_no_generation_exemption(monkeypatch, egress_as_factory_request):
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     from common import llm_egress_audit, llm_metrics
 
     hits = []
@@ -136,6 +136,7 @@ def _slot_routes():
 
 @pytest.mark.parametrize("method,path,query", list(_slot_routes()))
 def test_generic_clients_cannot_claim_decision(method, path, query, monkeypatch):
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     from llm.api import endpoints
 
     async def forbidden(*args, **kwargs):
@@ -218,6 +219,8 @@ def test_decision_source_allowlist():
 
 
 def test_decision_probe_budget(monkeypatch, tmp_path):
+    monkeypatch.setenv("LLM_ALIYUN_ENABLED", "1")
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     from common.llm_probe import decision_pairs
     from scripts import probe_llm_registry as registry
     from smartbi.scripts import minimal_safe_set_liveness as live
@@ -243,6 +246,7 @@ def test_decision_probe_budget(monkeypatch, tmp_path):
     assert registry.main(decision_only=True) == 0
     assert calls == expected
 
+    monkeypatch.delenv("LLM_ALIYUN_ENABLED")
     calls.clear()
     wrapper = Path(__file__).resolve().parents[3] / "scripts/deploy/llm-router-billing-canary.sh"
     script = wrapper.read_text(encoding="utf8").split("out=$(python - <<'PY'\n")[1].split("\nPY\n")[0]

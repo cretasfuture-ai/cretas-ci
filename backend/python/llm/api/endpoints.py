@@ -259,9 +259,10 @@ async def chat(req: LLMRequest) -> Union[Dict[str, Any], JSONResponse]:
     with llm_caller_context(req.caller or "llm_api.chat"), nullcontext() if visual else utterance_egress():
         try:
             if sop_vision:
-                # VL candidates have already passed the vision registry. SOP only uses A/C.
+                from aliyun_switch import aliyun_enabled
+                # Preserve the A/C restriction when Aliyun is explicitly enabled.
                 return await call_chain(
-                    slot, payload, chain=["aliyun_a_vl", "aliyun_c_vl"],
+                    slot, payload, chain=["aliyun_a_vl", "aliyun_c_vl"] if aliyun_enabled() else None,
                     timeout=VL_ATTEMPT_TIMEOUT_S, total_timeout=VL_TOTAL_TIMEOUT_S,
                 )
             if report_timeout is not None:

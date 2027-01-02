@@ -54,6 +54,7 @@ class _Pool:
 
 def _run(monkeypatch, weights):
     """weights: {选项代码: 首 token 概率}; 返回 /intent/match 的 data。"""
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     async def embedding(_q):
         return [0.0] * 768
     monkeypatch.setattr(candidates, 'get_embedding_cached', embedding)

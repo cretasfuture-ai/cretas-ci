@@ -36,7 +36,7 @@ def test_disabled_chain(slot, monkeypatch):
 
 
 def test_reenable_matches_main(monkeypatch):
-    monkeypatch.delenv("LLM_ALIYUN_DECISION_ENABLED")
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     golden = Path(__file__).parent / "golden/llm_router_chains.txt"
     monkeypatch.setenv("LLM_ALIYUN_ENABLED", "1")
     lines = []

@@ -163,6 +163,7 @@ class _Pool:
 
 
 def _app(monkeypatch, purpose_mode):
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     async def embedding(_query):
         return [0.0] * 768
     monkeypatch.setattr(candidates, "get_embedding_cached", embedding)

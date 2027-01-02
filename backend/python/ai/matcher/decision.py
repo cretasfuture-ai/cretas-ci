@@ -731,17 +731,15 @@ def local_first_decision_enabled() -> bool:
     """Whether intent choice and action decision try local qwen4:35b-a3b before cloud/Luna APIs.
 
     Explicit ``AI_DECISION_LOCAL_FIRST=1|0`` always wins. Otherwise enabled automatically
-    when ``LLM_LOCAL_CANADA_MODEL=qwen4:35b-a3b`` and ``LLM_LOCAL_CANADA_API_KEY`` is set.
+    when either Canada model setting selects qwen4 and its key is set.
     """
     raw = os.environ.get("AI_DECISION_LOCAL_FIRST", "").strip().lower()
     if raw in ("1", "true", "yes", "on"):
         return True
     if raw in ("0", "false", "no", "off"):
         return False
-    return (
-        os.environ.get("LLM_LOCAL_CANADA_MODEL", "").strip() == "qwen4:35b-a3b"
-        and bool(os.environ.get("LLM_LOCAL_CANADA_API_KEY", "").strip())
-    )
+    from common.llm_router import local_qwen4_configured
+    return local_qwen4_configured() and bool(os.environ.get("LLM_LOCAL_CANADA_API_KEY", "").strip())
 
 
 class DecisionMatcher:
@@ -774,7 +772,7 @@ class DecisionMatcher:
                     *, free_logprobs_only: bool = False) -> Dict[str, Any]:
         from common.llm_metrics import llm_caller_context  # type: ignore
         from common.llm_redactor import utterance_egress  # type: ignore
-        from common.llm_router import SLOT, call_chain, local_decision_logprobs  # type: ignore
+        from common.llm_router import SLOT, call_chain  # type: ignore
 
         # 按原话识别意图: 外发只抹号码, 不认公司名人名 (与 Java LlmEgressGuard.utterance 一致)
         # CALL_BUDGET: 调用方这一步还剩多少时间 (目的这一步的截止时间); 没设 = 整份 timeout_s。
@@ -782,8 +780,7 @@ class DecisionMatcher:
         left = CALL_BUDGET.get()
         budget = self.timeout_s if left is None else min(self.timeout_s, left)
         with llm_caller_context("ai_decision"), utterance_egress():
-            route = {"chain": ["local_canada"]} if payload.get("logprobs") and local_decision_logprobs() else {}
-            return await call_chain(SLOT.DECISION, payload, timeout=budget, **route,
+            return await call_chain(SLOT.DECISION, payload, timeout=budget,
                                     total_timeout=budget, body_validator=body_validator,
                                     content_validator=content_validator,
                                     free_decision_logprobs_only=free_logprobs_only)
@@ -1087,7 +1084,7 @@ class DecisionMatcher:
                         history: Optional[List[Dict[str, Any]]] = None) -> Optional[List[str]]:
         from common.stage_decision import requested
         stage = requested()
-        if not stage:
+        if not stage and not local_first_decision_enabled():
             native = await self._shortlist_native(query, role, visible, history)
             if native is not None:
                 return native
@@ -1300,7 +1297,7 @@ class DecisionMatcher:
                                        call_decision_choice, decision_choice_available)
 
         from common.llm_router import decision_cloud_enabled
-        native = decision_choice_available()
+        native = not local_first_decision_enabled() and decision_choice_available()
         use_choice = not decision_cloud_enabled() or aliyun_decision_enabled()
         if len(rows) < 2 or not (native or use_choice):
             return None
@@ -1348,7 +1345,7 @@ class DecisionMatcher:
 
         if not read_rows:
             return None
-        native = decision_choice_available()
+        native = not local_first_decision_enabled() and decision_choice_available()
         use_choice = not decision_cloud_enabled() or aliyun_decision_enabled()
         if not (native or use_choice):
             return None

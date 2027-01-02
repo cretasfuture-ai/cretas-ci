@@ -570,6 +570,7 @@ def aliyun_enabled_offline(monkeypatch):
 
     monkeypatch.setattr(socket.socket, "connect", offline)
     monkeypatch.setenv("LLM_ALIYUN_ENABLED", "1")
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
 
 
 @pytest.fixture

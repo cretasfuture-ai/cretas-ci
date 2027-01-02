@@ -107,11 +107,11 @@ def test_all_seven_slots_try_qwen4_local_first_and_fallback_to_openai(monkeypatc
     assert QWEN4_LOCAL not in router._ABSOLUTE_LAST
 
     expected_openai = {
-        SLOT.DECISION: ("openai", "gpt-4.1-mini"),
+        SLOT.DECISION: ("openai", "gpt-5.4-mini"),
         SLOT.CHAT: ("openai", "gpt-5.4-nano"),
         SLOT.INSIGHTS: ("openai", "gpt-5.4-mini"),
-        SLOT.CHART: ("openai", "gpt-4.1-mini"),
-        SLOT.MAPPER: ("openai", "gpt-4.1-mini"),
+        SLOT.CHART: ("openai", "gpt-5.4-mini"),
+        SLOT.MAPPER: ("openai", "gpt-5.4-mini"),
         SLOT.EXTRACTION: ("openai", "gpt-5.4-nano"),
         SLOT.SIMPLE_TEXT: ("openai", "gpt-5.4-nano"),
     }

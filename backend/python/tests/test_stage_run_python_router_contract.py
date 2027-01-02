@@ -40,7 +40,7 @@ class DummyApp:
 class StageModelGuardTest(unittest.TestCase):
     def setUp(self):
         # The developer machine may have Luna configured; start every test with it off.
-        patcher = mock.patch.dict(os.environ, {"LLM_ALIYUN_ENABLED": "1"})
+        patcher = mock.patch.dict(os.environ, {"LLM_ALIYUN_ENABLED": "1", "LLM_ALIYUN_DECISION_ENABLED": "1"})
         patcher.start()
         self.addCleanup(patcher.stop)
         for name in CHOICE_ENV:
@@ -177,9 +177,8 @@ class StageModelGuardTest(unittest.TestCase):
         self.assertEqual(recorded, set(self.stage_pairs()))
         self.assertIn(live, recorded)
 
-    def test_stage_defaults_separate_decision_and_base(self):
+    def test_stage_decision_opt_in_separate_from_base(self):
         os.environ.pop("LLM_ALIYUN_ENABLED")
-        os.environ.pop("LLM_ALIYUN_DECISION_ENABLED", None)
         self.configure()
         for pair in router.ALIYUN_DECISION_PAIRS:
             self.assertIsNone(router._refuse_reason(*pair, workspace=True))

@@ -55,6 +55,7 @@ class Pool:
     ('请查当前原料库存','MATERIAL_BATCH_QUERY','CURRENT',False,True),
 ])
 def test_request_purpose_in_real_match_entry(monkeypatch,query,choice,purpose,write,matched):
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     observed=[]
     row = ROW
     if write:
@@ -157,6 +158,7 @@ def test_unknown_purpose_is_not_current(raw):
 
 def test_purpose_runs_concurrently_with_chooser(monkeypatch):
     """organizer 2026-10-09: 串行时线上 p50 684→1124ms。两次模型调用必须重叠, 总时长约等于较慢的那一个。"""
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     import asyncio, time
     async def embedding(_query):return [0.0]*768
     monkeypatch.setattr(candidates,'get_embedding_cached',embedding)

@@ -63,6 +63,7 @@ class _Pool:
 
 
 def _client(monkeypatch, weights, prompts, decision_enabled=True, rows=None, merged=False, recall_all=False):
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     rows = ROWS if rows is None else rows
     async def embedding(_q):
         return [0.0] * 768

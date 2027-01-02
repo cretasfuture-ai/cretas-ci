@@ -1636,6 +1636,7 @@ class Orchestrator:
             logger.warning("decision: rerank pool retrieval failed: %s", ex)
             pool = []
         pool_codes = [c.intentCode for c in pool if c.intentCode in by_code]
+        pool_conf = {c.intentCode: float(getattr(c, "confidence", 0.0) or 0.0) for c in pool if c.intentCode in by_code}
         scores = None
         if pool_codes:
             # 文档格式与训练时逐字一致: intent_text (名称：说明 常见说法) 截到 120 字
@@ -1650,7 +1651,23 @@ class Orchestrator:
         if len(ordered) >= 2:
             timing["rerankMarginMilli"] = int(max(0.0, float(ordered[0][1]) - float(ordered[1][1])) * 1000)
         ranked = [c for c, _ in ordered]
-        return ranked[: self.config.rerank_top_k]
+        top_k = self.config.rerank_top_k
+        top = ranked[:top_k]
+        # Retain up to 2 high-similarity BlendRetriever hits (e.g. exact colloquial ai_intent_examples)
+        # dropped below top_k by the description-only reranker, without displacing top-3 reranked items.
+        strong_missing = sorted(
+            (c for c in pool_codes if c not in top and pool_conf.get(c, 0.0) >= 0.85),
+            key=lambda c: -pool_conf[c],
+        )[:2]
+        if strong_missing and top:
+            protect = min(3, len(top))
+            replaceable = len(top) - protect
+            retained = strong_missing[:replaceable]
+            for idx, code in enumerate(retained):
+                top[-(idx + 1)] = code
+            if retained:
+                timing["rerankStrongRetained"] = len(retained)
+        return top
 
     async def _match_legacy(
         self,

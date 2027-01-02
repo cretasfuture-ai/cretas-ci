@@ -260,7 +260,7 @@ _SHORT_SCOPES = {
     "REPORT_SALES_MARGIN_SUMMARY": _MARGIN_CHOICE_DESCRIPTIONS["REPORT_SALES_MARGIN_SUMMARY"],
     "MATERIAL_BATCH_QUERY": "按批次号或品名查原辅料、包装材料还剩多少，列原料入库批次列表，不合计入库量，库存金额排名仅限全厂",
     "SCHEDULING_LIST": "查询排班计划、班组排产情况和今日或期间排产安排",
-    "PRODUCTION_LINE_OUTPUT_RANK": "仅按产线统计完工合格产出并排名，不查排班或排产计划",
+    "PRODUCTION_LINE_OUTPUT_RANK": "按产线统计完工合格产出排名（如哪条线出得最多），不查排班或排产计划",
     "FACTORY_CONFIG_AGENT": "工厂配置助手（写操作，需预览确认）：设置缺料开工拦截、销售/采购统计口径（如按发货/开票/订单日期）和工厂默认报表语言",
     "SHIPMENT_STATS": "按期间汇总出货单总数和各状态单数，按出货日期统计，不修改销售统计口径配置。",
     "BATCH_TRACE_BY_CUSTOMER": "按客户名和出货日期反查生产批次及所用原料批次，不需批次号。",

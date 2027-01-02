@@ -200,7 +200,7 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "REPORT_EFFICIENCY": "某一时段（昨天、本周）的效率报表；跨时期对比用效率对比。",
     "SHIPMENT_CREATE": "新建发货单：登记客户、产品、数量；按订单确认发货用确认发货。",
     "SHIPMENT_CONFIRM_CREATE": "按销售订单确认发货并建发货单；说确认发货、按订单发货时选它。",
-    "INVENTORY_INBOUND_PERIOD_SUMMARY": "期间原料入库重量默认合计，成品入库总重量、入库批次数也按期汇总。无需品名或批号。",
+    "INVENTORY_INBOUND_PERIOD_SUMMARY": "期间原料入库重量默认合计，无需品名或批号。成品入库总重量、入库批次数也按期汇总。",
     "ABACA_WEIGHT_SUMMARY": "仅查单个抄码品批次的逐箱称重汇总，需要批次号或批次 ID。",
     "MATERIAL_BATCH_QUERY": "按品名查原料或批次还剩多少（含包装材料），不合计入库量。能定位就直接查询即可。",
     "REPORT_FINISHED_GOODS_STOCK": "仅汇总全厂已制成产品的库存、可用及冻结数量，不支持按指定品名筛选。",
@@ -230,8 +230,8 @@ _CHOICE_OPTION_DESCRIPTIONS = {
 # including in the first 60 characters shown by the letter-based decision client.
 _MARGIN_CHOICE_DESCRIPTIONS = {
     "REPORT_SALES_MARGIN_SUMMARY": (
-        "按期间汇总发货收入、出库成本、发货毛利和毛利率。全厂或只给日期时默认发货口径。"
-        "也负责订单毛利、销售额、成本覆盖率和单一销售渠道汇总。"
+        "期间毛利率默认按全厂发货汇总。也查发货毛利、订单毛利、收入、成本及单一渠道汇总。"
+        "支持销售额和成本覆盖率。"
     ),
     "SKU_GROSS_MARGIN": (
         "按产品拆分毛利率，仅用于指定产品、逐个商品、SKU 排名或目录价理论毛利。"
@@ -252,6 +252,8 @@ _SHORT_SCOPES = {
     "PROCUREMENT_ORDER_CREATE": "写操作，新建供应商采购单草稿",
     "ORDER_LIST": _ORDER_OPTION_DESCRIPTIONS["ORDER_LIST"],
     "INVENTORY_INBOUND_PERIOD_SUMMARY": _ORDER_OPTION_DESCRIPTIONS["INVENTORY_INBOUND_PERIOD_SUMMARY"],
+    "PRODUCTION_BATCH_COUNT_QUERY": "仅给月份或期间查批次，默认按创建日期统计生产批次数。明确完工时按完工日期统计。",
+    "REPORT_SALES_MARGIN_SUMMARY": _MARGIN_CHOICE_DESCRIPTIONS["REPORT_SALES_MARGIN_SUMMARY"],
     "MATERIAL_BATCH_QUERY": "按批次号或品名查原辅料、包装材料还剩多少，列原料入库批次列表，不合计入库量，库存金额排名仅限全厂",
 }
 
@@ -441,7 +443,8 @@ _LOCAL_SCOPE = {
     "QUALITY_STATS": "按日期或期间汇总全厂质检结果、合格率和问题数",
     "QUALITY_CHECK_SUMMARY": "必须指定批次号，汇总该批次全部质检记录和通过率",
     "REPORT_QUALITY": "质量趋势、缺陷分析和质量管理报表",
-    "REPORT_SALES_MARGIN_SUMMARY": "全厂或渠道汇总发货或订单收入、成本、毛利、毛利率",
+    "REPORT_SALES_MARGIN_SUMMARY": _SHORT_SCOPES["REPORT_SALES_MARGIN_SUMMARY"],
+    "PRODUCTION_BATCH_COUNT_QUERY": _SHORT_SCOPES["PRODUCTION_BATCH_COUNT_QUERY"],
     "SKU_GROSS_MARGIN": "指定商品、逐个产品、SKU毛利排名或目录价理论毛利",
     "REPORT_PRODUCTION": "统计期间产量、报工或完工批次",
     "PRODUCTION_PROGRESS_DASHBOARD": "当日生产进度与完工情况",

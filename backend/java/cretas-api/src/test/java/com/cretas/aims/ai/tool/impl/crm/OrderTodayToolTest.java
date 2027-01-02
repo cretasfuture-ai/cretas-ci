@@ -1,6 +1,7 @@
 package com.cretas.aims.ai.tool.impl.crm;
 
 import com.cretas.aims.entity.inventory.SalesOrder;
+import com.cretas.aims.ai.tool.TimeRangeFilter;
 import com.cretas.aims.repository.inventory.SalesOrderRepository;
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +16,27 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class OrderTodayToolTest {
+
+    @Test
+    void onlyTheExactDayReadFromTheRepositorySuppressesThePeriodWarning() {
+        var repository = mock(SalesOrderRepository.class);
+        var tool = new OrderTodayTool(repository);
+        org.springframework.test.util.ReflectionTestUtils.setField(tool, "businessRowScope",
+                com.cretas.aims.security.CustomerScopeTestFixture.unrestricted());
+        var result = tool.doExecute("F001", Map.of(), Map.of());
+        LocalDate today = (LocalDate) result.get("orderDate");
+        verify(repository).findByFactoryIdAndDateRange("F001", today, today);
+        var annotated = TimeRangeFilter.annotate(tool.getParametersSchema(),
+                Map.of(TimeRangeFilter.SAID, today + "~" + today), result);
+        assertThat(TimeRangeFilter.notAppliedNotice(annotated)).isNull();
+        assertThat(TimeRangeFilter.appliedLabel(annotated)).isEqualTo(today + " 至 " + today);
+        for (String period : List.of(today.minusDays(1) + "~" + today.minusDays(1),
+                today.minusWeeks(1) + "~" + today, today + "~" + today.plusDays(1))) {
+            var different = TimeRangeFilter.annotate(tool.getParametersSchema(),
+                    Map.of(TimeRangeFilter.SAID, period), result);
+            assertThat(TimeRangeFilter.notAppliedNotice(different)).contains(period.split("~"));
+        }
+    }
 
     @Test
     void readsTodaysOrdersFromCanonicalRepository() {

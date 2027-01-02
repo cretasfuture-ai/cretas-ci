@@ -106,6 +106,25 @@ async def test_finished_scope_defects_say_zero_without_inventing_stage_numbers(m
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("metric", ["good", "finished_receipt"])
+async def test_receipt_summary_uses_one_separator_after_dates(metric_app, monkeypatch, metric):
+    from . import blacklake_metric
+
+    app, _ = metric_app
+    monkeypatch.setattr(external_production, "load_external_production",
+                        AsyncMock(return_value=ExternalProduction(COLLECTED, [])))
+    receipts = AsyncMock(return_value=[
+        {"unit": "盒", "quantity": 20, "snapshot_collected_at": COLLECTED},
+        {"unit": "KG", "quantity": "4.5", "snapshot_collected_at": COLLECTED},
+    ])
+    monkeypatch.setattr(blacklake_metric.ops_store, "load_finished_receipts", receipts)
+    data = (await _post(app, {"metric": metric, **WEEK})).json()["data"]
+    receipts.assert_awaited_once_with(FACTORY, date(2026, 11, 16), date(2026, 11, 22))
+    assert data["answer"].startswith("2026-11-16 至 2026-11-22：成品入库共 2 行")
+    assert "盒 20；KG 4.5" in data["answer"]
+
+
+@pytest.mark.asyncio
 async def test_good_quantity_is_the_finished_goods_receipt_total(metric_app):
     app, _ = metric_app
     data = (await _post(app, {"metric": "good", **WEEK})).json()["data"]

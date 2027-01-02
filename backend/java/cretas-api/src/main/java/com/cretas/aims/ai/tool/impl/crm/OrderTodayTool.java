@@ -1,6 +1,7 @@
 package com.cretas.aims.ai.tool.impl.crm;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.TimeRangeFilter;
 import com.cretas.aims.entity.inventory.SalesOrder;
 import com.cretas.aims.repository.inventory.SalesOrderRepository;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +36,7 @@ public class OrderTodayTool extends AbstractBusinessTool {
     public Map<String, Object> getParametersSchema() {
         return Map.of(
                 "type", "object",
+                TimeRangeFilter.MODE, TimeRangeFilter.SINGLE_DAY,
                 "properties", Collections.emptyMap(),
                 "required", Collections.emptyList());
     }
@@ -54,6 +56,7 @@ public class OrderTodayTool extends AbstractBusinessTool {
                 "orders", OrderListTool.toSummaries(orders, replyShowsPriceSpec(context, com.cretas.aims.security.PriceSensitive.SALES)),
                 "total", orders.size(),
                 "orderDate", today,
+                TimeRangeFilter.APPLIED, Map.of("from", today.toString(), "to", today.toString()),
                 "source", "sales_orders",
                 "message", "查询到 " + orders.size() + " 个今日销售订单");
     }

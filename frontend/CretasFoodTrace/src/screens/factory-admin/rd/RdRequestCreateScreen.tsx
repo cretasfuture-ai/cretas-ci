@@ -33,14 +33,18 @@ export default function RdRequestCreateScreen() {
         urgency,
       });
       if (response.success) {
-        Alert.alert('成功', `研发需求已创建\n编号: ${response.data?.requestNumber}`, [
-          { text: '确定', onPress: () => navigation.goBack() },
+        const requestNumber = response.data?.requestNumber;
+        const message = requestNumber
+          ? t('rdRequest.createdWithNumber', { requestNumber })
+          : t('rdRequest.created');
+        Alert.alert(t('common.success'), message, [
+          { text: t('common.confirm'), onPress: () => navigation.goBack() },
         ]);
       } else {
-        Alert.alert('失败', response.message || '创建失败');
+        Alert.alert(t('common.failed'), response.message || t('rdRequest.createFailed'));
       }
     } catch {
-      Alert.alert('错误', '网络请求失败');
+      Alert.alert(t('common.error'), t('rdRequest.networkRequestFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -50,30 +54,30 @@ export default function RdRequestCreateScreen() {
     <View style={styles.container}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="新建研发需求" />
+        <Appbar.Content title={t('navigation.newRdRequest')} />
       </Appbar.Header>
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }}>
           <Surface style={styles.card} elevation={1}>
             <Text variant="titleMedium" style={{ marginBottom: 16, fontWeight: '600' }}>{t('rdRequest.customerInfo')}</Text>
-            <TextInput label="客户名称 *" value={customerName} onChangeText={setCustomerName} mode="outlined" style={styles.input} />
-            <TextInput label="联系方式" value={customerContact} onChangeText={setCustomerContact} mode="outlined" style={styles.input} />
+            <TextInput label={t('rdRequest.customerName')} value={customerName} onChangeText={setCustomerName} mode="outlined" style={styles.input} />
+            <TextInput label={t('rdRequest.customerContact')} value={customerContact} onChangeText={setCustomerContact} mode="outlined" style={styles.input} />
 
-            <Text variant="bodyMedium" style={{ marginBottom: 8, color: '#666' }}>紧急程度</Text>
+            <Text variant="bodyMedium" style={{ marginBottom: 8, color: '#666' }}>{t('dispatcher:urgentInsertUi.urgency')}</Text>
             <SegmentedButtons
               value={urgency}
               onValueChange={(v) => setUrgency(v as Urgency)}
               buttons={[
-                { value: 'HIGH', label: '紧急' },
-                { value: 'MEDIUM', label: '普通' },
-                { value: 'LOW', label: '低' },
+                { value: 'HIGH', label: t('dispatcher:urgentInsertUi.urgent') },
+                { value: 'MEDIUM', label: t('dispatcher:urgentInsertUi.normal') },
+                { value: 'LOW', label: t('rdRequest.lowUrgency') },
               ]}
               style={{ marginBottom: 16 }}
             />
 
             <TextInput
-              label="需求描述 *"
+              label={t('rdRequest.requirements')}
               value={requirements}
               onChangeText={setRequirements}
               mode="outlined"
@@ -86,7 +90,7 @@ export default function RdRequestCreateScreen() {
 
           <Button mode="contained" onPress={handleSubmit} loading={submitting} disabled={submitting}
             style={{ marginTop: 8, borderRadius: 8 }} contentStyle={{ paddingVertical: 8 }}>
-            提交研发需求
+            {t('rdRequest.submit')}
           </Button>
         </ScrollView>
       </KeyboardAvoidingView>

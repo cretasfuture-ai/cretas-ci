@@ -899,3 +899,45 @@ async def test_ai_fails_honestly_after_two_invalid_attempts(deps):
     result = await ai.ai_edit_chart_spec(spec("good_qty"), "show cost", c, "en-US")
     assert result["patch"] == {} and result["summary"] == "" and result["unsupportedReason"]
     assert deps.llm.await_count == 2
+
+
+async def test_ai_normalizes_pro_nulls_misplaced_filters_and_dimension_transitions(deps):
+    c = await catalog(deps, role=VIEW)
+    current = spec("good_qty", x="date", compareMode="previous_period")
+    deps.llm.return_value = json.dumps({
+        "patch": {
+            "x": {"dimension": "product", "timeGrain": None},
+            "filters": {"includeOthers": True},
+            "topN": 8,
+            "compareMode": None,
+        },
+        "summary": "Switched to top 8 products plus others",
+        "unsupportedReason": None,
+    })
+    res = await ai.ai_edit_chart_spec(current, "top 8 products with others", c, "en-US")
+    assert res["unsupportedReason"] is None
+    assert res["patch"]["includeOthers"] is True
+    assert res["patch"]["compareMode"] == "none"
+    assert "timeGrain" not in res["patch"]["x"]
+    assert "includeOthers" not in res["patch"].get("filters", {})
+
+    # Implicitly clears compareMode when leaving date axis without explicitly setting compareMode
+    deps.llm.return_value = json.dumps({
+        "patch": {"x": {"dimension": "product"}, "topN": 8, "includeOthers": True},
+        "summary": "Top 8 products",
+        "unsupportedReason": None,
+    })
+    res2 = await ai.ai_edit_chart_spec(current, "top 8 products", c, "en-US")
+    assert res2["unsupportedReason"] is None
+    assert res2["patch"]["compareMode"] == "none"
+
+    # Implicitly clears includeOthers when returning to date axis
+    prod_current = spec("good_qty", x="product", topN=8, includeOthers=True)
+    deps.llm.return_value = json.dumps({
+        "patch": {"x": {"dimension": "date"}, "includeOthers": None},
+        "summary": "Back to date",
+        "unsupportedReason": None,
+    })
+    res3 = await ai.ai_edit_chart_spec(prod_current, "by date", c, "en-US")
+    assert res3["unsupportedReason"] is None
+    assert res3["patch"]["includeOthers"] is False

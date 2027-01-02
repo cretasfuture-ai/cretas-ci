@@ -1,7 +1,12 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { createInstance } from 'i18next';
+import { I18nextProvider } from 'react-i18next';
 import ApprovalListScreen from '../../../screens/dispatcher/plan/ApprovalListScreen';
+import zh from '../../../i18n/locales/zh-CN/dispatcher.json';
+import en from '../../../i18n/locales/en-US/dispatcher.json';
+import italian from '../../../i18n/locales/it-IT/dispatcher.json';
 import { schedulingApiClient } from '../../../services/api/schedulingApiClient';
 import { myTodoApiClient, todoApprovalApiClient } from '../../../services/api/myTodoApiClient';
 
@@ -33,6 +38,17 @@ const plan = (id: string, extra: Record<string, unknown> = {}) => ({
   expectedCompletionDate: '2027-01-05', priority: 9, forceInsertReason: '客户急单', ...extra,
 });
 
+const renderApprovalList = async (language = 'zh-CN') => {
+  const i18n = createInstance();
+  await i18n.init({
+    lng: language,
+    fallbackLng: false,
+    defaultNS: 'dispatcher',
+    resources: { 'zh-CN': { dispatcher: zh }, 'en-US': { dispatcher: en }, 'it-IT': { dispatcher: italian } },
+  });
+  return render(<I18nextProvider i18n={i18n}><ApprovalListScreen /></I18nextProvider>);
+};
+
 describe('强制插单审批列表: 走画布的计划只走 OA 动作入口', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -53,7 +69,7 @@ describe('强制插单审批列表: 走画布的计划只走 OA 动作入口', (
   afterEach(() => jest.restoreAllMocks());
 
   it('画布计划批准 → oaAction(实例, APPROVE, 我的节点, 意见), 不打直接审批入口', async () => {
-    render(<ApprovalListScreen />);
+    await renderApprovalList();
     await waitFor(() => expect(screen.getByText('PN-mine')).toBeTruthy());
     fireEvent.press(screen.getByText('PN-mine'));
     fireEvent.press(screen.getByText('do-approve'));
@@ -63,7 +79,7 @@ describe('强制插单审批列表: 走画布的计划只走 OA 动作入口', (
   });
 
   it('画布计划驳回 → oaAction REJECT 且带驳回原因', async () => {
-    render(<ApprovalListScreen />);
+    await renderApprovalList();
     await waitFor(() => expect(screen.getByText('PN-mine')).toBeTruthy());
     fireEvent.press(screen.getByText('PN-mine'));
     fireEvent.press(screen.getByText('do-reject'));
@@ -73,7 +89,7 @@ describe('强制插单审批列表: 走画布的计划只走 OA 动作入口', (
   });
 
   it('没有画布的计划仍走原直接审批入口', async () => {
-    render(<ApprovalListScreen />);
+    await renderApprovalList();
     await waitFor(() => expect(screen.getByText('PN-direct')).toBeTruthy());
     fireEvent.press(screen.getByText('PN-direct'));
     fireEvent.press(screen.getByText('do-approve'));
@@ -82,7 +98,7 @@ describe('强制插单审批列表: 走画布的计划只走 OA 动作入口', (
   });
 
   it('走画布但当前不是我的节点 → 不开对话框 (没有批准按钮), 说明去哪看', async () => {
-    render(<ApprovalListScreen />);
+    await renderApprovalList();
     await waitFor(() => expect(screen.getByText('PN-theirs')).toBeTruthy());
     fireEvent.press(screen.getByText('PN-theirs'));
     expect(screen.queryByText('do-approve')).toBeNull();

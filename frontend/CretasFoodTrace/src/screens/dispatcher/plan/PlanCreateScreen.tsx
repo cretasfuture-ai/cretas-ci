@@ -46,16 +46,16 @@ type NavigationProp = NativeStackNavigationProp<DispatcherStackParamList, 'PlanC
 
 // 计划来源类型选项 (六扇门一期: 仅手动创建, 其他来源待画布配置系统支持后开放)
 const SOURCE_TYPE_OPTIONS = [
-  { value: 'manual' as PlanSourceType, label: '手动创建', icon: 'pencil', description: '调度员手动录入' },
+  { value: 'manual' as PlanSourceType, labelKey: 'planCreate.source.manual', icon: 'pencil', descriptionKey: 'planCreate.source.descriptions.manual' },
 ] as const;
 
 // 优先级选项
 const PRIORITY_OPTIONS = [
-  { value: 10, label: '最高', color: '#ff4d4f' },
-  { value: 8, label: '高', color: '#fa8c16' },
-  { value: 5, label: '中', color: '#1890ff' },
-  { value: 3, label: '低', color: '#52c41a' },
-];
+  { value: 10, labelKey: 'planCreate.priority.highest', color: '#ff4d4f' },
+  { value: 8, labelKey: 'planCreate.priority.high', color: '#fa8c16' },
+  { value: 5, labelKey: 'planCreate.priority.medium', color: '#1890ff' },
+  { value: 3, labelKey: 'planCreate.priority.low', color: '#52c41a' },
+] as const;
 
 export function PlanCreateScreen() {
   const navigation = useNavigation<NavigationProp>();
@@ -126,7 +126,7 @@ export function PlanCreateScreen() {
       return false;
     }
     if (!autoCustomerName) {
-      Alert.alert('提示', '该产品未绑定客户，请在Web管理端产品设置中关联客户');
+      Alert.alert(t('common.info'), t('planCreate.customer.unboundAlert'));
       return false;
     }
     if (!plannedQuantity || parseFloat(plannedQuantity) <= 0) {
@@ -217,9 +217,9 @@ export function PlanCreateScreen() {
   const crValue = calculateCrValue();
   const getCrLevel = (cr: number | null): { label: string; color: string } => {
     if (cr === null) return { label: '', color: '#999' };
-    if (cr < 1) return { label: '紧急', color: '#ff4d4f' };
-    if (cr < 2) return { label: '较紧', color: '#fa8c16' };
-    return { label: '充裕', color: '#52c41a' };
+    if (cr < 1) return { label: t('planCreate.date.crLevels.urgent'), color: '#ff4d4f' };
+    if (cr < 2) return { label: t('planCreate.date.crLevels.tight'), color: '#fa8c16' };
+    return { label: t('planCreate.date.crLevels.sufficient'), color: '#52c41a' };
   };
 
   return (
@@ -240,7 +240,7 @@ export function PlanCreateScreen() {
         <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
           {/* 计划来源类型 */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>计划来源 *</Text>
+            <Text style={styles.sectionTitle}>{t('planCreate.source.title')}</Text>
             <TouchableOpacity
               style={styles.selectField}
               onPress={() => setShowSourceTypePicker(!showSourceTypePicker)}
@@ -252,10 +252,10 @@ export function PlanCreateScreen() {
                     size={20}
                     color={DISPATCHER_THEME.primary}
                   />
-                  <Text style={styles.selectValue}>{selectedSourceOption.label}</Text>
+                  <Text style={styles.selectValue}>{t(selectedSourceOption.labelKey)}</Text>
                 </View>
               ) : (
-                <Text style={styles.selectPlaceholder}>选择计划来源</Text>
+                <Text style={styles.selectPlaceholder}>{t('planCreate.source.select')}</Text>
               )}
               <Icon source="chevron-down" size={20} color="#999" />
             </TouchableOpacity>
@@ -287,9 +287,9 @@ export function PlanCreateScreen() {
                             sourceType === option.value && styles.pickerItemTextActive,
                           ]}
                         >
-                          {option.label}
+                          {t(option.labelKey)}
                         </Text>
-                        <Text style={styles.pickerItemDesc}>{option.description}</Text>
+                        <Text style={styles.pickerItemDesc}>{t(option.descriptionKey)}</Text>
                       </View>
                     </TouchableOpacity>
                   ))}
@@ -302,7 +302,7 @@ export function PlanCreateScreen() {
 
           {/* 产品选择 */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>产品类型 *</Text>
+            <Text style={styles.sectionTitle}>{t('planCreate.product.title')}</Text>
             <TouchableOpacity
               style={styles.selectField}
               onPress={() => setShowProductPicker(!showProductPicker)}
@@ -312,7 +312,7 @@ export function PlanCreateScreen() {
               ) : selectedProduct ? (
                 <Text style={styles.selectValue}>{selectedProduct.name}</Text>
               ) : (
-                <Text style={styles.selectPlaceholder}>选择产品类型</Text>
+                <Text style={styles.selectPlaceholder}>{t('planCreate.product.select')}</Text>
               )}
               <Icon source="chevron-down" size={20} color="#999" />
             </TouchableOpacity>
@@ -347,7 +347,7 @@ export function PlanCreateScreen() {
                     </TouchableOpacity>
                   ))}
                   {products.length === 0 && (
-                    <Text style={styles.pickerEmpty}>暂无产品类型</Text>
+                    <Text style={styles.pickerEmpty}>{t('planCreate.product.empty')}</Text>
                   )}
                 </ScrollView>
               </View>
@@ -356,32 +356,32 @@ export function PlanCreateScreen() {
 
           {/* 客户 (从产品的 relatedCustomer 自动带出) */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>客户 *</Text>
+            <Text style={styles.sectionTitle}>{t('planCreate.customer.title')}</Text>
             {autoCustomerName ? (
               <View style={[styles.textInput, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
                 <Text style={{ fontSize: 16, color: '#333', fontWeight: '500' }}>{autoCustomerName}</Text>
-                <Text style={{ fontSize: 12, color: '#52c41a' }}>已关联</Text>
+                <Text style={{ fontSize: 12, color: '#52c41a' }}>{t('planCreate.customer.linked')}</Text>
               </View>
             ) : selectedProductId ? (
               <View style={[styles.textInput, { backgroundColor: '#fff2e8' }]}>
-                <Text style={{ fontSize: 14, color: '#fa8c16' }}>该产品未绑定客户，请在Web管理端设置</Text>
+                <Text style={{ fontSize: 14, color: '#fa8c16' }}>{t('planCreate.customer.unboundInline')}</Text>
               </View>
             ) : (
               <View style={styles.textInput}>
-                <Text style={{ fontSize: 14, color: '#999' }}>请先选择产品</Text>
+                <Text style={{ fontSize: 14, color: '#999' }}>{t('planCreate.customer.selectProductFirst')}</Text>
               </View>
             )}
           </View>
 
           {/* 计划数量 */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>计划数量 *</Text>
+            <Text style={styles.sectionTitle}>{t('planCreate.quantity.title')}</Text>
             <View style={styles.inputRow}>
               <TextInput
                 style={styles.textInputInRow}
                 value={plannedQuantity}
                 onChangeText={setPlannedQuantity}
-                placeholder="请输入数量"
+                placeholder={t('planCreate.quantity.placeholder')}
                 keyboardType="decimal-pad"
                 placeholderTextColor="#999"
               />
@@ -391,7 +391,7 @@ export function PlanCreateScreen() {
 
           {/* 优先级 */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>优先级</Text>
+            <Text style={styles.sectionTitle}>{t('planCreate.priority.title')}</Text>
             <View style={styles.priorityGrid}>
               {PRIORITY_OPTIONS.map((option) => (
                 <TouchableOpacity
@@ -414,7 +414,7 @@ export function PlanCreateScreen() {
                       priority === option.value && { color: option.color, fontWeight: '600' },
                     ]}
                   >
-                    {option.label}
+                    {t(option.labelKey)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -423,7 +423,7 @@ export function PlanCreateScreen() {
 
           {/* 计划日期 */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>计划开始日期 *</Text>
+            <Text style={styles.sectionTitle}>{t('planCreate.date.plannedDate')}</Text>
             <View style={styles.dateDisplay}>
               <Icon source="calendar" size={20} color={DISPATCHER_THEME.primary} />
               <Text style={styles.dateText}>{formatDate(plannedDate)}</Text>
@@ -434,7 +434,11 @@ export function PlanCreateScreen() {
                 date.setDate(date.getDate() + offset);
                 const iso = date.toISOString();
                 const dateStr = iso.split('T')[0] ?? iso.substring(0, 10);
-                const label = offset === 0 ? '今天' : offset === 1 ? '明天' : `${offset}天后`;
+                const label = offset === 0
+                  ? t('planCreate.date.today')
+                  : offset === 1
+                    ? t('planCreate.date.tomorrow')
+                    : t('planCreate.date.daysLater', { days: offset });
                 return (
                   <TouchableOpacity
                     key={offset}
@@ -460,13 +464,13 @@ export function PlanCreateScreen() {
 
           {/* 交货期限 */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>交货期限 *</Text>
+            <Text style={styles.sectionTitle}>{t('planCreate.date.deadline')}</Text>
             <View style={styles.dateDisplay}>
               <Icon source="clock-outline" size={20} color={DISPATCHER_THEME.primary} />
               <Text style={styles.dateText}>{formatDate(deadline)}</Text>
               {crValue !== null && (
                 <View style={styles.crContainer}>
-                  <Text style={styles.crLabel}>CR值: </Text>
+                  <Text style={styles.crLabel}>{t('planCreate.date.crLabel')} </Text>
                   <Text style={[styles.crValue, { color: getCrLevel(crValue).color }]}>
                     {crValue}
                   </Text>
@@ -484,7 +488,7 @@ export function PlanCreateScreen() {
                 date.setDate(date.getDate() + offset);
                 const iso = date.toISOString();
                 const dateStr = iso.split('T')[0] ?? iso.substring(0, 10);
-                const label = `${offset}天后`;
+                const label = t('planCreate.date.daysLater', { days: offset });
                 return (
                   <TouchableOpacity
                     key={offset}
@@ -512,8 +516,8 @@ export function PlanCreateScreen() {
           <View style={styles.section}>
             <View style={styles.switchRow}>
               <View>
-                <Text style={styles.switchLabel}>允许混批生产</Text>
-                <Text style={styles.switchDesc}>启用后可与相似订单合并生产</Text>
+                <Text style={styles.switchLabel}>{t('planCreate.mixedBatch.title')}</Text>
+                <Text style={styles.switchDesc}>{t('planCreate.mixedBatch.description')}</Text>
               </View>
               <TouchableOpacity
                 style={[styles.switchBtn, isMixedBatch && styles.switchBtnActive]}
@@ -526,12 +530,12 @@ export function PlanCreateScreen() {
 
           {/* 备注 */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>备注 (可选)</Text>
+            <Text style={styles.sectionTitle}>{t('planCreate.notes.title')}</Text>
             <TextInput
               style={[styles.textInput, styles.textArea]}
               value={notes}
               onChangeText={setNotes}
-              placeholder="请输入备注信息"
+              placeholder={t('planCreate.notes.placeholder')}
               placeholderTextColor="#999"
               multiline
               numberOfLines={3}
@@ -548,12 +552,12 @@ export function PlanCreateScreen() {
             {loading ? (
               <View style={styles.buttonContent}>
                 <ActivityIndicator size="small" color="#fff" />
-                <Text style={styles.submitBtnText}>创建中...</Text>
+                <Text style={styles.submitBtnText}>{t('planCreate.submit.creating')}</Text>
               </View>
             ) : (
               <View style={styles.buttonContent}>
                 <Icon source="check" size={20} color="#fff" />
-                <Text style={styles.submitBtnText}>创建计划</Text>
+                <Text style={styles.submitBtnText}>{t('planCreate.submit.create')}</Text>
               </View>
             )}
           </TouchableOpacity>

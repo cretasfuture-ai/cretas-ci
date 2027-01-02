@@ -492,7 +492,9 @@ export default function PlanListScreen() {
             screen: 'AIChat',
             params: {
               entityType: 'PRODUCTION_PLAN',
-              initialMessage: `分析当前生产计划列表${formatSummaryForAI(summary, { filter: { status: activeTab, keyword: search.trim() }, note: coverage ?? undefined })}`,
+              initialMessage: t('planList.listUi.aiAnalyzePrompt', {
+                summary: formatSummaryForAI(summary, { filter: { status: activeTab, keyword: search.trim() }, note: coverage ?? undefined }),
+              }),
             },
           }))
         }

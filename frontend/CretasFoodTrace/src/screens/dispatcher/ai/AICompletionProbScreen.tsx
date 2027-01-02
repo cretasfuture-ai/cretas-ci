@@ -27,6 +27,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { schedulingApiClient, CompletionProbabilityResponse } from '../../../services/api/schedulingApiClient';
 import { formatDate } from '../../../utils/formatters';
@@ -72,7 +74,7 @@ interface ConfidenceInfo {
 }
 
 // API 数据转换为本地类型
-function convertToBatchProbability(resp: CompletionProbabilityResponse): BatchProbability {
+function convertToBatchProbability(resp: CompletionProbabilityResponse, t: TFunction<'dispatcher'>): BatchProbability {
   const probability = Math.round(resp.probability * 100);
   let level: 'high' | 'medium' | 'low' = 'medium';
   if (probability >= 80) level = 'high';
@@ -80,7 +82,7 @@ function convertToBatchProbability(resp: CompletionProbabilityResponse): BatchPr
 
   return {
     id: resp.scheduleId,
-    name: resp.scheduleName ?? `排程 ${resp.scheduleId.substring(0, 8)}`,
+    name: resp.scheduleName ?? t('ai.completionProbUi.defaultScheduleName', { id: resp.scheduleId.substring(0, 8) }),
     deadline: '-',
     remainingHours: '-',
     probability,
@@ -90,7 +92,7 @@ function convertToBatchProbability(resp: CompletionProbabilityResponse): BatchPr
 }
 
 // 从 API factors 转换为本地格式
-function convertToFactors(resp: CompletionProbabilityResponse): Factor[] {
+function convertToFactors(resp: CompletionProbabilityResponse, t: TFunction<'dispatcher'>): Factor[] {
   const factors: Factor[] = [];
   const f = resp.factors;
 
@@ -98,8 +100,12 @@ function convertToFactors(resp: CompletionProbabilityResponse): Factor[] {
     const pct = Math.round(f.workerEfficiency * 100);
     factors.push({
       id: '1',
-      name: '人员效率',
-      value: pct >= 80 ? '良好' : pct >= 60 ? '正常' : '不足',
+      name: t('ai.completionProbUi.factors.workerEfficiency'),
+      value: pct >= 80
+        ? t('ai.completionProbUi.ratings.good')
+        : pct >= 60
+          ? t('ai.completionProbUi.ratings.normal')
+          : t('ai.completionProbUi.ratings.insufficient'),
       impact: pct >= 70 ? `+${pct - 70}%` : `${pct - 70}%`,
       percentage: pct,
       type: pct >= 80 ? 'positive' : pct >= 60 ? 'neutral' : 'negative',
@@ -110,8 +116,12 @@ function convertToFactors(resp: CompletionProbabilityResponse): Factor[] {
     const pct = Math.round(f.equipmentStatus * 100);
     factors.push({
       id: '2',
-      name: '设备可用率',
-      value: pct >= 90 ? '优秀' : pct >= 70 ? '正常' : '偏低',
+      name: t('ai.completionProbUi.factors.equipmentStatus'),
+      value: pct >= 90
+        ? t('ai.completionProbUi.ratings.excellent')
+        : pct >= 70
+          ? t('ai.completionProbUi.ratings.normal')
+          : t('ai.completionProbUi.ratings.low'),
       impact: pct >= 80 ? `+${pct - 80}%` : `${pct - 80}%`,
       percentage: pct,
       type: pct >= 90 ? 'positive' : pct >= 70 ? 'neutral' : 'negative',
@@ -122,8 +132,12 @@ function convertToFactors(resp: CompletionProbabilityResponse): Factor[] {
     const pct = Math.round(f.materialAvailability * 100);
     factors.push({
       id: '3',
-      name: '原料匹配度',
-      value: pct >= 95 ? '优秀' : pct >= 80 ? '良好' : '不足',
+      name: t('ai.completionProbUi.factors.materialAvailability'),
+      value: pct >= 95
+        ? t('ai.completionProbUi.ratings.excellent')
+        : pct >= 80
+          ? t('ai.completionProbUi.ratings.good')
+          : t('ai.completionProbUi.ratings.insufficient'),
       impact: pct >= 85 ? `+${pct - 85}%` : `${pct - 85}%`,
       percentage: pct,
       type: pct >= 95 ? 'positive' : pct >= 80 ? 'neutral' : 'negative',
@@ -134,8 +148,12 @@ function convertToFactors(resp: CompletionProbabilityResponse): Factor[] {
     const pct = Math.round(f.timeBuffer * 100);
     factors.push({
       id: '4',
-      name: '时间缓冲',
-      value: pct >= 30 ? '充足' : pct >= 15 ? '适中' : '紧张',
+      name: t('ai.completionProbUi.factors.timeBuffer'),
+      value: pct >= 30
+        ? t('ai.completionProbUi.ratings.ample')
+        : pct >= 15
+          ? t('ai.completionProbUi.ratings.moderate')
+          : t('ai.completionProbUi.ratings.tight'),
       impact: pct >= 20 ? `+${pct - 20}%` : `${pct - 20}%`,
       percentage: Math.min(pct, 100),
       type: pct >= 30 ? 'positive' : pct >= 15 ? 'neutral' : 'negative',
@@ -146,6 +164,7 @@ function convertToFactors(resp: CompletionProbabilityResponse): Factor[] {
 }
 
 export default function AICompletionProbScreen() {
+  const { t } = useTranslation('dispatcher');
   const navigation = useNavigation();
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -158,8 +177,8 @@ export default function AICompletionProbScreen() {
   const [factors, setFactors] = useState<Factor[]>([]);
   const [aiInsights, setAiInsights] = useState<string[]>([]);
   const [confidenceInfo, setConfidenceInfo] = useState<ConfidenceInfo[]>([
-    { label: '模拟次数', value: '10,000 次' },
-    { label: '置信区间', value: '95%' },
+    { label: t('ai.completionProbUi.simulationsLabel'), value: t('ai.completionProbUi.simulationsValue') },
+    { label: t('ai.completionProbUi.confidenceIntervalLabel'), value: '95%' },
   ]);
 
   // 获取今天的日期
@@ -184,7 +203,7 @@ export default function AICompletionProbScreen() {
       });
 
       if (!plansResponse.success || !plansResponse.data) {
-        throw new Error(plansResponse.message ?? '获取调度计划失败');
+        throw new Error(plansResponse.message ?? t('ai.completionProbUi.loadPlansFailed'));
       }
 
       const plans = plansResponse.data.content ?? [];
@@ -194,7 +213,7 @@ export default function AICompletionProbScreen() {
         setOverallProbability(0);
         setBatchProbabilities([]);
         setFactors([]);
-        setAiInsights(['暂无今日排程计划，无法进行概率分析']);
+        setAiInsights([t('ai.completionProbUi.insights.noTodayPlans')]);
         setLoading(false);
         return;
       }
@@ -216,13 +235,13 @@ export default function AICompletionProbScreen() {
         setOverallProbability(0);
         setBatchProbabilities([]);
         setFactors([]);
-        setAiInsights(['暂无排程数据，无法进行概率分析']);
+        setAiInsights([t('ai.completionProbUi.insights.noScheduleData')]);
         setLoading(false);
         return;
       }
 
       // 3. 转换数据
-      const batches = allProbabilities.map(convertToBatchProbability);
+      const batches = allProbabilities.map(p => convertToBatchProbability(p, t));
       setBatchProbabilities(batches);
 
       // 4. 计算整体概率 (加权平均)
@@ -242,14 +261,14 @@ export default function AICompletionProbScreen() {
       // 6. 转换影响因素 (取第一个有 factors 的)
       const firstWithFactors = allProbabilities.find((p) => p.factors);
       if (firstWithFactors) {
-        setFactors(convertToFactors(firstWithFactors));
+        setFactors(convertToFactors(firstWithFactors, t));
       }
 
       // 7. AI 洞察
       const insights: string[] = [];
       const riskBatches = batches.filter((b) => b.isRisk);
       if (riskBatches.length > 0) {
-        insights.push(`⚠️ ${riskBatches.length} 个批次存在风险，建议优先关注`);
+        insights.push(t('ai.completionProbUi.insights.riskBatchWarning', { count: riskBatches.length }));
       }
 
       const firstWithSuggestions = allProbabilities.find((p) => p.suggestions?.length);
@@ -262,7 +281,7 @@ export default function AICompletionProbScreen() {
       }
 
       if (insights.length === 0) {
-        insights.push('当前排程运行正常，预计可按时完成');
+        insights.push(t('ai.completionProbUi.insights.onTrack'));
       }
 
       setAiInsights(insights);
@@ -271,20 +290,20 @@ export default function AICompletionProbScreen() {
       const firstWithCI = allProbabilities.find((p) => p.confidenceInterval);
       if (firstWithCI?.confidenceInterval) {
         setConfidenceInfo([
-          { label: '模拟次数', value: '10,000 次' },
-          { label: '置信区间', value: '95%' },
-          { label: '概率下限', value: `${Math.round(firstWithCI.confidenceInterval.lower * 100)}%` },
-          { label: '概率上限', value: `${Math.round(firstWithCI.confidenceInterval.upper * 100)}%` },
+          { label: t('ai.completionProbUi.simulationsLabel'), value: t('ai.completionProbUi.simulationsValue') },
+          { label: t('ai.completionProbUi.confidenceIntervalLabel'), value: '95%' },
+          { label: t('ai.completionProbUi.lowerBoundLabel'), value: `${Math.round(firstWithCI.confidenceInterval.lower * 100)}%` },
+          { label: t('ai.completionProbUi.upperBoundLabel'), value: `${Math.round(firstWithCI.confidenceInterval.upper * 100)}%` },
         ]);
       }
     } catch (err) {
       console.error('加载完成概率数据失败:', err);
-      const message = err instanceof Error ? err.message : '加载失败，请稍后重试';
+      const message = err instanceof Error ? err.message : t('ai.completionProbUi.loadFailedRetry');
       setError(message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   // 初始加载
   useEffect(() => {
@@ -347,7 +366,7 @@ export default function AICompletionProbScreen() {
             {batch.name} {batch.isRisk && '🚨'}
           </Text>
           <Text style={styles.batchMeta}>
-            交期: {batch.deadline} | 剩余 {batch.remainingHours}
+            {t('ai.completionProbUi.batchMeta', { deadline: batch.deadline, remaining: batch.remainingHours })}
           </Text>
         </View>
       </View>
@@ -403,7 +422,7 @@ export default function AICompletionProbScreen() {
           >
             <Ionicons name="chevron-back" size={24} color="#fff" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>完成概率分析</Text>
+          <Text style={styles.headerTitle}>{t('ai.completionProbUi.title')}</Text>
         </View>
         <View style={styles.headerBadge}>
           <Text style={styles.headerBadgeText}>Monte Carlo</Text>
@@ -414,7 +433,7 @@ export default function AICompletionProbScreen() {
       {loading && (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={DISPATCHER_THEME.primary} />
-          <Text style={styles.loadingText}>正在分析完成概率...</Text>
+          <Text style={styles.loadingText}>{t('ai.completionProbUi.loading')}</Text>
         </View>
       )}
 
@@ -424,7 +443,7 @@ export default function AICompletionProbScreen() {
           <Ionicons name="alert-circle-outline" size={48} color={DISPATCHER_THEME.danger} />
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryButton} onPress={loadData}>
-            <Text style={styles.retryButtonText}>重新加载</Text>
+            <Text style={styles.retryButtonText}>{t('ai.completionProbUi.reload')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -449,12 +468,13 @@ export default function AICompletionProbScreen() {
             <View style={styles.gaugeCircle}>
               <View style={styles.gaugeInner}>
                 <Text style={styles.gaugeValue}>{overallProbability}%</Text>
-                <Text style={styles.gaugeLabel}>按时完成概率</Text>
+                <Text style={styles.gaugeLabel}>{t('ai.completionProbUi.onTimeProbability')}</Text>
               </View>
             </View>
             <Text style={styles.gaugeDesc}>
-              基于 <Text style={styles.gaugeHighlight}>Monte Carlo 模拟 10,000 次</Text>
-              {'\n'}考虑效率波动、人员变动、设备状态等因素
+              {t('ai.completionProbUi.simulationDescPrefix')}
+              <Text style={styles.gaugeHighlight}>{t('ai.completionProbUi.simulationDescHighlight')}</Text>
+              {'\n'}{t('ai.completionProbUi.simulationDescSuffix')}
             </Text>
           </View>
 
@@ -464,19 +484,19 @@ export default function AICompletionProbScreen() {
               <Text style={[styles.probStatValue, { color: DISPATCHER_THEME.success }]}>
                 {probStats.high}
               </Text>
-              <Text style={styles.probStatLabel}>高概率(&gt;80%)</Text>
+              <Text style={styles.probStatLabel}>{t('ai.completionProbUi.stats.high')}</Text>
             </View>
             <View style={styles.probStatItem}>
               <Text style={[styles.probStatValue, { color: DISPATCHER_THEME.warning }]}>
                 {probStats.medium}
               </Text>
-              <Text style={styles.probStatLabel}>中等(60-80%)</Text>
+              <Text style={styles.probStatLabel}>{t('ai.completionProbUi.stats.medium')}</Text>
             </View>
             <View style={styles.probStatItem}>
               <Text style={[styles.probStatValue, { color: DISPATCHER_THEME.danger }]}>
                 {probStats.low}
               </Text>
-              <Text style={styles.probStatLabel}>需关注(&lt;60%)</Text>
+              <Text style={styles.probStatLabel}>{t('ai.completionProbUi.stats.low')}</Text>
             </View>
           </View>
 
@@ -486,14 +506,16 @@ export default function AICompletionProbScreen() {
               <View style={styles.riskHeader}>
                 <Text style={styles.riskIcon}>⚠️</Text>
                 <Text style={styles.riskTitle}>
-                  {batchProbabilities.filter(b => b.isRisk).length} 个批次存在风险
+                  {t('ai.completionProbUi.risk.countTitle', { count: batchProbabilities.filter(b => b.isRisk).length })}
                 </Text>
               </View>
               <Text style={styles.riskContent}>
-                {batchProbabilities.filter(b => b.isRisk).map(b => b.name).join('、')} 完成概率偏低，建议增派人员或调整优先级。
+                {t('ai.completionProbUi.risk.description', {
+                  names: batchProbabilities.filter(b => b.isRisk).map(b => b.name).join(t('ai.completionProbUi.risk.listSeparator')),
+                })}
               </Text>
               <TouchableOpacity style={styles.riskAction}>
-                <Text style={styles.riskActionText}>查看优化建议</Text>
+                <Text style={styles.riskActionText}>{t('ai.completionProbUi.risk.viewSuggestions')}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -501,14 +523,14 @@ export default function AICompletionProbScreen() {
           {/* 批次概率列表 */}
           <View style={styles.batchCard}>
             <View style={styles.batchHeader}>
-              <Text style={styles.batchHeaderTitle}>各批次完成概率</Text>
+              <Text style={styles.batchHeaderTitle}>{t('ai.completionProbUi.batchesTitle')}</Text>
               <Text style={styles.batchHeaderDate}>{getToday()}</Text>
             </View>
             {batchProbabilities.length > 0 ? (
               batchProbabilities.map(renderBatchItem)
             ) : (
               <View style={styles.emptyState}>
-                <Text style={styles.emptyStateText}>暂无排程数据</Text>
+                <Text style={styles.emptyStateText}>{t('ai.completionProbUi.emptySchedules')}</Text>
               </View>
             )}
           </View>
@@ -518,7 +540,7 @@ export default function AICompletionProbScreen() {
             <View style={styles.factorsCard}>
               <View style={styles.factorsTitleRow}>
                 <Text style={styles.factorsIcon}>📊</Text>
-                <Text style={styles.factorsTitle}>影响因素分析</Text>
+                <Text style={styles.factorsTitle}>{t('ai.completionProbUi.factorsTitle')}</Text>
               </View>
               {factors.map(renderFactor)}
             </View>
@@ -534,7 +556,7 @@ export default function AICompletionProbScreen() {
                 >
                   <Text style={styles.insightIconText}>🤖</Text>
                 </LinearGradient>
-                <Text style={styles.insightTitle}>AI 分析洞察</Text>
+                <Text style={styles.insightTitle}>{t('ai.completionProbUi.insights.title')}</Text>
               </View>
               <View style={styles.insightContent}>
                 {aiInsights.map((insight, index) => (
@@ -548,7 +570,7 @@ export default function AICompletionProbScreen() {
 
           {/* 置信区间说明 */}
           <View style={[styles.confidenceCard, { marginBottom: 100 }]}>
-            <Text style={styles.confidenceTitle}>模拟参数说明</Text>
+            <Text style={styles.confidenceTitle}>{t('ai.completionProbUi.simulationParamsTitle')}</Text>
             {confidenceInfo.map((item, index) => (
               <View key={index} style={styles.confidenceRow}>
                 <Text style={styles.confidenceLabel}>{item.label}</Text>

@@ -29,6 +29,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { DISPATCHER_THEME, SchedulingPlan, LineSchedule } from '../../../types/dispatcher';
 import {
   schedulingApiClient,
@@ -50,6 +51,7 @@ type RouteParams = {
 };
 
 export default function AIProbabilityDetailScreen() {
+  const { t } = useTranslation('dispatcher');
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<RouteParams, 'AIProbabilityDetail'>>();
   const { scheduleId: initialScheduleId, planId: initialPlanId } = route.params || {};
@@ -91,12 +93,12 @@ export default function AIProbabilityDetailScreen() {
       }
     } catch (err) {
       console.error('加载计划列表失败:', err);
-      const message = err instanceof Error ? err.message : '加载失败';
+      const message = err instanceof Error ? err.message : t('ai.probabilityDetail.loadFailed');
       setError(message);
     } finally {
       setLoading(false);
     }
-  }, [selectedPlanId]);
+  }, [selectedPlanId, t]);
 
   // 加载计划的概率数据
   const loadProbabilities = useCallback(async (planId: string) => {
@@ -187,10 +189,10 @@ export default function AIProbabilityDetailScreen() {
   // 获取风险等级文本
   const getRiskText = (level: string) => {
     switch (level) {
-      case 'low': return '低风险';
-      case 'medium': return '中等风险';
-      case 'high': return '高风险';
-      default: return '未知';
+      case 'low': return t('ai.probabilityDetail.risk.low');
+      case 'medium': return t('ai.probabilityDetail.risk.medium');
+      case 'high': return t('ai.probabilityDetail.risk.high');
+      default: return t('ai.probabilityDetail.risk.unknown');
     }
   };
 
@@ -224,7 +226,7 @@ export default function AIProbabilityDetailScreen() {
         <View style={[styles.gaugeCircle, { borderColor: gaugeColor }]}>
           <View style={styles.gaugeInner}>
             <Text style={[styles.gaugeValue, { color: gaugeColor }]}>{probability}%</Text>
-            <Text style={styles.gaugeLabel}>完成概率</Text>
+            <Text style={styles.gaugeLabel}>{t('ai.probabilityDetail.completionProbability')}</Text>
           </View>
         </View>
         <View style={styles.gaugeMeta}>
@@ -257,7 +259,7 @@ export default function AIProbabilityDetailScreen() {
     return (
       <View style={styles.confidenceContainer}>
         <View style={styles.confidenceHeader}>
-          <Text style={styles.confidenceTitle}>95% 置信区间</Text>
+          <Text style={styles.confidenceTitle}>{t('ai.probabilityDetail.confidenceInterval95')}</Text>
           <Text style={styles.confidenceRange}>{lowerPct}% - {upperPct}%</Text>
         </View>
         <View style={styles.confidenceBar}>
@@ -285,10 +287,10 @@ export default function AIProbabilityDetailScreen() {
 
     const factors = selectedProbability.factors;
     const factorItems = [
-      { key: 'workerEfficiency', label: '人员效率', icon: 'account-hard-hat' as IconName, value: factors.workerEfficiency },
-      { key: 'equipmentStatus', label: '设备状态', icon: 'cog' as IconName, value: factors.equipmentStatus },
-      { key: 'materialAvailability', label: '物料可用性', icon: 'package-variant' as IconName, value: factors.materialAvailability },
-      { key: 'timeBuffer', label: '时间缓冲', icon: 'clock-outline' as IconName, value: factors.timeBuffer },
+      { key: 'workerEfficiency', label: t('ai.probabilityDetail.factors.workerEfficiency'), icon: 'account-hard-hat' as IconName, value: factors.workerEfficiency },
+      { key: 'equipmentStatus', label: t('ai.probabilityDetail.factors.equipmentStatus'), icon: 'cog' as IconName, value: factors.equipmentStatus },
+      { key: 'materialAvailability', label: t('ai.probabilityDetail.factors.materialAvailability'), icon: 'package-variant' as IconName, value: factors.materialAvailability },
+      { key: 'timeBuffer', label: t('ai.probabilityDetail.factors.timeBuffer'), icon: 'clock-outline' as IconName, value: factors.timeBuffer },
     ];
 
     return (
@@ -355,7 +357,7 @@ export default function AIProbabilityDetailScreen() {
           >
             <MaterialCommunityIcons name="robot" size={20} color="#fff" />
           </LinearGradient>
-          <Text style={styles.llmTitle}>AI 深度分析</Text>
+          <Text style={styles.llmTitle}>{t('ai.probabilityDetail.llmAnalysisTitle')}</Text>
         </View>
         <Text style={styles.llmText}>{selectedProbability.llmAnalysis}</Text>
       </View>
@@ -381,15 +383,15 @@ export default function AIProbabilityDetailScreen() {
         <View style={styles.headerIcon}>
           <MaterialCommunityIcons name="chart-bell-curve-cumulative" size={32} color="#fff" />
         </View>
-        <Text style={styles.headerTitle}>完成概率详情</Text>
-        <Text style={styles.headerSubtitle}>Monte Carlo 模拟 + 多因素分析</Text>
+        <Text style={styles.headerTitle}>{t('ai.probabilityDetail.title')}</Text>
+        <Text style={styles.headerSubtitle}>{t('ai.probabilityDetail.subtitle')}</Text>
       </LinearGradient>
 
       {/* Loading State */}
       {loading && (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={DISPATCHER_THEME.primary} />
-          <Text style={styles.loadingText}>正在加载数据...</Text>
+          <Text style={styles.loadingText}>{t('ai.probabilityDetail.loadingData')}</Text>
         </View>
       )}
 
@@ -399,7 +401,7 @@ export default function AIProbabilityDetailScreen() {
           <MaterialCommunityIcons name="alert-circle-outline" size={48} color={DISPATCHER_THEME.danger} />
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryButton} onPress={loadPlans}>
-            <Text style={styles.retryButtonText}>重新加载</Text>
+            <Text style={styles.retryButtonText}>{t('ai.probabilityDetail.reload')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -424,7 +426,7 @@ export default function AIProbabilityDetailScreen() {
             <View style={styles.cardHeader}>
               <View style={styles.cardTitleRow}>
                 <MaterialCommunityIcons name="clipboard-list" size={20} color="#333" />
-                <Text style={styles.cardTitle}>选择计划</Text>
+                <Text style={styles.cardTitle}>{t('ai.probabilityDetail.selectPlan')}</Text>
               </View>
             </View>
 
@@ -459,9 +461,9 @@ export default function AIProbabilityDetailScreen() {
               <View style={styles.cardHeader}>
                 <View style={styles.cardTitleRow}>
                   <MaterialCommunityIcons name="format-list-bulleted" size={20} color="#333" />
-                  <Text style={styles.cardTitle}>排程概率</Text>
+                  <Text style={styles.cardTitle}>{t('ai.probabilityDetail.scheduleProbabilities')}</Text>
                   <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{probabilities.length} 个</Text>
+                    <Text style={styles.badgeText}>{t('ai.probabilityDetail.countBadge', { count: probabilities.length })}</Text>
                   </View>
                 </View>
               </View>
@@ -486,10 +488,10 @@ export default function AIProbabilityDetailScreen() {
                       ]} />
                       <View>
                         <Text style={styles.scheduleName}>
-                          {prob.scheduleName || `排程 ${prob.scheduleId.substring(0, 8)}`}
+                          {prob.scheduleName || t('ai.probabilityDetail.defaultScheduleName', { id: prob.scheduleId.substring(0, 8) })}
                         </Text>
                         <Text style={styles.scheduleMeta}>
-                          风险: {getRiskText(prob.riskLevel)}
+                          {t('ai.probabilityDetail.riskLabel', { level: getRiskText(prob.riskLevel) })}
                         </Text>
                       </View>
                     </View>
@@ -518,7 +520,7 @@ export default function AIProbabilityDetailScreen() {
           {loadingProbability && (
             <View style={styles.loadingProbability}>
               <ActivityIndicator size="small" color={DISPATCHER_THEME.primary} />
-              <Text style={styles.loadingProbabilityText}>正在计算概率...</Text>
+              <Text style={styles.loadingProbabilityText}>{t('ai.probabilityDetail.calculating')}</Text>
             </View>
           )}
 
@@ -529,7 +531,7 @@ export default function AIProbabilityDetailScreen() {
                 <View style={styles.cardHeader}>
                   <View style={styles.cardTitleRow}>
                     <MaterialCommunityIcons name="speedometer" size={20} color="#333" />
-                    <Text style={styles.cardTitle}>完成概率</Text>
+                    <Text style={styles.cardTitle}>{t('ai.probabilityDetail.completionProbability')}</Text>
                     <View style={styles.aiBadge}>
                       <Text style={styles.aiBadgeText}>Monte Carlo</Text>
                     </View>
@@ -543,14 +545,14 @@ export default function AIProbabilityDetailScreen() {
                 <View style={styles.cardHeader}>
                   <View style={styles.cardTitleRow}>
                     <MaterialCommunityIcons name="chart-timeline-variant" size={20} color="#333" />
-                    <Text style={styles.cardTitle}>置信区间</Text>
+                    <Text style={styles.cardTitle}>{t('ai.probabilityDetail.confidenceInterval')}</Text>
                   </View>
                 </View>
                 {renderConfidenceInterval()}
                 <View style={styles.simulationInfo}>
                   <MaterialCommunityIcons name="information" size={16} color="#999" />
                   <Text style={styles.simulationInfoText}>
-                    基于 10,000 次 Monte Carlo 模拟，置信水平 95%
+                    {t('ai.probabilityDetail.simulationInfo')}
                   </Text>
                 </View>
               </View>
@@ -560,7 +562,7 @@ export default function AIProbabilityDetailScreen() {
                 <View style={styles.cardHeader}>
                   <View style={styles.cardTitleRow}>
                     <MaterialCommunityIcons name="chart-bar" size={20} color="#333" />
-                    <Text style={styles.cardTitle}>影响因素</Text>
+                    <Text style={styles.cardTitle}>{t('ai.probabilityDetail.influencingFactors')}</Text>
                   </View>
                 </View>
                 {renderFactorAnalysis()}
@@ -572,7 +574,7 @@ export default function AIProbabilityDetailScreen() {
                   <View style={styles.cardHeader}>
                     <View style={styles.cardTitleRow}>
                       <MaterialCommunityIcons name="lightbulb-on" size={20} color="#52c41a" />
-                      <Text style={styles.cardTitle}>优化建议</Text>
+                      <Text style={styles.cardTitle}>{t('ai.probabilityDetail.optimizationSuggestions')}</Text>
                     </View>
                   </View>
                   {renderSuggestions()}
@@ -592,8 +594,8 @@ export default function AIProbabilityDetailScreen() {
           {!selectedProbability && !loadingProbability && probabilities.length === 0 && (
             <View style={styles.emptyState}>
               <MaterialCommunityIcons name="chart-line-variant" size={64} color="#ccc" />
-              <Text style={styles.emptyText}>暂无概率数据</Text>
-              <Text style={styles.emptySubtext}>请选择一个有排程的计划</Text>
+              <Text style={styles.emptyText}>{t('ai.probabilityDetail.emptyTitle')}</Text>
+              <Text style={styles.emptySubtext}>{t('ai.probabilityDetail.emptySubtitle')}</Text>
             </View>
           )}
 

@@ -26,6 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { DISPATCHER_THEME, ProductionPlanDTO } from '../../../types/dispatcher';
 import { schedulingApiClient } from '../../../services/api/schedulingApiClient';
 import ApprovalConfirmDialog from '../../../components/approval/ApprovalConfirmDialog';
@@ -42,6 +43,7 @@ function serverMessage(error: unknown): string | null {
 }
 
 export default function ApprovalListScreen() {
+  const { t } = useTranslation('dispatcher');
   const navigation = useNavigation<any>();
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -80,11 +82,11 @@ export default function ApprovalListScreen() {
           setWorkflowTodos({});
         }
       } else {
-        Alert.alert('错误', response.message ?? '加载失败');
+        Alert.alert(t('common.error'), response.message ?? t('approval.loadFailed'));
       }
     } catch (error) {
       console.error('Failed to load pending approvals:', error);
-      Alert.alert('错误', '加载失败，请检查网络连接');
+      Alert.alert(t('common.error'), t('approval.loadNetworkFailed'));
     } finally {
       setLoading(false);
     }
@@ -114,7 +116,7 @@ export default function ApprovalListScreen() {
       const ref = workflowTodos[plan.id];
       if (!ref?.instanceId || !ref.expectedNodeId) {
         // 不会走到这里: 卡片对这种计划不开对话框; 兜底也不静默
-        throw new Error('这张插单当前不在你的审批节点上');
+        throw new Error(t('approval.notYourNode'));
       }
       return todoApprovalApiClient.oaAction(ref.instanceId, action, ref.expectedNodeId, notes);
     }
@@ -130,9 +132,9 @@ export default function ApprovalListScreen() {
       const response = await submitDecision(selectedPlan, 'APPROVE', comment);
 
       if (response.success) {
-        Alert.alert('成功', `计划 ${selectedPlan.planNumber} 已批准`, [
+        Alert.alert(t('common.success'), t('approval.approved', { planNumber: selectedPlan.planNumber }), [
           {
-            text: '确定',
+            text: t('approval.ok'),
             onPress: () => {
               setShowApprovalDialog(false);
               setSelectedPlan(null);
@@ -141,11 +143,11 @@ export default function ApprovalListScreen() {
           },
         ]);
       } else {
-        Alert.alert('错误', response.message ?? '审批失败');
+        Alert.alert(t('common.error'), response.message ?? t('approval.approveFailed'));
       }
     } catch (error) {
       console.error('Failed to approve:', error);
-      Alert.alert('错误', serverMessage(error) ?? '审批失败，请重试');
+      Alert.alert(t('common.error'), serverMessage(error) ?? t('approval.approveRetry'));
       throw error;
     }
   };
@@ -157,9 +159,9 @@ export default function ApprovalListScreen() {
       const response = await submitDecision(selectedPlan, 'REJECT', reason);
 
       if (response.success) {
-        Alert.alert('成功', `计划 ${selectedPlan.planNumber} 已拒绝`, [
+        Alert.alert(t('common.success'), t('approval.rejected', { planNumber: selectedPlan.planNumber }), [
           {
-            text: '确定',
+            text: t('approval.ok'),
             onPress: () => {
               setShowApprovalDialog(false);
               setSelectedPlan(null);
@@ -168,11 +170,11 @@ export default function ApprovalListScreen() {
           },
         ]);
       } else {
-        Alert.alert('错误', response.message ?? '拒绝失败');
+        Alert.alert(t('common.error'), response.message ?? t('approval.rejectFailed'));
       }
     } catch (error) {
       console.error('Failed to reject:', error);
-      Alert.alert('错误', serverMessage(error) ?? '拒绝失败，请重试');
+      Alert.alert(t('common.error'), serverMessage(error) ?? t('approval.rejectRetry'));
       throw error;
     }
   };
@@ -181,8 +183,8 @@ export default function ApprovalListScreen() {
     if (plan.approvalWorkflowInstanceId && !workflowTodos[plan.id]) {
       // 画布审批, 但当前节点不是我: 不给按钮, 说清楚去哪看 (防呆 Rule 5)
       Alert.alert(
-        '这张插单走审批流程',
-        '它由审批流程里指定的审批人处理，当前还没轮到你（或你不是审批人）。轮到你时会出现在「我的待办」里。'
+        t('approval.workflowAlertTitle'),
+        t('approval.workflowAlertMessage')
       );
       return;
     }
@@ -198,10 +200,10 @@ export default function ApprovalListScreen() {
   };
 
   const getUrgencyLabel = (priority?: number) => {
-    if (priority == null) return '普通';
-    if (priority >= 10) return '加急';
-    if (priority >= 8) return '紧急';
-    return '普通';
+    if (priority == null) return t('approval.priority.normal');
+    if (priority >= 10) return t('approval.priority.critical');
+    if (priority >= 8) return t('approval.priority.urgent');
+    return t('approval.priority.normal');
   };
 
   const formatDateTime = (dateTime?: string) => {
@@ -243,7 +245,7 @@ export default function ApprovalListScreen() {
           <View style={styles.infoRow}>
             <MaterialCommunityIcons name="package-variant" size={16} color="#666" />
             <Text style={styles.infoText}>
-              {plan.productTypeName || '未知产品'} × {plan.plannedQuantity} kg
+              {plan.productTypeName || t('approval.card.unknownProduct')} × {plan.plannedQuantity} kg
             </Text>
           </View>
           {plan.sourceCustomerName && (
@@ -257,7 +259,7 @@ export default function ApprovalListScreen() {
         {/* 强制插单原因 */}
         {plan.forceInsertReason && (
           <View style={styles.reasonBox}>
-            <Text style={styles.reasonLabel}>强制插单原因:</Text>
+            <Text style={styles.reasonLabel}>{t('approval.card.forceInsertReason')}</Text>
             <Text style={styles.reasonText} numberOfLines={2}>
               {plan.forceInsertReason}
             </Text>
@@ -269,14 +271,14 @@ export default function ApprovalListScreen() {
           <View style={styles.timeInfo}>
             <MaterialCommunityIcons name="clock-outline" size={14} color="#999" />
             <Text style={styles.timeText}>
-              提交时间: {formatDateTime(plan.forceInsertedAt)}
+              {t('approval.card.submitTime')} {formatDateTime(plan.forceInsertedAt)}
             </Text>
           </View>
           {plan.expectedCompletionDate && (
             <View style={styles.timeInfo}>
               <MaterialCommunityIcons name="calendar-clock" size={14} color="#999" />
               <Text style={styles.timeText}>
-                交期: {plan.expectedCompletionDate}
+                {t('approval.card.deadline')} {plan.expectedCompletionDate}
               </Text>
             </View>
           )}
@@ -286,7 +288,9 @@ export default function ApprovalListScreen() {
         <View style={styles.pendingBadge}>
           <MaterialCommunityIcons name="clock-alert" size={14} color="#fa8c16" />
           <Text style={styles.pendingText}>
-            {plan.approvalWorkflowInstanceId && !workflowTodos[plan.id] ? '审批流程处理中' : '待审批'}
+            {plan.approvalWorkflowInstanceId && !workflowTodos[plan.id]
+              ? t('approval.card.workflowProcessing')
+              : t('approval.card.pendingApproval')}
           </Text>
         </View>
       </TouchableOpacity>
@@ -313,7 +317,7 @@ export default function ApprovalListScreen() {
           <View style={styles.headerIcon}>
             <MaterialCommunityIcons name="file-document-edit" size={24} color="#fff" />
           </View>
-          <Text style={styles.headerTitle}>审批管理</Text>
+          <Text style={styles.headerTitle}>{t('approval.title')}</Text>
           {pendingApprovals.length > 0 && (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{pendingApprovals.length}</Text>
@@ -333,34 +337,34 @@ export default function ApprovalListScreen() {
         {loading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={DISPATCHER_THEME.primary} />
-            <Text style={styles.loadingText}>加载中...</Text>
+            <Text style={styles.loadingText}>{t('common.loading')}</Text>
           </View>
         ) : pendingApprovals.length === 0 ? (
           <View style={styles.emptyContainer}>
             <MaterialCommunityIcons name="clipboard-check-outline" size={64} color="#ccc" />
-            <Text style={styles.emptyText}>暂无待审批项目</Text>
-            <Text style={styles.emptyHint}>所有强制插单申请都已处理</Text>
+            <Text style={styles.emptyText}>{t('approval.noPending')}</Text>
+            <Text style={styles.emptyHint}>{t('approval.allProcessed')}</Text>
           </View>
         ) : (
           <>
             <View style={styles.statsBar}>
               <View style={styles.statItem}>
                 <Text style={styles.statValue}>{pendingApprovals.length}</Text>
-                <Text style={styles.statLabel}>待审批</Text>
+                <Text style={styles.statLabel}>{t('approval.stats.pending')}</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
                 <Text style={styles.statValue}>
                   {pendingApprovals.filter(p => (p.priority ?? 0) >= 10).length}
                 </Text>
-                <Text style={styles.statLabel}>加急</Text>
+                <Text style={styles.statLabel}>{t('approval.stats.urgent')}</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
                 <Text style={styles.statValue}>
                   {pendingApprovals.filter(p => (p.priority ?? 0) >= 8 && (p.priority ?? 0) < 10).length}
                 </Text>
-                <Text style={styles.statLabel}>紧急</Text>
+                <Text style={styles.statLabel}>{t('approval.stats.critical')}</Text>
               </View>
             </View>
 

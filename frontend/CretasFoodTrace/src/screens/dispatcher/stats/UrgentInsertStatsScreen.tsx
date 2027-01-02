@@ -25,11 +25,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { isAxiosError } from 'axios';
 import { DISPATCHER_THEME, UrgentInsertStatistics } from '../../../types/dispatcher';
 import { schedulingApiClient } from '../../../services/api/schedulingApiClient';
 
 export default function UrgentInsertStatsScreen() {
+  const { t } = useTranslation('dispatcher');
   const navigation = useNavigation<any>();
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -44,7 +46,7 @@ export default function UrgentInsertStatsScreen() {
         setStatistics(response.data);
       } else {
         console.error('API returned error:', response.message);
-        setError(response.message || '加载统计数据失败');
+        setError(response.message || t('urgentInsertStats.loadFailed'));
         setStatistics(null);
       }
     } catch (err) {
@@ -52,22 +54,22 @@ export default function UrgentInsertStatsScreen() {
       if (isAxiosError(err)) {
         const status = err.response?.status;
         if (status === 401) {
-          Alert.alert('错误', '登录已过期，请重新登录');
+          Alert.alert(t('common.error'), t('urgentInsertStats.sessionExpired'));
         } else if (status === 404) {
-          setError('暂无插单统计数据');
+          setError(t('urgentInsertStats.emptyTitle'));
         } else {
-          setError(err.response?.data?.message || '加载统计数据失败');
+          setError(err.response?.data?.message || t('urgentInsertStats.loadFailed'));
         }
       } else if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError('加载统计数据失败');
+        setError(t('urgentInsertStats.loadFailed'));
       }
       setStatistics(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -95,11 +97,11 @@ export default function UrgentInsertStatsScreen() {
   const getStatusText = (status: string) => {
     switch (status) {
       case 'success':
-        return '成功';
+        return t('urgentInsertStats.status.success');
       case 'failed':
-        return '失败';
+        return t('urgentInsertStats.status.failed');
       case 'pending':
-        return '待处理';
+        return t('urgentInsertStats.status.pending');
       default:
         return status;
     }
@@ -118,12 +120,12 @@ export default function UrgentInsertStatsScreen() {
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
             <MaterialCommunityIcons name="arrow-left" size={24} color="white" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>插单统计</Text>
+          <Text style={styles.headerTitle}>{t('urgentInsertStats.title')}</Text>
           <View style={styles.placeholder} />
         </View>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={DISPATCHER_THEME.primary} />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('common.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -137,7 +139,7 @@ export default function UrgentInsertStatsScreen() {
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
             <MaterialCommunityIcons name="arrow-left" size={24} color="white" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>插单统计</Text>
+          <Text style={styles.headerTitle}>{t('urgentInsertStats.title')}</Text>
           <View style={styles.placeholder} />
         </View>
         <ScrollView
@@ -155,8 +157,8 @@ export default function UrgentInsertStatsScreen() {
           )}
           <View style={styles.emptyState}>
             <MaterialCommunityIcons name="chart-bar" size={64} color={DISPATCHER_THEME.textMuted} />
-            <Text style={styles.emptyStateText}>暂无插单统计数据</Text>
-            <Text style={styles.emptyStateSubText}>下拉刷新重试</Text>
+            <Text style={styles.emptyStateText}>{t('urgentInsertStats.emptyTitle')}</Text>
+            <Text style={styles.emptyStateSubText}>{t('urgentInsertStats.emptySubtitle')}</Text>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -172,7 +174,7 @@ export default function UrgentInsertStatsScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
           <MaterialCommunityIcons name="arrow-left" size={24} color="white" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>插单统计</Text>
+        <Text style={styles.headerTitle}>{t('urgentInsertStats.title')}</Text>
         <View style={styles.placeholder} />
       </View>
 
@@ -197,7 +199,7 @@ export default function UrgentInsertStatsScreen() {
               <MaterialCommunityIcons name="flash" size={24} color="#1890ff" />
             </View>
             <Text style={styles.statsValue}>{data.totalInserts}</Text>
-            <Text style={styles.statsLabel}>总插单次数</Text>
+            <Text style={styles.statsLabel}>{t('urgentInsertStats.overview.totalInserts')}</Text>
           </View>
 
           <View style={styles.statsCard}>
@@ -207,7 +209,7 @@ export default function UrgentInsertStatsScreen() {
             <Text style={[styles.statsValue, { color: DISPATCHER_THEME.success }]}>
               {Number(data.successRate ?? 0).toFixed(1)}%
             </Text>
-            <Text style={styles.statsLabel}>成功率</Text>
+            <Text style={styles.statsLabel}>{t('urgentInsertStats.overview.successRate')}</Text>
           </View>
 
           <View style={styles.statsCard}>
@@ -217,7 +219,7 @@ export default function UrgentInsertStatsScreen() {
             <Text style={[styles.statsValue, { color: getImpactColor(data.averageImpactScore) }]}>
               {Number(data.averageImpactScore ?? 0).toFixed(1)}
             </Text>
-            <Text style={styles.statsLabel}>平均影响评分</Text>
+            <Text style={styles.statsLabel}>{t('urgentInsertStats.overview.avgImpactScore')}</Text>
           </View>
 
           <View style={styles.statsCard}>
@@ -227,7 +229,7 @@ export default function UrgentInsertStatsScreen() {
             <Text style={[styles.statsValue, { color: DISPATCHER_THEME.danger }]}>
               {Number(data.forcedInsertRate ?? 0).toFixed(1)}%
             </Text>
-            <Text style={styles.statsLabel}>强制插单比例</Text>
+            <Text style={styles.statsLabel}>{t('urgentInsertStats.overview.forcedInsertRate')}</Text>
           </View>
         </View>
 
@@ -236,7 +238,7 @@ export default function UrgentInsertStatsScreen() {
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <MaterialCommunityIcons name="clock-outline" size={20} color={DISPATCHER_THEME.primary} />
-              <Text style={styles.sectionTitle}>按时段分布</Text>
+              <Text style={styles.sectionTitle}>{t('urgentInsertStats.sections.byPeriod')}</Text>
             </View>
             <View style={styles.periodContainer}>
               <View style={styles.periodItem}>
@@ -244,8 +246,8 @@ export default function UrgentInsertStatsScreen() {
                   <MaterialCommunityIcons name="weather-sunny" size={20} color="#fa8c16" />
                 </View>
                 <View style={styles.periodInfo}>
-                  <Text style={styles.periodLabel}>早班</Text>
-                  <Text style={styles.periodValue}>{data.byPeriod.dayShift} 次</Text>
+                  <Text style={styles.periodLabel}>{t('urgentInsertStats.period.dayShift')}</Text>
+                  <Text style={styles.periodValue}>{t('urgentInsertStats.countTimes', { count: data.byPeriod.dayShift })}</Text>
                 </View>
                 <View style={styles.periodBar}>
                   <View
@@ -268,8 +270,8 @@ export default function UrgentInsertStatsScreen() {
                   <MaterialCommunityIcons name="weather-night" size={20} color="#722ed1" />
                 </View>
                 <View style={styles.periodInfo}>
-                  <Text style={styles.periodLabel}>晚班</Text>
-                  <Text style={styles.periodValue}>{data.byPeriod.nightShift} 次</Text>
+                  <Text style={styles.periodLabel}>{t('urgentInsertStats.period.nightShift')}</Text>
+                  <Text style={styles.periodValue}>{t('urgentInsertStats.countTimes', { count: data.byPeriod.nightShift })}</Text>
                 </View>
                 <View style={styles.periodBar}>
                   <View
@@ -295,7 +297,7 @@ export default function UrgentInsertStatsScreen() {
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <MaterialCommunityIcons name="package-variant" size={20} color={DISPATCHER_THEME.primary} />
-              <Text style={styles.sectionTitle}>按产品类型分布</Text>
+              <Text style={styles.sectionTitle}>{t('urgentInsertStats.sections.byProductType')}</Text>
             </View>
             <View style={styles.productTypeList}>
               {data.byProductType.map((item, index) => (
@@ -326,7 +328,7 @@ export default function UrgentInsertStatsScreen() {
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <MaterialCommunityIcons name="chart-line" size={20} color={DISPATCHER_THEME.primary} />
-              <Text style={styles.sectionTitle}>最近7天趋势</Text>
+              <Text style={styles.sectionTitle}>{t('urgentInsertStats.sections.recentTrend')}</Text>
             </View>
             <View style={styles.trendContainer}>
               {data.trend.map((item, index) => {
@@ -349,11 +351,11 @@ export default function UrgentInsertStatsScreen() {
             <View style={styles.trendLegend}>
               <View style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: '#e6f7ff' }]} />
-                <Text style={styles.legendText}>总数</Text>
+                <Text style={styles.legendText}>{t('urgentInsertStats.legend.total')}</Text>
               </View>
               <View style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: DISPATCHER_THEME.primary }]} />
-                <Text style={styles.legendText}>成功</Text>
+                <Text style={styles.legendText}>{t('urgentInsertStats.legend.success')}</Text>
               </View>
             </View>
           </View>
@@ -364,7 +366,7 @@ export default function UrgentInsertStatsScreen() {
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <MaterialCommunityIcons name="history" size={20} color={DISPATCHER_THEME.primary} />
-              <Text style={styles.sectionTitle}>最近插单记录</Text>
+              <Text style={styles.sectionTitle}>{t('urgentInsertStats.sections.recentRecords')}</Text>
             </View>
             <View style={styles.recordList}>
               {data.recentInserts.map((record) => (
@@ -374,7 +376,7 @@ export default function UrgentInsertStatsScreen() {
                       <Text style={styles.recordProduct}>{record.productName}</Text>
                       {record.isForced && (
                         <View style={styles.forcedBadge}>
-                          <Text style={styles.forcedBadgeText}>强制</Text>
+                          <Text style={styles.forcedBadgeText}>{t('urgentInsertStats.forcedBadge')}</Text>
                         </View>
                       )}
                     </View>
@@ -408,21 +410,21 @@ export default function UrgentInsertStatsScreen() {
         {/* Summary Stats */}
         <View style={styles.summaryCard}>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>成功插单</Text>
+            <Text style={styles.summaryLabel}>{t('urgentInsertStats.summary.success')}</Text>
             <Text style={[styles.summaryValue, { color: DISPATCHER_THEME.success }]}>
-              {data.successfulInserts} 次
+              {t('urgentInsertStats.countTimes', { count: data.successfulInserts })}
             </Text>
           </View>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>失败插单</Text>
+            <Text style={styles.summaryLabel}>{t('urgentInsertStats.summary.failed')}</Text>
             <Text style={[styles.summaryValue, { color: DISPATCHER_THEME.danger }]}>
-              {data.failedInserts} 次
+              {t('urgentInsertStats.countTimes', { count: data.failedInserts })}
             </Text>
           </View>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>强制插单</Text>
+            <Text style={styles.summaryLabel}>{t('urgentInsertStats.summary.forced')}</Text>
             <Text style={[styles.summaryValue, { color: DISPATCHER_THEME.warning }]}>
-              {data.forcedInsertCount} 次
+              {t('urgentInsertStats.countTimes', { count: data.forcedInsertCount })}
             </Text>
           </View>
         </View>

@@ -240,14 +240,81 @@ export function buildExplorerAnalysis(
   const chartType = spec.chartType === 'auto' ? (series[0]?.type ?? 'bar') : spec.chartType;
 
   if (chartType === 'scatter') {
-    const count = series.reduce((n, s) => n + (s.data?.length ?? 0), 0);
+    const rawPoints = (series[0]?.data ?? []) as Array<{
+      name?: string; xValue?: string; value?: unknown[];
+    }>;
+    const pts = rawPoints.map((pt, index) => {
+      const vals = Array.isArray(pt?.value) ? pt.value : [];
+      const xv = typeof vals[0] === 'number' && Number.isFinite(vals[0]) ? vals[0] : null;
+      const yv = typeof vals[1] === 'number' && Number.isFinite(vals[1]) ? vals[1] : null;
+      if (xv == null || yv == null) return null;
+      const lbl = String(pt?.name ?? pt?.xValue ?? '');
+      const key = String(pt?.xValue ?? lbl);
+      return { index, key, label: lbl || key, x: xv, y: yv };
+    }).filter((p): p is { index: number; key: string; label: string; x: number; y: number } => p != null);
     const m1 = metricLabels[spec.y[0]?.metric ?? ''] || '';
     const m2 = metricLabels[spec.y[1]?.metric ?? ''] || '';
-    return {
-      kpis: [{ id: 'samples', label: c.total, rawValue: count, formattedValue: fmtNum(count, 0), unit: '', subLabel: m1, tone: 'neutral' }],
-      headline: c.headlineScatter(count, m1, m2),
-      findings: [],
-    };
+    const secUnit = resolveUnit(spec.y[1]?.metric ?? '', spec, catalog);
+    const kpis: ExplorerKpiCard[] = [
+      { id: 'samples', label: c.total, rawValue: pts.length, formattedValue: fmtNum(pts.length, 0), unit: '', subLabel: m1, tone: 'neutral' },
+    ];
+    const findings: ExplorerFinding[] = [];
+    if (pts.length) {
+      const peakX = [...pts].sort((a, b) => b.x - a.x)[0];
+      const lowX = [...pts].sort((a, b) => a.x - b.x)[0];
+      const sortedY = [...pts].sort((a, b) => a.y - b.y);
+      const lowY = sortedY[0];
+      const highY = sortedY[sortedY.length - 1];
+      const yVaries = lowY.y !== highY.y;
+      kpis.push({
+        id: 'peak',
+        label: c.peak,
+        rawValue: peakX.x,
+        formattedValue: formatWithUnit(peakX.x, primaryUnit),
+        unit: primaryUnit,
+        subLabel: peakX.label,
+        tone: 'positive',
+        xIndex: peakX.index,
+        xKey: peakX.key,
+        xLabel: peakX.label,
+      });
+      const focusLow = yVaries ? lowY : lowX;
+      kpis.push({
+        id: 'low',
+        label: c.low,
+        rawValue: yVaries ? focusLow.y : focusLow.x,
+        formattedValue: formatWithUnit(yVaries ? focusLow.y : focusLow.x, yVaries ? secUnit : primaryUnit),
+        unit: yVaries ? secUnit : primaryUnit,
+        subLabel: focusLow.label,
+        tone: 'warning',
+        xIndex: focusLow.index,
+        xKey: focusLow.key,
+        xLabel: focusLow.label,
+      });
+      if (pts.length > 1) {
+        findings.push({
+          id: 'spread',
+          kind: 'peak',
+          badge: c.badgePeak,
+          text: c.findingPeak(peakX.label, formatWithUnit(peakX.x, primaryUnit), lowX.label, formatWithUnit(lowX.x, primaryUnit)),
+          xIndex: peakX.index,
+          xKey: peakX.key,
+          xLabel: peakX.label,
+        });
+        findings.push({
+          id: 'secondary',
+          kind: 'secondary',
+          badge: c.badgeSecondary,
+          text: yVaries
+            ? c.findingSecondary(m2, lowY.label, formatWithUnit(lowY.y, secUnit), highY.label, formatWithUnit(highY.y, secUnit))
+            : c.findingSecondaryFlat(m2, formatWithUnit(lowY.y, secUnit)),
+          xIndex: lowY.index,
+          xKey: lowY.key,
+          xLabel: lowY.label,
+        });
+      }
+    }
+    return { kpis, headline: c.headlineScatter(pts.length || series.reduce((n, s) => n + (s.data?.length ?? 0), 0), m1, m2), findings };
   }
   if (chartType === 'heatmap') {
     const cells = series.flatMap(s => s.data ?? []) as Array<[number, number, number]>;

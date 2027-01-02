@@ -64,6 +64,9 @@ export interface EnhanceExplorerExtras {
   showDataLabels?: boolean;
   horizontal?: boolean;
   xKeys?: string[];
+  percentStack?: boolean;
+  targetLine?: number | null;
+  targetLabel?: string | null;
 }
 
 export function formatCompactNumber(value: unknown, percent = false): string {
@@ -177,6 +180,38 @@ export function enhanceExplorerOption(
 
   const nonCompSeries = series.filter(s => !s.isComparison);
   const othersIdx = extras?.xKeys ? extras.xKeys.indexOf('__others__') : -1;
+  const isPercentStack = Boolean(
+    extras?.percentStack && category && type === 'stacked_bar' && nonCompSeries.length >= 2 && count > 0,
+  );
+  if (isPercentStack) {
+    const totals = Array.from({ length: count }, (_, idx) =>
+      nonCompSeries.reduce((sum, s) => {
+        const raw = pointValue(s.data?.[idx]);
+        return sum + (typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0);
+      }, 0),
+    );
+    nonCompSeries.forEach(s => {
+      if (!Array.isArray(s.data)) return;
+      s.data = s.data.map((d, idx) => {
+        const raw = pointValue(d);
+        const total = totals[idx];
+        const pct = typeof raw === 'number' && Number.isFinite(raw) && total > 0
+          ? Number(((raw / total) * 100).toFixed(1))
+          : 0;
+        return d && typeof d === 'object' ? { ...(d as Fields), value: pct } : pct;
+      });
+    });
+    if (horizontal && enhanced.xAxis && !Array.isArray(enhanced.xAxis)) {
+      enhanced.xAxis = {
+        ...enhanced.xAxis,
+        max: 100,
+        axisLabel: { ...enhanced.xAxis.axisLabel, formatter: (v: number) => formatValue(v, true) },
+      };
+    } else if (y[0]) {
+      y[0].max = 100;
+      y[0].axisLabel = { ...y[0].axisLabel, formatter: (v: number) => formatValue(v, true) };
+    }
+  }
 
   // Compute quadrant mean crosshairs for scatter plots
   let scatterMeans: { x: number; y: number } | null = null;
@@ -212,7 +247,7 @@ export function enhanceExplorerOption(
     s.cursor = 'pointer';
     const metricIdx = i % spec.y.length;
     const axisIdx = s.yAxisIndex ?? (spec.y[metricIdx]?.axis === 'right' ? 1 : 0);
-    const percent = isRate(metricIdx) || axisIdx === 1 || y[axisIdx]?.name === '%';
+    const percent = isPercentStack || isRate(metricIdx) || axisIdx === 1 || y[axisIdx]?.name === '%';
 
     // Visually de-emphasize the synthetic "__others__" bucket so real products stand out
     if (othersIdx >= 0 && s.type === 'bar' && Array.isArray(s.data) && othersIdx < s.data.length) {
@@ -318,27 +353,56 @@ export function enhanceExplorerOption(
       s.animationDelay = (idx: number) => Math.min(idx * 16, 480);
     }
 
-    // Optional mean reference line with crisp white-pill label so it never disappears into bars
-    if (extras?.showMeanLine && category && s === nonCompSeries[0]) {
-      const primaryPercent = isRate(0);
-      s.markLine = {
-        silent: true,
-        symbol: ['none', 'none'],
-        lineStyle: { type: 'dashed', color: '#f59e0b', width: 1.5 },
-        label: {
-          position: 'insideEndTop',
-          color: '#b45309',
-          fontSize: 11,
-          fontWeight: 600,
-          backgroundColor: 'rgba(255,255,255,0.94)',
-          borderColor: '#fcd34d',
-          borderWidth: 1,
-          borderRadius: 4,
-          padding: [2, 6],
-          formatter: (p: { value?: unknown }) => formatValue(p?.value, primaryPercent),
-        },
-        data: [{ type: 'average' }],
-      };
+    // Optional mean & target reference lines with crisp white-pill badges (can coexist cleanly)
+    if (s === nonCompSeries[0] && category) {
+      const refData: Fields[] = [];
+      const primaryPercent = isPercentStack || isRate(0);
+      if (extras?.showMeanLine) {
+        refData.push({
+          type: 'average',
+          lineStyle: { type: 'dashed', color: '#f59e0b', width: 1.5 },
+          label: {
+            position: 'insideEndTop',
+            color: '#b45309',
+            fontSize: 11,
+            fontWeight: 600,
+            backgroundColor: 'rgba(255,255,255,0.94)',
+            borderColor: '#fcd34d',
+            borderWidth: 1,
+            borderRadius: 4,
+            padding: [2, 6],
+            formatter: (p: { value?: unknown }) => formatValue(p?.value, primaryPercent),
+          },
+        });
+      }
+      if (typeof extras?.targetLine === 'number' && Number.isFinite(extras.targetLine)) {
+        const targetVal = extras.targetLine;
+        const formattedTarget = formatValue(targetVal, primaryPercent);
+        const badgeText = extras.targetLabel ? `${extras.targetLabel} (${formattedTarget})` : formattedTarget;
+        refData.push({
+          ...(horizontal ? { xAxis: targetVal } : { yAxis: targetVal }),
+          lineStyle: { type: 'dashed', color: '#e11d48', width: 1.6 },
+          label: {
+            position: 'insideEndTop',
+            color: '#be123c',
+            fontSize: 11,
+            fontWeight: 600,
+            backgroundColor: 'rgba(255,255,255,0.96)',
+            borderColor: '#fda4af',
+            borderWidth: 1,
+            borderRadius: 4,
+            padding: [2, 6],
+            formatter: () => badgeText,
+          },
+        });
+      }
+      if (refData.length) {
+        s.markLine = {
+          silent: true,
+          symbol: ['none', 'none'],
+          data: refData,
+        };
+      }
     }
 
     s.tooltip = {

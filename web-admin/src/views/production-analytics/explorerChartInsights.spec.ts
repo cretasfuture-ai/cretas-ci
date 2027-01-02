@@ -183,6 +183,28 @@ describe('explorerChartInsights', () => {
     expect(brief).toContain('25%');
   });
 
+  it('emits scatter peak/low KPIs and findings with xIndex/xKey for guided tour', () => {
+    const scatterSpec: FactoryChartSpec = { ...baseSpec, chartType: 'scatter' };
+    const queryData: ExplorerQueryData = {
+      status: 'ok',
+      resolvedSpec: scatterSpec,
+      echartsOption: {
+        series: [{
+          type: 'scatter',
+          data: [
+            { name: '猪蹄', xValue: 'P1', value: [500, 95] },
+            { name: '牛腱', xValue: 'P2', value: [200, 82] },
+          ],
+        }],
+      },
+    };
+    const res = buildExplorerAnalysis(queryData, scatterSpec, catalog, 'zh-CN');
+    expect(res.kpis.find(k => k.id === 'peak')).toMatchObject({ xIndex: 0, xKey: 'P1', subLabel: '猪蹄' });
+    expect(res.kpis.find(k => k.id === 'low')).toMatchObject({ xIndex: 1, xKey: 'P2', subLabel: '牛腱' });
+    expect(res.findings.some(f => f.xIndex === 0 && f.xKey === 'P1')).toBe(true);
+    expect(res.findings.some(f => f.xIndex === 1 && f.xKey === 'P2')).toBe(true);
+  });
+
   it('describes spec diffs as compact change pills', () => {
     const next: FactoryChartSpec = {
       ...baseSpec,

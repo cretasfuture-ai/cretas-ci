@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from common.tenant_identity import require_same_factory
-from smartbi.services.factory_charts.explorer_ai import ai_edit_chart_spec
+from smartbi.services.factory_charts.explorer_ai import ai_edit_chart_spec, build_fact_summary
 from smartbi.services.factory_charts.explorer_catalog import FactoryChartSpec, deep_merge_patch, label
 from smartbi.services.factory_charts.explorer_engine import (
     build_catalog_payload,
@@ -36,10 +36,18 @@ class DrillBody(QueryBody):
     limit: int = Field(default=100, ge=1, le=100)
 
 
+class ChatHistoryTurn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["user", "assistant"]
+    text: str = Field(min_length=1, max_length=1000)
+
+
 class EditBody(Body):
     currentSpec: dict
     instruction: str = Field(min_length=1, max_length=4000)
     locale: Literal["zh-CN", "en-US", "it-IT"] | None = None
+    history: list[ChatHistoryTurn] | None = Field(default=None, max_length=12)
+    viewOptions: dict | None = None
 
 
 def _identity(request, claimed):
@@ -100,7 +108,32 @@ async def _edit(tenant, request, body, role, locale):
     catalog = await build_catalog_payload(
         tenant, spec.filters.startDate, spec.filters.endDate, spec.dataset, role, locale, request
     )
-    edit = await ai_edit_chart_spec(body.currentSpec, body.instruction, catalog, locale)
+    alt_catalogs = {}
+    for ds in catalog.get("datasets", []):
+        ds_id = ds.get("id")
+        if ds_id and ds_id != catalog["dataset"]:
+            try:
+                alt_catalogs[ds_id] = await build_catalog_payload(
+                    tenant, spec.filters.startDate, spec.filters.endDate, ds_id, role, locale, request
+                )
+            except Exception:
+                logger.warning("Failed to build alternate catalog for %s", ds_id, exc_info=True)
+    fact_summary = None
+    try:
+        current_query = await execute_explorer_query(tenant, request, body.currentSpec, role, locale)
+        fact_summary = build_fact_summary(current_query, body.currentSpec, catalog)
+    except Exception:
+        logger.warning("Failed to compute current fact summary for AI copilot", exc_info=True)
+    edit = await ai_edit_chart_spec(
+        body.currentSpec,
+        body.instruction,
+        catalog,
+        locale,
+        history=[t.model_dump() for t in (body.history or [])],
+        view_options=body.viewOptions,
+        fact_summary=fact_summary,
+        alt_catalogs=alt_catalogs or None,
+    )
     result = None
     if edit["patch"]:
         merged = deep_merge_patch(body.currentSpec, edit["patch"])

@@ -876,8 +876,10 @@ public class SmartBIServiceImpl implements SmartBIService {
 
         SmartBiAnalysisCache cache = cacheOpt.get();
 
-        // 检查是否过期
-        if (cache.isExpired()) {
+        // Relative dashboard keys (e.g. dashboard:today) survive midnight. TTL bounds
+        // same-day staleness, but yesterday's snapshot cannot answer today's period.
+        if (cache.isExpired() || (cacheKey.startsWith("dashboard:") && cache.getAnalysisDate() != null
+                && !cache.getAnalysisDate().equals(LocalDate.now()))) {
             log.debug("缓存已过期: factoryId={}, cacheKey={}", factoryId, cacheKey);
             return Optional.empty();
         }

@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "ae2f1c2d0055566ac9df356a49eb31811d1e20a9",
- "fingerprint": "5cc6aabe88cdde4eab7ae653b1bd64cb6cd76b6d7e48af107ee32e3d41e24925",
+ "source_head": "cddfa6388c16c2de6d7157e02a90e12339d63b80",
+ "fingerprint": "0a2c489dc4abaf5a6a45b5eb3d332b767052f9a0ebbd4256a84049cb34c72e10",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -21,7 +21,7 @@
    "label": "NEED_CLARIFY",
    "rule": "候选里有两个以上功能都说得通、含义不同，state 也无法排除其中之一：先问用户要哪一个。",
    "source": [
-    "backend/python/ai/matcher/decision.py:682"
+    "backend/python/ai/matcher/decision.py:685"
    ],
    "brief": "两个以上候选都说得通、含义不同，state 也排除不了 → 问"
   },
@@ -39,7 +39,7 @@
    "label": "NEED_CLARIFY",
    "rule": "功能已经确定，但该功能 intents[*].must_ask 里的参数（必填且无默认值）在当前句和 state 里都拿不到：先问这个参数。只看 must_ask；defaults 和 optional 里的参数缺了不问。",
    "source": [
-    "backend/python/ai/matcher/decision.py:685",
+    "backend/python/ai/matcher/decision.py:688",
     "backend/python/ai/matcher/decision.py:137"
    ],
    "brief": "功能已定，但它的 must_ask 参数在句子和 state 里都没有 → 问；defaults/其余参数缺了不问"
@@ -76,7 +76,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空（系统正在等用户回答这些字段），而当前句没有给出其中任何一个字段的值，只是含糊地催促或重复任务（如“这个先弄一下”“看一下”“帮我处理”），也没有换任务或取消：是 NEED_CLARIFY（继续追问该字段），不是 CHANGE_PARAM——CHANGE_PARAM 要求句子里真的有新参数值。",
    "source": [
-    "backend/python/ai/matcher/decision.py:683",
+    "backend/python/ai/matcher/decision.py:686",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空，句子没给出其中任何字段的值，只是含糊催促/重复任务 → NEED_CLARIFY（不是 CHANGE_PARAM）"
@@ -249,7 +249,7 @@
    },
    "sources": {
     "ATTENDANCE_TODAY": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:53"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:55"
     ],
     "ATTENDANCE_STATUS": [
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatusTool.java:52"
@@ -1681,16 +1681,16 @@
     {
      "param": "userId",
      "description": "用户ID，不传则查询当前登录用户",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:63",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:66",
      "default": "见描述"
     }
    ],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:53"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:55"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:73"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:76"
    ],
    "confusions": [
     "C_ATTENDANCE_SCOPE"
@@ -5899,14 +5899,24 @@
     {
      "param": "date",
      "description": "日期或时间范围关键词: today, this_week, this_month, 或具体日期 yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:54"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:55"
+    },
+    {
+     "param": "endDate",
+     "description": "排班结束日期（含）",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:57"
+    },
+    {
+     "param": "startDate",
+     "description": "排班开始日期（含）",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:56"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:45"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:46"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:63"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:66"
    ]
   },
   "SCHEDULING_RUSH_ORDER_ANALYSIS": {

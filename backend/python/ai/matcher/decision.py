@@ -244,6 +244,8 @@ _MARGIN_CHOICE_DESCRIPTIONS = {
 # router's 32-character preview. Never append legacy DB keywords to these scopes:
 # they can describe a sibling report or an action on the same business object.
 _SHORT_SCOPES = {
+    "QUALITY_DEFECT_QUERY": "查工序质检不良和缺陷，黑湖可按期间分工序统计不良数量",
+    "PROCESS_TASK_ANALYSIS": "分析工序任务进度、完成量和延期风险，黑湖仅查近七天良品量",
     "REPORT_DASHBOARD_OVERVIEW": "全厂经营概况、月度整体表现 Factory performance / andamento della fabbrica",
     "MONTHLY_FINANCIAL_CLOSE": "仅明确要求财务月结复盘、会计期间及财务三表联查时适用",
     "PURCHASE_ORDER_LIST": "列出已有采购单，按下单日期查明细或单数，可看最近几天的前几条。单数是筛选后总数。",
@@ -466,7 +468,8 @@ _LOCAL_SCOPE = {
     "FREE_GIFT_INBOUND": "赠品零成本入库，不产生采购应付",
     "INVENTORY_GAIN_INBOUND": "已审批盘点单的盘盈入库",
     "OPERATION_LOG_QUERY": "查系统操作记录、操作人和操作时间",
-    "PROCESS_TASK_ANALYSIS": "分析工序任务状态、完成情况和延期风险",
+    "PROCESS_TASK_ANALYSIS": _SHORT_SCOPES["PROCESS_TASK_ANALYSIS"],
+    "QUALITY_DEFECT_QUERY": _SHORT_SCOPES["QUALITY_DEFECT_QUERY"],
     "PROCESS_TASK_SUMMARY": "汇总工序任务参与人员与报工情况",
     "PRODUCTION_PLAN_CREATE": "新增生产计划，安排产品生产",
     "PRODUCT_CREATE_FLYWHEEL": "创建新产品并继承工艺",

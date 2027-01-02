@@ -1,6 +1,7 @@
 package com.cretas.aims.ai.tool.impl.scheduling;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.TimeRangeFilter;
 import com.cretas.aims.dto.scheduling.SchedulingPlanDTO;
 import com.cretas.aims.service.SchedulingService;
 import lombok.extern.slf4j.Slf4j;
@@ -52,6 +53,8 @@ public class SchedulingListTool extends AbstractBusinessTool {
         date.put("type", "string");
         date.put("description", "日期或时间范围关键词: today, this_week, this_month, 或具体日期 yyyy-MM-dd");
         properties.put("date", date);
+        properties.put("startDate", TimeRangeFilter.dateProperty("排班开始日期（含）"));
+        properties.put("endDate", TimeRangeFilter.dateProperty("排班结束日期（含）"));
 
         schema.put("properties", properties);
         schema.put("required", Collections.emptyList());
@@ -72,7 +75,14 @@ public class SchedulingListTool extends AbstractBusinessTool {
         LocalDate endDate = LocalDate.now().plusDays(7);
 
         String dateStr = getString(params, "date");
-        if (dateStr != null) {
+        // The dispatcher's normalized dates and the planDate BETWEEN query are both inclusive.
+        if (params.containsKey("startDate") || params.containsKey("endDate") || params.containsKey(TimeRangeFilter.SAID)) {
+            startDate = TimeRangeFilter.parseDate(params.get("startDate"), "startDate");
+            endDate = TimeRangeFilter.parseDate(params.get("endDate"), "endDate");
+            if (startDate == null || endDate == null || startDate.isAfter(endDate)) {
+                throw new IllegalArgumentException("请提供有效的排班起止日期");
+            }
+        } else if (dateStr != null) {
             if (dateStr.equals("今天") || dateStr.equals("today")) {
                 startDate = LocalDate.now();
                 endDate = startDate.plusDays(1);

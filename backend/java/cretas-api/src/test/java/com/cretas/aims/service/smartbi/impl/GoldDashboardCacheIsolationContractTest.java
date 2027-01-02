@@ -18,6 +18,8 @@ import com.cretas.aims.service.smartbi.SmartBIPromptService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,27 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class GoldDashboardCacheIsolationContractTest {
+    @Test
+    void unexpiredDashboardDoesNotCrossMidnightAndOtherCacheTypesKeepTheirTtl() {
+        var cache = mock(SmartBiAnalysisCacheRepository.class);
+        var row = SmartBiAnalysisCache.builder().analysisDate(LocalDate.now().minusDays(1))
+                .expiresAt(LocalDateTime.now().plusMinutes(10)).kpiData("{}").build();
+        when(cache.findByFactoryIdAndCacheKey(eq("F1"), anyString())).thenReturn(Optional.of(row));
+        var service = new SmartBIServiceImpl(null, null, null, null, null, null, null, cache,
+                null, null, null, null, new ObjectMapper());
+        try {
+            assertEquals(Optional.empty(), service.getFromCache("F1", "dashboard:today:price-hidden"));
+            assertEquals(Optional.of("{}"), service.getFromCache("F1", "sales:month"));
+            row.setAnalysisDate(LocalDate.now());
+            org.junit.jupiter.api.Assertions.assertInstanceOf(DashboardResponse.class,
+                    service.getFromCache("F1", "dashboard:today:price-hidden").orElseThrow());
+            row.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+            assertEquals(Optional.empty(), service.getFromCache("F1", "dashboard:today:price-hidden"));
+        } finally {
+            service.shutdownExecutor();
+        }
+    }
+
     @Test
     void sameFactoryAndPeriodKeepsGoldAndOrdinaryDashboardCachesSeparate() {
         String factory = "F_CACHE_CONTRACT";

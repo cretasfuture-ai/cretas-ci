@@ -2,8 +2,8 @@
  "version": 3,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "ae2f1c2d0055566ac9df356a49eb31811d1e20a9",
- "fingerprint": "437179a41602a763fe3f43d259e75443f60a59c436cf9a1b7928a5595be88a69",
+ "source_head": "cddfa6388c16c2de6d7157e02a90e12339d63b80",
+ "fingerprint": "66cb221301bb488894fac8df79c5786c667466b99a380506a674adeca24e5549",
  "purpose": "v3（Steve 口径）：只有缺了必填且无合理默认、或对象确实指不定时才 NEED_CLARIFY，其余按默认执行；老师一致仍只是银标。",
  "rules": [
   {
@@ -48,7 +48,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空，当前句没有给出其中任何字段的值，也没有换任务或取消：继续追问该字段。",
    "source": [
-    "backend/python/ai/matcher/decision.py:683",
+    "backend/python/ai/matcher/decision.py:686",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空、没回答也没换任务 → 继续追问"
@@ -257,7 +257,7 @@
    },
    "sources": {
     "ATTENDANCE_TODAY": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:53"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:55"
     ],
     "ATTENDANCE_STATUS": [
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatusTool.java:52"
@@ -1689,16 +1689,16 @@
     {
      "param": "userId",
      "description": "用户ID，不传则查询当前登录用户",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:63",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:66",
      "default": "见描述"
     }
    ],
    "optional": [],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:53"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:55"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:73"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceTodayTool.java:76"
    ],
    "confusions": [
     "C_ATTENDANCE_SCOPE"
@@ -5907,14 +5907,24 @@
     {
      "param": "date",
      "description": "日期或时间范围关键词: today, this_week, this_month, 或具体日期 yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:54"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:55"
+    },
+    {
+     "param": "endDate",
+     "description": "排班结束日期（含）",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:57"
+    },
+    {
+     "param": "startDate",
+     "description": "排班开始日期（含）",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:56"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:45"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:46"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:63"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/scheduling/SchedulingListTool.java:66"
    ]
   },
   "SCHEDULING_RUSH_ORDER_ANALYSIS": {

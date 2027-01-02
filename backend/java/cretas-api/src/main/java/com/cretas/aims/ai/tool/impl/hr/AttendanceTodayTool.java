@@ -1,12 +1,14 @@
 package com.cretas.aims.ai.tool.impl.hr;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
+import com.cretas.aims.ai.tool.TimeRangeFilter;
 import com.cretas.aims.entity.TimeClockRecord;
 import com.cretas.aims.service.TimeClockService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.util.*;
 
 /**
@@ -53,6 +55,7 @@ public class AttendanceTodayTool extends AbstractBusinessTool {
     public Map<String, Object> getParametersSchema() {
         Map<String, Object> schema = new HashMap<>();
         schema.put("type", "object");
+        schema.put(TimeRangeFilter.MODE, TimeRangeFilter.SINGLE_DAY);
 
         Map<String, Object> properties = new HashMap<>();
 
@@ -77,6 +80,7 @@ public class AttendanceTodayTool extends AbstractBusinessTool {
     @Override
     protected Map<String, Object> doExecute(String factoryId, Map<String, Object> params, Map<String, Object> context) throws Exception {
         // 口径规则 8: 没指定别人的 userId 而给了姓名 → 同名的都列出来 (权限 + 工厂范围见 AttendanceSubject.runByName)
+        String today = LocalDate.now().toString();
         String requestedId = getString(params, "userId");
         if (AttendanceSubject.nameMayDecide(requestedId, context)) {
             Map<String, Object> byName = AttendanceSubject.runByName(getString(params, AttendanceSubject.NAME_PARAM),
@@ -84,6 +88,7 @@ public class AttendanceTodayTool extends AbstractBusinessTool {
                     id -> timeClockService.getTodayRecord(factoryId, id),
                     data -> AttendanceSubject.todaySummary(data));
             if (byName != null) {
+                byName.put(TimeRangeFilter.APPLIED, Map.of("from", today, "to", today));
                 return byName;
             }
         }
@@ -93,7 +98,9 @@ public class AttendanceTodayTool extends AbstractBusinessTool {
         try {
             TimeClockRecord record = timeClockService.getTodayRecord(factoryId, userId);
             log.info("查询今日考勤记录: factoryId={}, userId={}", factoryId, userId);
-            return buildSimpleResult("查询成功", record);
+            Map<String, Object> result = buildSimpleResult("查询成功", record);
+            result.put(TimeRangeFilter.APPLIED, Map.of("from", today, "to", today));
+            return result;
         } catch (Exception e) {
             log.error("查询今日考勤失败: factoryId={}, userId={}", factoryId, userId, e);
             throw e;

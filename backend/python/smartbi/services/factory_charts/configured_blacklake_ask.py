@@ -447,12 +447,13 @@ def production_totals(rows, tr, *, stages: bool, by_product: bool = False, unit_
         if metric == "defect_rate":
             rate = snapshots.defect_rate(good, defects)
             value = f"{rate:.2f}%" if rate is not None else tr("无记录", "no records", "nessuna registrazione")
-            label = tr(f"{label}（{unit}）", f"{label} ({unit})", f"{label} ({unit})")
+            display_unit = blacklake_ask.unit_label(unit, locale)
+            label = tr(f"{label}（{unit}）", f"{label} ({display_unit})", f"{label} ({display_unit})")
         else:
             amount = defects if metric == "defects" else good
-            display_unit = unit
-            if localized_period and locale != "zh-CN":
-                display_unit = "kg" if unit.casefold() == "kg" else blacklake_ask.unit_label(unit, locale, amount == 1)
+            display_unit = blacklake_ask.unit_label(unit, locale, singular=amount == 1)
+            if localized_period and locale != "zh-CN" and unit.casefold() == "kg":
+                display_unit = "kg"
             number = f"{amount.normalize():f}"
             if localized_period and locale == "it-IT":
                 number = number.replace(".", ",")

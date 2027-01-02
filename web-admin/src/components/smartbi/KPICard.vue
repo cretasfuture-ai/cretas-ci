@@ -6,6 +6,7 @@
  */
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { formatPlainNumber } from '@/utils/format-number';
+import CompatIcon from '@/components/compat/CompatIcon.vue';
 
 // CountUp animation helper — eases from 0 to target over duration
 function useCountUp(targetRef: () => number, duration = 800) {
@@ -363,9 +364,9 @@ function handleClick() {
     <div class="kpi-header">
       <div class="kpi-title">
         <span v-if="icon" class="kpi-icon">
-          <el-icon :size="16">
+          <CompatIcon :size="16">
             <component :is="icon" />
-          </el-icon>
+          </CompatIcon>
         </span>
         <span>{{ title }}</span>
       </div>

@@ -4,6 +4,7 @@
  * 圆形百分比徽章，根据分数显示高/中/低可信度
  */
 import { computed } from 'vue'
+import CompatTooltip from '@/components/compat/CompatTooltip.vue'
 
 interface Props {
   score: number
@@ -39,11 +40,11 @@ const tooltipContent = computed(() => {
 </script>
 
 <template>
-  <el-tooltip :content="tooltipContent" placement="top" :raw-content="false">
+  <CompatTooltip :content="tooltipContent" placement="top">
     <span class="confidence-badge" :class="levelClass">
       <span class="badge-score">{{ score }}%</span>
     </span>
-  </el-tooltip>
+  </CompatTooltip>
 </template>
 
 <style scoped>

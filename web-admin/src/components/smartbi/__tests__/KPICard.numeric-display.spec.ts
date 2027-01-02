@@ -5,7 +5,7 @@ import KPICard from '../KPICard.vue';
 
 const mountCard = (props: Record<string, unknown>) => mount(KPICard, {
   props: { title: '成本', ...props },
-  global: { stubs: { 'el-icon': true } },
+  global: { stubs: { CompatIcon: true } },
 });
 
 describe('KPICard numeric display contract', () => {

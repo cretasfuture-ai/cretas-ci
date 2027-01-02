@@ -7,6 +7,7 @@
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
 import echarts from '@/utils/echarts';
 import type { EChartsOption, ECharts } from 'echarts';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
 
 // Types
 export interface GanttTask {
@@ -608,7 +609,7 @@ defineExpose({
         style="width: 100%; height: 100%"
       ></div>
       <div v-if="!loading && tasks.length === 0" class="chart-empty">
-        <el-empty description="暂无任务数据" :image-size="80" />
+        <CompatEmpty description="暂无任务数据" :image-size="80" />
       </div>
     </div>
   </div>

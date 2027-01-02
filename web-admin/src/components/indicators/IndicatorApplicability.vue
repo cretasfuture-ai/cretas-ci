@@ -1,24 +1,24 @@
 <template>
-  <el-card class="indicator-applicability" shadow="never">
+  <UCard class="indicator-applicability">
     <template #header>
-      <div class="applicability-header"><span>指标适用性</span><el-tag v-if="report" :type="overallTag">{{ overallLabel }}</el-tag></div>
+      <div class="applicability-header"><span>指标适用性</span><CompatTag v-if="report" :type="overallTag">{{ overallLabel }}</CompatTag></div>
     </template>
-    <el-skeleton v-if="loading" :rows="3" animated />
-    <el-alert v-else-if="error" type="error" :closable="false" :title="error" />
+    <CompatSkeleton v-if="loading" :rows="3" animated />
+    <CompatAlert v-else-if="error" type="error" :closable="false" :title="error" />
     <template v-else-if="report">
       <p class="basis">{{ report.basis === 'CONFIGURATION_ONLY' ? '基于当前配置，仅说明口径可用性，不代表已有运行数据。' : '基于拟配置资料的预评估。' }}</p>
-      <el-table :data="report.metrics" size="small" empty-text="暂无产品配置">
-        <el-table-column prop="name" label="指标" min-width="190" />
-        <el-table-column label="配置状态" width="130"><template #default="scope"><el-tag :type="tagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</el-tag></template></el-table-column>
-        <el-table-column prop="reason" label="说明" min-width="300" />
-      </el-table>
+      <CompatTable :data="report.metrics" size="small" empty-text="暂无产品配置">
+        <CompatTableColumn prop="name" label="指标" min-width="190" />
+        <CompatTableColumn label="配置状态" width="130"><template #default="scope"><CompatTag :type="tagType(scope.row.status)">{{ statusLabel(scope.row.status) }}</CompatTag></template></CompatTableColumn>
+        <CompatTableColumn prop="reason" label="说明" min-width="300" />
+      </CompatTable>
       <!-- B484: 原来对每个产品重复列出每项指标的配置口径文字, 几十个产品刷满屏。默认只给汇总, 逐产品明细点开才看。 -->
       <p class="summary" data-testid="applicability-summary">{{ summary }}</p>
       <p v-if="missingFacts.length" class="summary">{{ tx('common.bizHub.appl.needMore', { items: missingFacts.join('、') }) }}</p>
       <template v-if="report.products.length">
-        <el-button link type="primary" size="small" data-testid="applicability-toggle" @click="showDetail = !showDetail">
+        <CompatButton link type="primary" size="small" data-testid="applicability-toggle" @click="showDetail = !showDetail">
           {{ showDetail ? tx('common.bizHub.appl.toggleClose') : tx('common.bizHub.appl.toggleOpen', { count: report.products.length }) }}
-        </el-button>
+        </CompatButton>
         <div v-if="showDetail" class="product-notes" data-testid="applicability-detail">
           <div v-for="product in report.products" :key="product.productId" class="product-note">
             <span>{{ product.productName || product.productId }}</span>
@@ -30,13 +30,17 @@
         </div>
       </template>
     </template>
-  </el-card>
+  </UCard>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { i18n } from '@/i18n';
 import { getIndicatorApplicability, type IndicatorApplicabilityReport, type ApplicabilityStatus } from '@/api/indicator';
+import {
+  CompatAlert, CompatButton, CompatSkeleton,
+  CompatTable, CompatTableColumn, CompatTag,
+} from '@/components/compat';
 
 const props = defineProps<{ factoryId: string; providedReport?: IndicatorApplicabilityReport | null; actorKey?: string }>();
 const report = ref<IndicatorApplicabilityReport | null>(props.providedReport?.factoryId === props.factoryId ? props.providedReport : null);

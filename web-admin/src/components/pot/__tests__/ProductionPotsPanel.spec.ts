@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 /**
  * S3-16 锅次面板: 列出本批次的锅 (时长只在时间已确认时显示, 否则「待确认」)、
@@ -44,7 +44,7 @@ describe('锅次面板', () => {
   it('列出锅次: 已确认显示时长, 摄像候选显示待确认; 未分完提示召回按整批', async () => {
     const wrapper = mount(Panel, {
       props: { factoryId: 'F-POT', productionBatchId: 7, batchNumber: 'CLK-W-7', canWrite: true },
-      global: { plugins: [ElementPlus] }, attachTo: document.body,
+      global: { stubs: nuxtPilotStubs }, attachTo: document.body,
     });
     await flushPromises();
     expect(state.get).toHaveBeenCalledWith('/F-POT/production-pots', { params: { productionBatchId: 7 } });
@@ -59,7 +59,7 @@ describe('锅次面板', () => {
   it('录入一锅: 预填下一个锅号, 显示用料还可分 20, 提交带上批次 id', async () => {
     const wrapper = mount(Panel, {
       props: { factoryId: 'F-POT', productionBatchId: 7, batchNumber: 'CLK-W-7', canWrite: true },
-      global: { plugins: [ElementPlus] }, attachTo: document.body,
+      global: { stubs: nuxtPilotStubs }, attachTo: document.body,
     });
     await flushPromises();
     await wrapper.find('[data-testid="pot-add"]').trigger('click');

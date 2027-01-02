@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
-import ElementPlus from 'element-plus';
 import { afterEach, expect, it } from 'vitest';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { i18n, loadLocaleModule } from '@/i18n';
 import AttachmentUploadButton from '@/components/attachment/AttachmentUploadButton.vue';
 import PotTracePanel from '@/components/pot/PotTracePanel.vue';
@@ -14,7 +14,7 @@ it.each([
 ])('renders production detail controls in %s', async (locale, add, heading, empty) => {
   await loadLocaleModule('traceability');
   i18n.global.locale.value = locale;
-  const global = { plugins: [ElementPlus] };
+  const global = { stubs: nuxtPilotStubs };
   const upload = mount(AttachmentUploadButton, {
     global, props: { entityType: 'PRODUCTION_BATCH', entityId: '42' },
   });

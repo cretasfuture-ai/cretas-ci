@@ -21,12 +21,12 @@ import GlobalAiControl from '../GlobalAiControl.vue';
 
 const stubs = {
   teleport: true,
-  'el-button': { props: ['disabled', 'loading'], emits: ['click'], template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' },
-  'el-dialog': { props: ['modelValue'], template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>' },
-  'el-input': { props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' },
-  'el-checkbox': { props: ['modelValue', 'disabled'], emits: ['update:modelValue'], template: '<label><input type="checkbox" :checked="modelValue" :disabled="disabled" @change="$emit(\'update:modelValue\', $event.target.checked)"/><slot/></label>' },
-  'el-popover': { template: '<div><slot name="reference"/><slot/></div>' },
-  'el-alert': { props: ['title'], template: '<div role="alert">{{title}}</div>' },
+  CompatButton: { props: ['disabled', 'loading'], emits: ['click'], template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>' },
+  CompatDialog: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>' },
+  CompatInput: { props: ['modelValue'], emits: ['update:modelValue'], template: '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' },
+  CompatCheckbox: { props: ['modelValue', 'disabled'], emits: ['update:modelValue'], template: '<label><input type="checkbox" :checked="modelValue" :disabled="disabled" @change="$emit(\'update:modelValue\', $event.target.checked)"/><slot/></label>' },
+  CompatPopover: { template: '<div><slot name="reference"/><slot/></div>' },
+  CompatAlert: { props: ['title'], template: '<div role="alert">{{title}}</div>' },
 };
 function create(ready = true) { return mount(GlobalAiControl, { props: { bootstrapReady: ready }, global: { stubs } }); }
 beforeEach(() => {

@@ -6,6 +6,7 @@
 import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
 import echarts from '@/utils/echarts';
 import type { EChartsOption, ECharts } from 'echarts';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
 
 // Types
 export interface HeatmapDataPoint {
@@ -396,7 +397,7 @@ defineExpose({
     <div class="chart-wrapper" :style="{ position: 'relative', width: '100%', height: height + 'px' }">
       <div ref="chartRef" role="img" :aria-label="title || '热力图'" style="width: 100%; height: 100%"></div>
       <div v-if="!loading && data.length === 0" class="chart-empty">
-        <el-empty description="暂无数据" :image-size="80" />
+        <CompatEmpty description="暂无数据" :image-size="80" />
       </div>
     </div>
   </div>

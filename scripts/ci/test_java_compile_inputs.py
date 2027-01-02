@@ -1,6 +1,7 @@
 """Exercise the producer's actual sparse checkout against a full test checkout."""
 from pathlib import Path
 import runpy
+import shutil
 import subprocess
 
 import pytest
@@ -76,3 +77,41 @@ def test_worker_checks_before_restore(name):
     assert '[[ "$COMPILED_JDK" == "$(javac -version)" ]] &&' in script
     assert script.index("verify-tree") < script.index('restore "') < script.index("CI_VERIFIED_CLASSES=1")
     assert 'restore "$RUNNER_TEMP/java-classes/classes.zip" "$BYTECODE_DIGEST"' in script
+
+
+@pytest.mark.parametrize("shard,runner,restored,exit_code,publish", [
+    (0, "github-hosted", False, 0, True),
+    (0, "github-hosted", False, 7, False),
+    (0, "github-hosted", True, 0, False),
+    (1, "github-hosted", False, 0, False),
+    (0, "self-hosted", False, 0, False),
+])
+def test_pg_local_compile_for_migration(tmp_path, shard, runner, restored, exit_code, publish):
+    steps = JOBS["postgres-reversal-concurrency-shard"]["steps"]
+    pg, migration = steps[-2:]
+    assert migration["if"] == "${{ matrix.shard == 0 }}"
+    assert "test-activity-events-migration.sh" in migration["run"]
+    script = pg["run"].replace("${{ matrix.shard }}", str(shard)).replace("${{ runner.environment }}", runner)
+    # Exercise the actual step with the DB/Maven subprocess stubbed, including set -e.
+    setup = """
+GITHUB_WORKSPACE=$PWD RUNNER_TEMP=$PWD GITHUB_ENV=$PWD/exports
+CI_VERIFIED_CLASSES=$1
+result=$2
+python3() { echo ExampleTest; }
+bash() {
+    case "$1" in
+        */resolve-maven.sh) echo mvn ;;
+        */run-with-test-postgres.sh) echo "$@" > invocation; return "$result" ;;
+        *) exit 99 ;;
+    esac
+}
+"""
+    # Resolve PATH explicitly on Windows so CreateProcess doesn't pick the WSL launcher.
+    shell = shutil.which("bash")
+    assert shell
+    proc = subprocess.run([shell, "-c", setup + script, "pg", str(int(restored)), str(exit_code)], cwd=tmp_path)
+    assert proc.returncode == exit_code
+    expected = "process-resources resources:testResources surefire:test" if restored else "test"
+    assert f"mvn -B {expected} -Dtest=ExampleTest" in (tmp_path / "invocation").read_text()
+    output = tmp_path / "exports"
+    assert (output.read_text().strip() if output.exists() else "") == ("CI_VERIFIED_CLASSES=1" if publish else "")

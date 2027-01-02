@@ -671,6 +671,12 @@ jobs:
             -Dtest="$TESTS" \
             -Dspring.profiles.active=test \
             -DargLine="-XX:+EnableDynamicAgentLoading -Xshare:off -Xmx${CRETAS_JAVA_FORK_XMX:-3g} -Xlog:gc:file=$gc_log:uptime:filecount=0"
+          # A hosted fallback just completed a full Maven test on this checkout.
+          # The next step uses a fresh DB but the same classes, JDK and workspace.
+          if [[ '${{ matrix.shard }}' == 0 && '${{ runner.environment }}' == github-hosted && "${goals[0]}" == test ]]; then
+            echo "CI_VERIFIED_CLASSES=1" >> "$GITHUB_ENV"
+            echo "ACTIVITY_COMPILE_SOURCE=local-maven"
+          fi
 
       - name: Prove activity event migration and committed JDBC writes
         if: ${{ matrix.shard == 0 }}

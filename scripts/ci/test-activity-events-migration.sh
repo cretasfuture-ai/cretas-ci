@@ -36,7 +36,14 @@ if [ "${ACTIVITY_SKIP_MAVEN:-0}" = 1 ]; then
 else
   (
     cd "$project_root/backend/java/cretas-api"
-    mvn -q test -Dtest=ActivityEventPostgresContractTest
+    # PG shard 0 already verified and restored the same tree and JDK. Keep the
+    # separate database and JDBC test, without compiling the project a second time.
+    goals=(test)
+    if [[ "${CI_VERIFIED_CLASSES:-}" == 1 && -f target/test-classes/com/cretas/aims/audit/activity/ActivityEventPostgresContractTest.class ]]; then
+      goals=(process-resources resources:testResources surefire:test)
+      echo 'ACTIVITY_COMPILE=verified'
+    fi
+    mvn -q "${goals[@]}" -Dtest=ActivityEventPostgresContractTest
   )
   echo 'ACTIVITY_MIGRATION=passed rows=2 indexes=7 jdbc=committed'
 fi

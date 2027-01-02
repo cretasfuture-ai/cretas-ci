@@ -23,11 +23,20 @@ from typing import Dict, List, Optional, Tuple
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from aliyun_switch import decision_cloud_enabled, require_aliyun_script  # noqa: E402
+from aliyun_switch import aliyun_enabled, decision_cloud_enabled  # noqa: E402
 
-if __name__ == "__main__" and sys.argv[1:] != ["--local-only"]:
-    if sys.argv[1:] not in (["--decision-only"], ["--scheduled"]) or not decision_cloud_enabled():
-        require_aliyun_script()
+
+def _skip_disabled(*, decision_only=False) -> bool:
+    if not aliyun_enabled() or (decision_only and not decision_cloud_enabled()):
+        print("[probe] skipped Aliyun registry: Aliyun LLM probes disabled")
+        return True
+    return False
+
+
+if __name__ == "__main__" and sys.argv[1:] != ["--local-only"] and _skip_disabled(
+    decision_only=sys.argv[1:] in (["--decision-only"], ["--scheduled"])
+):
+    raise SystemExit(0)
 
 import httpx  # noqa: E402
 from common.llm_probe import decision_pairs, audit_pairs, reserve, log_response
@@ -146,6 +155,8 @@ async def _probe(client: httpx.AsyncClient, account: str, model: str,
 
 
 async def audit_registry() -> int:
+    if _skip_disabled(decision_only=True):
+        return 0
     pairs = audit_pairs()
     measured = 0
     failed = False
@@ -216,9 +227,10 @@ async def probe_local() -> int:
 
 
 def main(account: Optional[str] = None, *, decision_only=False) -> int:
-    if not decision_only:
-        require_aliyun_script()
-    pairs = [pair for pair in r._SAFE_MODELS if account is None or pair[0] == account]
+    if _skip_disabled(decision_only=decision_only):
+        return 0
+    pairs = [pair for pair in r._SAFE_MODELS if pair[0] not in r._PAID_ACCOUNTS
+             and (account is None or pair[0] == account)]
     missing_a = account in (None, "aliyun_a_vl") and not r._provider_config("aliyun_a_vl")[1].strip()
     if decision_only:
         pairs = decision_pairs(pairs)

@@ -59,7 +59,8 @@ async def test_sop_scan_uses_only_registered_ac_vision(
     monkeypatch.setattr(llm_router, "_paid_generative_enabled", lambda _: True)
     pool = llm_router._vl_pool()
     assert pool == ([PAID, VISION_A, VISION_C] if eligible else [PAID])
-    monkeypatch.setitem(llm_router.SLOT_MODELS, llm_router.SLOT.VL, pool)
+    # Restore the override itself, not a paid snapshot computed during this opt-in.
+    monkeypatch.setitem(llm_router.SLOT_MODELS.overrides, (True, llm_router.SLOT.VL), pool)
     monkeypatch.setattr(llm_router, "_provider_config", lambda account: (f"https://{account}.invalid", "fixture"))
     monkeypatch.setattr(llm_router, "_refuse_reason", lambda *_: None)
     calls = []

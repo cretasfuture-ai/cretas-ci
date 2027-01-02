@@ -673,7 +673,9 @@ def _vl_pool() -> List[Tuple[str, str]]:
     选不出来就返回空池(明确失败), ⛔ 不猜、⛔ 不降级。
     """
     _validate_free_quota_chain("LLM_VL_CHAIN", _VL_CHAIN)
-    usable = [p for p in _VL_CHAIN if p in _VISION_VERIFIED and p[0] not in _DISABLED_ACCOUNTS
+    # An explicitly configured vision endpoint is distinct from the text-only Canada default.
+    usable = [p for p in _VL_CHAIN if (p in _VISION_VERIFIED or p == _LOCAL_QWEN4_PAIR)
+              and p[0] not in _DISABLED_ACCOUNTS
               and not is_paid_denied(p[1])
               and (p[0] not in _PAID_ACCOUNTS or _paid_generative_enabled(p[0]))]
     if usable:
@@ -1159,7 +1161,6 @@ def _refuse_reason(account: str, model: str,
         from common.stage_decision import requested, enabled
         if requested() and (not enabled() or pair != ("aliyun_c_vl", "glm-5.4")):
             return "stage_decision_refused"
-        disabled = account in _DISABLED_ACCOUNTS
     if account.startswith("aliyun"):
         if disabled:
             return "provider_disabled"
@@ -2126,7 +2127,7 @@ def _aurora_fallback_enabled() -> bool:
 
 
 def _aurora_fallback_slot(slot: SLOT) -> bool:
-    return slot in _LOCAL_FIRST_SLOTS or slot is SLOT.REVIEW
+    return slot not in (SLOT.VL, SLOT.WAREHOUSE_VL)
 
 
 def _aurora_fallback_pair() -> Optional[Tuple[str, str]]:
@@ -2158,9 +2159,45 @@ def _aurora_pair():
     return None
 
 
+def local_qwen4_configured() -> bool:
+    return _LOCAL_QWEN4_PAIR in (_LOCAL_PAIR, _LOCAL_27B_PAIR) or any(
+        os.getenv(key, "").strip() == _LOCAL_QWEN4_PAIR[1]
+        for key in ("LLM_LOCAL_CANADA_MODEL", "LLM_LOCAL_27B_MODEL")
+    )
+
+
+def _local_first_chain(slot: SLOT, entries: List[Tuple[str, str]]) -> List[Tuple[str, str]]:
+    """Default policy. Never infer vision support from a text model setting."""
+    vision = slot in (SLOT.VL, SLOT.WAREHOUSE_VL)
+    local = []
+    if vision:
+        if _LOCAL_QWEN4_PAIR in _VL_CHAIN:
+            local.append(_LOCAL_QWEN4_PAIR)
+    else:
+        if local_qwen4_configured() or slot is SLOT.DECISION:
+            local.append(_LOCAL_QWEN4_PAIR)
+        elif _requires_27b(slot):
+            local.extend(p for p in _Q1_LOCAL_27B if "27b" in p[1].lower())
+        else:
+            if slot is SLOT.REVIEW:
+                local.extend(_Q1_LOCAL_27B)
+            local.append(_LOCAL_PAIR)
+        aurora = _aurora_fallback_pair()
+        if not aurora and _requires_27b(slot) and not _aurora_quiet_hours():
+            aurora = _aurora_pair()
+        if aurora:
+            local.append(aurora)
+
+    # Use GPT-5.4 mini for strict JSON and decision generation in the default policy.
+    paid = [p for p in entries if p[0] in _PAID_ACCOUNTS and _paid_generative_enabled(p[0])
+            and (not vision or p in _VISION_VERIFIED)]
+    paid = [("openai", "gpt-5.4-mini") if p == _OPENAI_LOGPROB_PAIR else p for p in paid]
+    paid.sort(key=lambda p: p[0] != "openai")
+    return _dedup_chain([p for p in local if not _account_disabled(p[0])] + paid)
+
+
 def _build_chain(slot: SLOT) -> List[Tuple[str, str]]:
-    """一个槽的最终链 = 阿里云 + 本地的基础链(排序见 `_sort_base_entries`) → 本地优先的槽把本地挪到链头
-    → 付费两家(仅可选启用时)追加在最后。2026-11-12 Steve 定的格局, 见 `_PAID_ACCOUNTS` / `_LOCAL_FIRST_SLOTS`。"""
+    """Resolve the local-first default or the separately opted-in Aliyun policy."""
     entries = list(_SLOT_POOLS[slot])
     if slot not in _NO_TEXT_TAIL_SLOTS:
         entries += _TEXT_TAIL
@@ -2168,38 +2205,9 @@ def _build_chain(slot: SLOT) -> List[Tuple[str, str]]:
         p for p in entries if not _account_disabled(p[0], slot.value)
         and (p not in _QWEN4_35B_PAIRS or _is_qwen4_text_fallback(slot.value, p))
     ]
-    aurora_fb = _aurora_fallback_pair() if _aurora_fallback_slot(slot) else None
     if not _cloud_enabled(slot.value):
-        if slot in (SLOT.VL, SLOT.WAREHOUSE_VL):
-            return _dedup_chain([
-                p for p in entries
-                if p[0] in _PAID_ACCOUNTS and _paid_generative_enabled(p[0]) and p in _VISION_VERIFIED
-            ])
-        paid_extra = [p for p in entries if p[0] in _PAID_ACCOUNTS and _paid_generative_enabled(p[0])]
-        openai_extra = [p for p in paid_extra if p[0] == "openai"]
-        other_extra = [p for p in paid_extra if p[0] != "openai"]
-        ordered_paid = openai_extra + other_extra
-        if _requires_27b(slot):
-            pairs = [p for p in _Q1_LOCAL_27B if "27b" in p[1].lower()]
-            if not pairs and _LOCAL_PAIR == _LOCAL_QWEN4_PAIR:
-                pairs = [_LOCAL_QWEN4_PAIR]
-            aurora = _aurora_pair()
-            if aurora and (aurora_fb is not None or not _aurora_quiet_hours()):
-                pairs.append(aurora)
-            return _dedup_chain([p for p in pairs if not _account_disabled(p[0])] + ordered_paid)
-        if slot is SLOT.DECISION:
-            chain = [_LOCAL_QWEN4_PAIR]
-            if aurora_fb is not None:
-                chain.append(aurora_fb)
-            return _dedup_chain(chain + ordered_paid)
-        # Review joins the 27B slots only while base generation is local.
-        large = slot is SLOT.REVIEW  # EXTRACTION 不带 27B: 见 _SLOT_POOLS 里 B803 的说明
-        local = (_Q1_LOCAL_27B if large else []) + [_LOCAL_PAIR]
-        if aurora_fb is not None:
-            local.append(aurora_fb)
-        return _dedup_chain([p for p in local if not _account_disabled(p[0])]
-                            + [p for p in entries if p[0] not in _PAID_ACCOUNTS]
-                            + ordered_paid)
+        return _local_first_chain(slot, entries)
+    aurora_fb = _aurora_fallback_pair() if _aurora_fallback_slot(slot) else None
     paid = [p for p in entries if p[0] in _PAID_ACCOUNTS]
     base = [p for p in entries if p[0] not in _PAID_ACCOUNTS]
     # 2026-11-25 (B467): 免费额度模型按池里写的顺序排在前面, 不按到期日重排 —— 同一型号先 A 后 C,
@@ -3627,7 +3635,7 @@ def is_vision_request(slot: SLOT, messages: List[Any]) -> bool:
 
 def _check_request_policy(slot: SLOT, payload: Dict[str, Any], chain: Optional[List[str]]) -> None:
     visual = is_vision_request(slot, payload.get("messages") or [])
-    if visual and not (slot in (SLOT.VL, SLOT.WAREHOUSE_VL) and any(_paid_generative_enabled(a) for a in _PAID_ACCOUNTS)):
+    if visual and not (slot in (SLOT.VL, SLOT.WAREHOUSE_VL) and _build_chain(slot)):
         require_aliyun()
     if chain and all(_account_disabled(account, slot.value) for account in chain):
         raise LLMChainExhausted(slot.value, [f"{account}: provider_disabled" for account in chain])
@@ -3674,16 +3682,16 @@ def _request_chain(slot, level_chain, *, validated_decision=False):
     from common.stage_decision import requested, enabled
     if slot is SLOT.DECISION and requested():
         return ([("aliyun_c_vl", "glm-5.4")]
-                if enabled() and _CHOICE_PAIR.get() == ("aliyun_c_vl", "glm-5.4") else [])
-    if slot is SLOT.DECISION and _LOCAL_SHADOW_LOGPROBS.get() and _CHOICE_PAIR.get() is not None:
-        return [_CHOICE_PAIR.get()]
-    if slot is SLOT.DECISION and level_chain is None and _CHOICE_PAIR.get() is not None:
-        return [_CHOICE_PAIR.get()]
+                if decision_cloud_enabled() and enabled() and _CHOICE_PAIR.get() == ("aliyun_c_vl", "glm-5.4") else [])
+    choice = _CHOICE_PAIR.get()
+    if slot is SLOT.DECISION and choice is not None and (_LOCAL_SHADOW_LOGPROBS.get() or level_chain is None):
+        return [] if _account_disabled(choice[0], slot.value) else [choice]
     if _requires_27b(slot):
         # Level pools may still name 8B. Rotate only local 27B/Aurora pairs, never paid fallbacks.
         pairs = _build_chain(slot)
         if (
             not _aurora_fallback_enabled()
+            and not local_qwen4_configured()
             and len(pairs) >= 2
             and pairs[0][0] == _LOCAL_ACCOUNT
             and pairs[1][0] == _AURORA_ACCOUNT
@@ -3801,6 +3809,10 @@ async def _call_chain_attempts(
         slot_chain = [(ac, m) for (ac, m) in slot_chain if ac in chain]
         if ordered_accounts:
             slot_chain.sort(key=lambda pair: chain.index(pair[0]))
+    if slot is SLOT.DECISION and not decision_cloud_enabled() and payload.get("logprobs"):
+        # GPT-5.4 chat cannot return token scores. On local exhaustion the matcher
+        # falls back to Luna Decisions. Preserve explicitly pinned scoring models.
+        slot_chain = [p for p in slot_chain if p[0] not in _PAID_ACCOUNTS or p in _LOGPROB_VERIFIED]
     if free_decision_logprobs_only and _cloud_enabled(slot.value):
         if _ACTION_LOGPROB_CONTEXT.get():
             pool = _action_logprob_chain()
@@ -4622,6 +4634,8 @@ def _choice_request(state, choices, name, *, compact=False):
 
 def _glm_accounts():
     from common.stage_decision import requested, enabled
+    if not decision_cloud_enabled():
+        return []
     if requested():
         return (["aliyun_c_vl"] if enabled() and "aliyun_c_vl" not in _DISABLED_ACCOUNTS
                 and all((v or "").strip() for v in _provider_config("aliyun_c_vl")) else [])
@@ -4634,8 +4648,8 @@ def _glm_accounts():
 def local_decision_logprobs():
     """Only the verified local decision endpoint supports native token scores."""
     from common.ai_level_context import configured_chain
-    return (not decision_cloud_enabled() and _LOCAL_PAIR == _LOCAL_QWEN4_PAIR
-            and _LOCAL_PAIR in _LOGPROB_VERIFIED and configured_chain("decision") is None)
+    return (not decision_cloud_enabled() and local_qwen4_configured()
+            and _LOCAL_QWEN4_PAIR in _LOGPROB_VERIFIED and configured_chain("decision") is None)
 
 
 async def local_choice(state, choices, *, name, timeout):

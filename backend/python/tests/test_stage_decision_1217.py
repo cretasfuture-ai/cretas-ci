@@ -23,7 +23,7 @@ def stage_env(monkeypatch, tmp_path, aliyun_enabled_offline):
     monkeypatch.setenv('STAGE_DECISION_PROVIDER', 'aliyun_c_vl/glm-5.4')
     monkeypatch.setenv('STAGE_DECISION_COUNTER', str(tmp_path / 'counter.db'))
     monkeypatch.setenv('AI_DECISION_GLM_ENABLED', '1')
-    monkeypatch.setenv('LLM_ALIYUN_DECISION_ENABLED', '0')
+    monkeypatch.setenv('LLM_ALIYUN_DECISION_ENABLED', '1')
     monkeypatch.setenv('LLM_ALIYUN_C_API_KEY', 'mock')
     return tmp_path / 'counter.db'
 

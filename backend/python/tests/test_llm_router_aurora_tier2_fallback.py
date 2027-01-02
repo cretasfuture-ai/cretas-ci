@@ -31,11 +31,11 @@ LOCAL_FIRST_SEVEN = (
     SLOT.SIMPLE_TEXT,
 )
 EXPECTED_OPENAI = {
-    SLOT.DECISION: ("openai", "gpt-4.1-mini"),
+    SLOT.DECISION: ("openai", "gpt-5.4-mini"),
     SLOT.CHAT: ("openai", "gpt-5.4-nano"),
     SLOT.INSIGHTS: ("openai", "gpt-5.4-mini"),
-    SLOT.CHART: ("openai", "gpt-4.1-mini"),
-    SLOT.MAPPER: ("openai", "gpt-4.1-mini"),
+    SLOT.CHART: ("openai", "gpt-5.4-mini"),
+    SLOT.MAPPER: ("openai", "gpt-5.4-mini"),
     SLOT.EXTRACTION: ("openai", "gpt-5.4-nano"),
     SLOT.SIMPLE_TEXT: ("openai", "gpt-5.4-nano"),
     SLOT.REVIEW: ("openai", "gpt-5.4-mini"),
@@ -160,7 +160,9 @@ def test_three_tier_chain_across_all_local_first_slots_and_action_logprobs(monke
     for slot_orig in LOCAL_FIRST_SEVEN:
         slot = mod.SLOT(slot_orig.value)
         chain = mod._build_chain(slot)
-        assert chain[:3] == [CANADA_QWEN4, AURORA_GEMMA4, EXPECTED_OPENAI[slot_orig]], f"{slot.value} cloud={cloud}: {chain}"
+        expected = (OPENAI_LOGPROB if cloud and slot_orig in (SLOT.DECISION, SLOT.CHART, SLOT.MAPPER)
+                    else EXPECTED_OPENAI[slot_orig])
+        assert chain[:3] == [CANADA_QWEN4, AURORA_GEMMA4, expected], f"{slot.value} cloud={cloud}: {chain}"
         assert mod._slot_refuse_reason(slot, *AURORA_GEMMA4) is None
 
     # REVIEW is also allowed and gets Aurora right after local_canada.

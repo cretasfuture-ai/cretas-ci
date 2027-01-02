@@ -140,6 +140,7 @@ async def test_request_purpose_order_and_deadline_match_base(monkeypatch, writes
 
 
 def test_router_flag_off_matches_base(monkeypatch):
+    monkeypatch.setenv('LLM_ALIYUN_DECISION_ENABLED', '1')
     path = 'backend/python/common/llm_router.py'
     monkeypatch.setenv('AI_DECISION_GLM_ENABLED', '1')
     monkeypatch.setattr(router, '_provider_config', lambda account: ('https://example.invalid', 'mock'))
@@ -154,6 +155,7 @@ def test_router_flag_off_matches_base(monkeypatch):
 
 @pytest.mark.parametrize('account', ['aliyun_a_vl', 'aliyun_c_vl'])
 def test_glm_decision_guard_flag_off_matches_base(monkeypatch, account):
+    monkeypatch.setenv('LLM_ALIYUN_DECISION_ENABLED', '1')
     monkeypatch.setattr(router, 'glm_choice_enabled', lambda: True)
     old = base_function(router, 'backend/python/common/llm_router.py', '_refuse_reason')
     pair = (account, 'glm-5.4')

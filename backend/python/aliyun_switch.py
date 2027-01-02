@@ -8,8 +8,8 @@ def aliyun_enabled() -> bool:
 
 
 def decision_cloud_enabled() -> bool:
-    """Independent of base generation. Only decision calls use the main routing policy."""
-    return os.environ.get("LLM_ALIYUN_DECISION_ENABLED") != "0"
+    """Aliyun decisions require their own explicit grant, independent of generation."""
+    return os.environ.get("LLM_ALIYUN_DECISION_ENABLED") == "1"
 
 
 def glm_choice_enabled() -> bool:

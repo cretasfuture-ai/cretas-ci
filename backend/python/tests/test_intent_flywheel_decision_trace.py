@@ -42,6 +42,8 @@ class _Pool:
 
 
 def _app(monkeypatch, outage=False, rows=None, matcher=None):
+    # This legacy trace fixture returns token logprobs, not a local choice distribution.
+    monkeypatch.setenv("LLM_ALIYUN_DECISION_ENABLED", "1")
     async def embedding(_query):
         return [0.0] * 768
     monkeypatch.setattr(candidates, 'get_embedding_cached', embedding)

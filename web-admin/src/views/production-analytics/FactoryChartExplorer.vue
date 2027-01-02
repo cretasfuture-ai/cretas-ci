@@ -617,8 +617,8 @@ function invalidate() {
   return ++revision;
 }
 
-async function runQuery(next: FactoryChartSpec, result?: ExplorerQueryData | null) {
-  const id = invalidate();
+async function runQuery(next: FactoryChartSpec, result?: ExplorerQueryData | null, existingId?: number) {
+  const id = existingId ?? invalidate();
   spec.value = next;
   writeSpecToLocation(next);
   try {
@@ -672,7 +672,7 @@ async function loadCatalog(dataset?: string, restore?: FactoryChartSpec, preload
     const reusable = preloadedResult?.status === 'ok' && preloadedResult.resolvedSpec?.dataset === available.dataset
       ? preloadedResult
       : undefined;
-    await runQuery(sanitizeSpecForCatalog(candidate, available), reusable);
+    await runQuery(sanitizeSpecForCatalog(candidate, available), reusable, id);
   } catch (error) {
     if (id === revision) failure.value = errorMessage(error);
   } finally {
@@ -972,7 +972,7 @@ async function edit(presetPrompt?: string) {
     draftStage.value = draftStage.value >= 3 ? 3 : draftStage.value + 1;
   }, 900);
 
-  const id = revision;
+  let activeRev = revision;
   try {
     const data = unwrap(await aiEditFactoryExplorer({
       factoryId: props.factoryId,
@@ -982,7 +982,7 @@ async function edit(presetPrompt?: string) {
       history: recentHistory,
       viewOptions: currentViewOptions(),
     }));
-    if (id !== revision) return;
+    if (activeRev !== revision) return;
     if (data.unsupportedReason) {
       appendAssistantTurn(data.unsupportedReason, { unsupported: true });
       return;
@@ -1012,9 +1012,9 @@ async function edit(presetPrompt?: string) {
 
     if (hasSpecPatch) {
       const pending = change(data.patch, data.result);
-      const editId = revision;
+      activeRev = revision;
       await pending;
-      if (editId !== revision || !spec.value) return;
+      if (activeRev !== revision || !spec.value) return;
       changed = diffChangedControls(prevSnapshot, spec.value);
       specDiffs = catalog.value ? describeSpecDiff(prevSnapshot, spec.value, catalog.value, locale.value) : [];
       if (prevSnapshot.dataset !== spec.value.dataset) {
@@ -1050,9 +1050,9 @@ async function edit(presetPrompt?: string) {
       pulseTimer = setTimeout(() => { highlightedControls.value = []; }, 2200);
     }
   } catch (error) {
-    if (id === revision) appendAssistantTurn(errorMessage(error), { unsupported: true });
+    if (activeRev === revision) appendAssistantTurn(errorMessage(error), { unsupported: true });
   } finally {
-    if (id === revision) {
+    if (activeRev === revision) {
       stopDraftStages();
       editing.value = false;
     }

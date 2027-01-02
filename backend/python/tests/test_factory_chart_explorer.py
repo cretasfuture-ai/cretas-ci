@@ -1064,7 +1064,7 @@ async def test_ai_history_cap_answer_mode_and_view_patch(deps):
     )
     assert ans2["focusKey"] is None
 
-    # Visual-only edit succeeds with empty patch and strips unknown/invalid keys
+    # Visual-only edit coerces chartType when percentStack/horizontal requires it, and strips unknown/invalid keys
     deps.llm.return_value = json.dumps({
         "mode": "edit",
         "patch": {},
@@ -1081,7 +1081,7 @@ async def test_ai_history_cap_answer_mode_and_view_patch(deps):
         "unsupportedReason": None,
     })
     vis = await ai.ai_edit_chart_spec(spec("good_qty", dataset=REPORT, x="product"), "horizontal", c, "en-US")
-    assert vis["mode"] == "edit" and vis["patch"] == {} and vis["unsupportedReason"] is None
+    assert vis["mode"] == "edit" and vis["patch"] == {"chartType": "stacked_bar"} and vis["unsupportedReason"] is None
     assert vis["viewPatch"] == {
         "horizontal": True,
         "showDataLabels": True,
@@ -1089,6 +1089,20 @@ async def test_ai_history_cap_answer_mode_and_view_patch(deps):
         "targetLine": 10000.0,
         "targetLabel": "目标线",
     }
+
+    # Horizontal viewPatch on single-metric combo coerces chartType to bar
+    deps.llm.return_value = json.dumps({
+        "mode": "edit",
+        "patch": {},
+        "viewPatch": {"horizontal": True, "showDataLabels": True},
+        "summary": "Horizontal bar",
+        "unsupportedReason": None,
+    })
+    h_combo = await ai.ai_edit_chart_spec(
+        spec("good_qty", dataset=REPORT, x="product", chartType="combo"), "horizontal", c, "en-US"
+    )
+    assert h_combo["patch"] == {"chartType": "bar"}
+    assert h_combo["unsupportedReason"] is None
 
     # Combined spec patch + viewPatch
     deps.llm.return_value = json.dumps({
@@ -1117,7 +1131,6 @@ async def test_ai_cross_dataset_switch_and_authorization(deps):
         "mode": "edit",
         "patch": {
             "dataset": COST,
-            "chartType": "stacked_bar",
             "seriesBy": "cost_component",
             "y": [{"metric": "total_cost"}],
         },
@@ -1130,6 +1143,7 @@ async def test_ai_cross_dataset_switch_and_authorization(deps):
     )
     assert switched["unsupportedReason"] is None
     assert switched["patch"]["dataset"] == COST
+    assert switched["patch"]["chartType"] == "stacked_bar"
     assert switched["patch"]["filters"]["processNames"] == []
     assert switched["viewPatch"] == {"percentStack": True}
 

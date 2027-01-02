@@ -399,6 +399,57 @@ def parse_shortlist(raw: str, visible_codes: set, size: int = 8) -> Optional[Lis
     return out[:size]
 
 
+# Model-neutral descriptions for local inference. These are candidate metadata,
+# never predicates over the user text. Keep the catalog and retrieval unchanged.
+_LOCAL_SCOPE = {
+    "REPORT_INVENTORY": "库存总览、总货值、库龄分析和周转情况",
+    "REPORT_FINISHED_GOODS_STOCK": "成品仓现有、可用、冻结的成品数量",
+    "MATERIAL_BATCH_QUERY": "查原辅料及包装材料余量、库存批次或原料货值排名",
+    "MATERIAL_LOW_STOCK_ALERT": "列出低于安全存量的原料",
+    "MATERIAL_EXPIRING_ALERT": "按保质期查未来将过期的原料批次",
+    "QUALITY_STATS": "按日期或期间汇总全厂质检结果、合格率和问题数",
+    "QUALITY_CHECK_SUMMARY": "必须指定批次号，汇总该批次全部质检记录和通过率",
+    "REPORT_QUALITY": "质量趋势、缺陷分析和质量管理报表",
+    "REPORT_SALES_MARGIN_SUMMARY": "全厂或渠道汇总发货或订单收入、成本、毛利、毛利率",
+    "SKU_GROSS_MARGIN": "指定商品、逐个产品、SKU毛利排名或目录价理论毛利",
+    "REPORT_PRODUCTION": "统计期间产量、报工或完工批次",
+    "PRODUCTION_PROGRESS_DASHBOARD": "当日生产进度与完工情况",
+    "TRACE_BATCH": "批次基本信息、生产日期、质检状态、记录数量，或按销售单追溯",
+    "BATCH_FULL_TRACE": "完整追溯批次原料来源、供应商、出货去向和受影响客户",
+    "TRACE_FULL": "全流程溯源链条，含加工环节和质检记录",
+}
+
+
+def _local_labels(opts):
+    labels = []
+    for row in opts:
+        code = row["intent_code"]
+        name = row.get("intent_name") or code
+        scope = _LOCAL_SCOPE.get(code) or _ORDER_OPTION_DESCRIPTIONS.get(code) or _CHOICE_OPTION_DESCRIPTIONS.get(code)
+        if scope:
+            labels.append(f"{name}：{scope}")
+        else:
+            labels.append(intent_text(row)[:60].rstrip("："))
+    # Different tools can share a translated label. Preserve their identifiers.
+    return [f"{r['intent_code']}：{label}" if labels.count(label) > 1 else label
+            for r, label in zip(opts, labels)]
+
+
+def _local_choice_state(query, role, history):
+    return f"{role_line(role)}\n{history_block(history)}用户说：{query}\n{INSTR}"
+
+
+def _local_letter_messages(state, choices):
+    lines = "\n".join(f"{letter}. {label}" for letter, label in choices)
+    # Select one layout per deployment after paired evaluation. Moving the
+    # same labels can change the first-token bias of different local models.
+    if os.environ.get("AI_LOCAL_COMPACT_CHOICE") == "options_first":
+        prompt = f"可选功能：\n{lines}\n\n{state}\n只输出一个选项字母。"
+    else:
+        prompt = f"{state}\n选项：\n{lines}\n\n只输出一个选项字母。"
+    return [{"role": "system", "content": STRICT_SYSTEM}, {"role": "user", "content": prompt}]
+
+
 def build_choice_messages(query: str, role: Optional[str], options: List[Dict[str, Any]],
                           history: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     letters = LETTERS[: len(options)]
@@ -1143,22 +1194,34 @@ class DecisionMatcher:
         n = len(opts)
 
         from common.llm_router import decision_cloud_enabled, local_choice, local_decision_logprobs
-        if not decision_cloud_enabled() and not local_decision_logprobs():
+        local = not decision_cloud_enabled()
+        compact = local and os.environ.get("AI_LOCAL_COMPACT_CHOICE") in ("1", "options_first")
+        if compact:
+            state = _local_choice_state(query, role, history)
+            choices = list(zip(LETTERS, _local_labels(opts)))
+        if local and not local_decision_logprobs():
             from common.llm_redactor import utterance_egress
             from common.llm_metrics import llm_caller_context
-            from ai.matcher.fallback_combo import _state_text
-            choices = [(letter, intent_text(row)) for letter, row in zip(LETTERS, opts)]
+            if compact:
+                state += " 把全部概率分配给提供的选项，总和必须为1，不能留空。"
+            else:
+                from ai.matcher.fallback_combo import _state_text
+                state = _state_text(query, role, history, opts)
+                choices = [(letter, intent_text(row)) for letter, row in zip(LETTERS, opts)]
             with llm_caller_context("ai_decision"), utterance_egress():
-                probs = await local_choice(_state_text(query, role, history, opts), choices,
+                probs = await local_choice(state, choices,
                                            name="intent", timeout=self.timeout_s)
             return self._by_code(probs, opts, n_special)
 
         def has_probs(body: Dict[str, Any]) -> Optional[str]:
             return None if letter_probs(body, n) else "no_option_letter_in_top_logprobs"
 
-        messages = build_choice_messages(query, role, opts, history)
-        if not decision_cloud_enabled():
-            messages = [m for m in messages if not m.get("partial")]
+        if compact:
+            messages = _local_letter_messages(state, choices)
+        else:
+            messages = build_choice_messages(query, role, opts, history)
+            if local:
+                messages = [m for m in messages if not m.get("partial")]
         payload = {"messages": messages, "max_tokens": 1,
                    "logprobs": True, "top_logprobs": 5}
         body = await self._call(payload, body_validator=has_probs, free_logprobs_only=free_logprobs_only)

@@ -5,6 +5,7 @@ import com.cretas.aims.ai.tool.StatusFilter;
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.security.ShipmentRecordReadAccess;
 import com.cretas.aims.entity.ShipmentRecord;
+import com.cretas.aims.i18n.ChatReadMessages;
 import com.cretas.aims.service.ShipmentRecordService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -156,7 +157,7 @@ public class ShipmentQueryTool extends AbstractBusinessTool {
             } else {
                 Map<String, Object> result = new HashMap<>();
                 result.put("found", false);
-                result.put("message", "未找到出货单: " + shipmentId);
+                result.put("message", ChatReadMessages.text("shipment.missingId", shipmentId));
                 return result;
             }
         }
@@ -169,7 +170,7 @@ public class ShipmentQueryTool extends AbstractBusinessTool {
             } else {
                 Map<String, Object> result = new HashMap<>();
                 result.put("found", false);
-                result.put("message", "未找到出货单号: " + shipmentNumber);
+                result.put("message", ChatReadMessages.text("shipment.missingNumber", shipmentNumber));
                 return result;
             }
         }
@@ -208,7 +209,7 @@ public class ShipmentQueryTool extends AbstractBusinessTool {
         Map<String, Object> result = new HashMap<>();
         result.put("found", true);
         result.put("shipment", convertToMap(record));
-        result.put("message", "查询到出货单: " + record.getShipmentNumber());
+        result.put("message", ChatReadMessages.text("shipment.found", record.getShipmentNumber()));
         return result;
     }
 

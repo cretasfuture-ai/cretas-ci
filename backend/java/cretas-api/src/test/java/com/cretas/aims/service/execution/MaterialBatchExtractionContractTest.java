@@ -5,6 +5,9 @@ import com.cretas.aims.ai.dto.ChatCompletionResponse;
 import com.cretas.aims.ai.dto.ToolCall;
 import com.cretas.aims.ai.tool.*;
 import com.cretas.aims.ai.tool.impl.material.MaterialBatchQueryTool;
+import com.cretas.aims.config.ColloquialMappings;
+import com.cretas.aims.config.TimeNormalizationRules;
+import com.cretas.aims.dto.intent.IntentMatchResult;
 import com.cretas.aims.dto.ai.*;
 import com.cretas.aims.dto.common.PageResponse;
 import com.cretas.aims.dto.material.MaterialBatchDTO;
@@ -17,9 +20,12 @@ import com.cretas.aims.service.ParameterExtractionLearningService;
 import com.cretas.aims.service.calibration.*;
 import com.cretas.aims.service.entity.FactoryEntityResolver;
 import com.cretas.aims.service.impl.ResultFormatterServiceImpl;
+import com.cretas.aims.service.impl.QueryPreprocessorServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.*;
 import org.springframework.test.util.ReflectionTestUtils;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -69,6 +75,101 @@ class MaterialBatchExtractionContractTest {
                 .intentName("原料批次").toolName(tool.getToolName()).build();
         return dispatch.executeWithTool(tool, "F006", IntentExecuteRequest.builder().userInput(input).context(Map.of()).build(),
                 intent, 1L, "factory_super_admin", null);
+    }
+
+    private static final String PRODUCT = "QA1225-B369-CYCLE";
+    private static final LocalDate TODAY = LocalDate.of(2027, 1, 2);
+
+    private IntentExecuteResponse datedQuery(String input, String arguments) throws Exception {
+        return datedQuery(input, arguments, Map.of());
+    }
+
+    private IntentExecuteResponse datedQuery(String input, String arguments, Map<String, Object> context) throws Exception {
+        var preprocessor = new QueryPreprocessorServiceImpl(new TimeNormalizationRules(), new ColloquialMappings(),
+                null, null, mapper, null, null);
+        ReflectionTestUtils.setField(dispatch, "queryPreprocessorService", preprocessor);
+        ReflectionTestUtils.setField(dispatch, "factoryDateClock", java.time.Clock.fixed(
+                java.time.Instant.parse("2027-01-02T02:03:45Z"), java.time.ZoneOffset.UTC));
+        var processed = preprocessor.preprocessRulesOnly(input, TODAY.atStartOfDay());
+        assertThat(processed.hasTimeRange()).isTrue();
+        when(directory.findMaterialRows("F006")).thenReturn(Collections.singletonList(
+                new Object[]{"M1", PRODUCT, "M001", "肉类", "kg", true}));
+        mapper.findAndRegisterModules();
+        var prior = MaterialBatchDTO.builder().batchNumber("LOT-OLD").materialName(PRODUCT)
+                .receiptDate(TODAY.minusDays(10)).currentQuantity(new BigDecimal("36")).unit("kg").build();
+        when(batches.getMaterialBatchList(eq("F006"), any(), any())).thenAnswer(call -> {
+            MaterialBatchListFilter filter = call.getArgument(2);
+            boolean included = filter.receiptFrom() == null || !prior.getReceiptDate().isBefore(filter.receiptFrom());
+            return PageResponse.of(included ? List.of(prior) : List.of(), 1, 20, included ? 1L : 0L);
+        });
+        returns(arguments);
+        var intent = AIIntentConfig.builder().intentCode("MATERIAL_BATCH_QUERY").intentCategory("MATERIAL")
+                .intentName("原料批次").toolName(tool.getToolName()).build();
+        var request = IntentExecuteRequest.builder().userInput(input).context(context)
+                .serverPaginationReplay(Boolean.TRUE.equals(context.get(ReadPaginationSupport.REPLAY_KEY))).build();
+        var result = dispatch.executeWithTool(tool, "F006", request, intent, 1L, "factory_super_admin",
+                IntentMatchResult.builder().preprocessedQuery(processed).build());
+        assertThat(result.getStatus()).as(result.getMessage()).isEqualTo("SUCCESS");
+        return result;
+    }
+
+    @Test void todayNamedStockIncludesEarlierReceiptsWithoutAnAppliedPeriod() throws Exception {
+        var result = datedQuery("今天QA1225-B369-CYCLE库存多少",
+                "{\"materialName\":\"" + PRODUCT + "\",\"queryScope\":\"FILTERED\",\"dateBasis\":\"CURRENT_STOCK\"}");
+        verify(llm).chatWithTools(anyString(), anyString(), argThat(tools ->
+                tools.get(0).getFunction().getParameters().get("required").equals(List.of("dateBasis"))), any());
+        verify(batches).getMaterialBatchList(eq("F006"), any(), eq(new MaterialBatchListFilter("M1", null, null)));
+        verifyNoMoreInteractions(batches);
+        assertThat(String.valueOf(result.getResultData())).doesNotContain(TimeRangeFilter.APPLIED, "startDate", "endDate");
+        assertThat(new ResultFormatterServiceImpl().format(result)).contains(PRODUCT, "LOT-OLD", "36kg", "当前剩余合计")
+                .doesNotContain("没有时间在");
+    }
+
+    @Test void balancePageReplayDoesNotReinterpretOriginalDate() throws Exception {
+        var result = datedQuery("今天QA1225-B369-CYCLE库存多少", "{}", Map.of(
+                ReadPaginationSupport.REPLAY_KEY, true, "page", 2, "size", 20,
+                "dateBasis", "CURRENT_STOCK", "materialName", PRODUCT));
+        verifyNoInteractions(llm);
+        verify(batches).getMaterialBatchList(eq("F006"), argThat(p -> p.getPage() == 2),
+                eq(new MaterialBatchListFilter("M1", null, null)));
+        assertThat(String.valueOf(result.getResultData())).doesNotContain(TimeRangeFilter.APPLIED);
+    }
+
+    @Test void explicitReceiptDatesSurviveAnInferredSnapshot() throws Exception {
+        LocalDate from = TODAY.minusDays(6);
+        datedQuery("今天QA1225-B369-CYCLE库存多少", "{\"dateBasis\":\"CURRENT_STOCK\"}",
+                Map.of("materialName", PRODUCT, "startDate", from.toString(), "endDate", TODAY.toString()));
+        verify(batches).getMaterialBatchList(eq("F006"), any(), eq(new MaterialBatchListFilter("M1", from, TODAY)));
+    }
+
+    @Test void todayReceiptListStillFiltersByReceiptDate() throws Exception {
+        var result = datedQuery("今天入库的批次", "{\"dateBasis\":\"RECEIPT_DATE\"}");
+        verify(batches).getMaterialBatchList(eq("F006"), any(), eq(new MaterialBatchListFilter(null, TODAY, TODAY)));
+        assertThat(new ResultFormatterServiceImpl().format(result)).contains("2027-01-02 至 2027-01-02")
+                .doesNotContain("LOT-OLD");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, -1, Integer.MAX_VALUE})
+    void modelCannotOverrideStockPageSize(int size) throws Exception {
+        datedQuery("今天QA1225-B369-CYCLE库存多少", mapper.writeValueAsString(Map.of(
+                "dateBasis", "CURRENT_STOCK", "materialName", PRODUCT, "size", size)));
+        verify(batches).getMaterialBatchList(eq("F006"), argThat(p -> p.getSize() == 20),
+                eq(new MaterialBatchListFilter("M1", null, null)));
+    }
+
+    @Test void namedReceiptListKeepsItsWindowEvenWithASeparateBalance() throws Exception {
+        var result = datedQuery("今天入库的QA1225-B369-CYCLE批次",
+                "{\"materialName\":\"" + PRODUCT + "\",\"dateBasis\":\"RECEIPT_DATE\"}");
+        verify(batches).getMaterialBatchList(eq("F006"), any(), eq(new MaterialBatchListFilter("M1", TODAY, TODAY)));
+        assertThat(String.valueOf(result.getResultData())).contains(TimeRangeFilter.APPLIED).doesNotContain("LOT-OLD");
+    }
+
+    @Test void historicalPeriodCannotBeRemovedBySnapshotArgument() throws Exception {
+        datedQuery("昨天入库的QA1225-B369-CYCLE批次",
+                "{\"materialName\":\"" + PRODUCT + "\",\"dateBasis\":\"CURRENT_STOCK\"}");
+        verify(batches).getMaterialBatchList(eq("F006"), any(),
+                eq(new MaterialBatchListFilter("M1", TODAY.minusDays(1), TODAY.minusDays(1))));
     }
 
     @Test void unknownNameReachesQueryAndFormatter() throws Exception {

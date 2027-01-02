@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "248238c303ae6267695ddad735ef7fc2021c5b92",
- "fingerprint": "9d5ae7f4bab2b029b1c97bf162924c68cf2aef87177026fa751098c3690d265e",
+ "source_head": "9543531069f2329b3b7b5ab7adc22ea8a38f9582",
+ "fingerprint": "58e731edd94a835cb47cf54b744ea096433ee080c01da05a594b9aaa8479d1f0",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -301,7 +301,7 @@
    },
    "sources": {
     "SHIPMENT_QUERY": [
-     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:55"
+     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:56"
     ],
     "SHIPMENT_STATS": [
      "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentStatsQueryTool.java:68"
@@ -3318,7 +3318,7 @@
     {
      "param": "inboundType",
      "description": "RAW=只看原料入库, FINISHED=只看成品入库, ALL=两者都给但分开合计（默认）",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/InventoryInboundSummaryTool.java:64",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/InventoryInboundSummaryTool.java:65",
      "default": "见描述"
     }
    ],
@@ -3326,19 +3326,19 @@
     {
      "param": "endDate",
      "description": "入库时间结束（含）",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/InventoryInboundSummaryTool.java:63"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/InventoryInboundSummaryTool.java:64"
     },
     {
      "param": "startDate",
      "description": "入库时间开始（含）",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/InventoryInboundSummaryTool.java:62"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/InventoryInboundSummaryTool.java:63"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/InventoryInboundSummaryTool.java:56"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/InventoryInboundSummaryTool.java:57"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/InventoryInboundSummaryTool.java:69"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/InventoryInboundSummaryTool.java:70"
    ]
   },
   "LINEAGE_QUERY": {
@@ -3401,19 +3401,19 @@
     {
      "param": "page",
      "description": "页码，从1开始",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:148",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:152",
      "default": "1"
     },
     {
      "param": "size",
      "description": "每页记录数",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:157",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:161",
      "default": "10"
     },
     {
      "param": "topByValue",
      "description": "按当前库存金额从高到低排名时填写种数，默认 10。全厂排名的查询范围为 ALL，普通库存查询省略此字段。",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:177",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:181",
      "default": "见描述"
     }
    ],
@@ -3421,22 +3421,27 @@
     {
      "param": "batchNumber",
      "description": "仅填写用户指定的实际批次号，支持模糊查询；原料名称即使包含编码也应填写 materialName，不要填在这里",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:123"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:127"
+    },
+    {
+     "param": "dateBasis",
+     "description": "有日期时区分用途。CURRENT_STOCK 表示指定原料截至今天的库存余量，填写完整原料名，不填入库日期。RECEIPT_DATE 表示按入库时间限定批次，包括查询这些批次的余量，保留入库日期。",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:119"
     },
     {
      "param": "endDate",
      "description": "入库日期结束（含），格式：YYYY-MM-DD",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:171"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:175"
     },
     {
      "param": "materialName",
      "description": "仅 FILTERED 时提取用户点名的具体品种，保留完整名称、编码和连字符，未知品种也保留。原材料、库存、批次等业务对象的泛称不是品名，不填此字段。",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:135"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:139"
     },
     {
      "param": "materialTypeId",
      "description": "原料类型ID，精确匹配",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:129"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:133"
     },
     {
      "param": "queryScope",
@@ -3446,14 +3451,14 @@
     {
      "param": "startDate",
      "description": "入库日期开始（含），格式：YYYY-MM-DD",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:164"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:168"
     }
    ],
    "schema_source": [
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:104"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:191"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/material/MaterialBatchQueryTool.java:195"
    ]
   },
   "MATERIAL_BATCH_WIP_QUERY": {
@@ -5952,13 +5957,13 @@
     {
      "param": "page",
      "description": "页码，从0开始",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:113",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:114",
      "default": "0"
     },
     {
      "param": "size",
      "description": "每页记录数",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:122",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:123",
      "default": "10"
     }
    ],
@@ -5966,49 +5971,49 @@
     {
      "param": "customerId",
      "description": "客户ID，筛选指定客户的出货单",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:73"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:74"
     },
     {
      "param": "dateFrom",
      "description": "查询开始日期，格式：yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:80"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:81"
     },
     {
      "param": "dateTo",
      "description": "查询结束日期，格式：yyyy-MM-dd",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:87"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:88"
     },
     {
      "param": "endDate",
      "description": "出货日期结束 (含), YYYY-MM-DD",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:91"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:92"
     },
     {
      "param": "shipmentId",
      "description": "出货单ID，用于精确查询单个出货单",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:105"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:106"
     },
     {
      "param": "shipmentNumber",
      "description": "用户提供的完整出货单号，原样保留字母、数字和连接符。未提供时留空。",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:97"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:98"
     },
     {
      "param": "startDate",
      "description": "出货日期开始 (含), YYYY-MM-DD",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:90"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:91"
     },
     {
      "param": "status",
      "description": "出货单状态筛选",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:67"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:68"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:55"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:56"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:131"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/shipment/ShipmentQueryTool.java:132"
    ],
    "confusions": [
     "C_SHIPMENT"

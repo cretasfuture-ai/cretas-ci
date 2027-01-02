@@ -252,3 +252,105 @@ def test_empty_training_split_stops_before_model_or_manifest(monkeypatch, tmp_pa
     with pytest.raises(SystemExit, match=f"{missing}.*unverified_teacher"):
         train.main()
     assert not list(tmp_path.iterdir())
+
+
+# Historical generator replay is a single pinned corpus, never a fallback
+# for the signed tenant loader, an arbitrary directory, or a new teacher.
+def test_replay_rejects_changed_evidence(monkeypatch, tmp_path):
+    import replay_silver_v2 as replay
+    monkeypatch.setattr(cs, 'DATA', tmp_path / 'v2')
+    (tmp_path / 'api-results.jsonl').write_bytes(b'{}\n')
+    with pytest.raises(ValueError, match='changed evidence'):
+        replay._read('api-results.jsonl')
+
+
+def test_replay_requires_corresponding_completed_unique_response():
+    import replay_silver_v2 as replay
+    entry = dict(id='gen:111', model='model-a', endpoint='responses', state='completed',
+                 payload_sha256='digest')
+    receipt = dict(entry, status=200, request_id='a',
+                   response=dict(model='model-a', status='completed'))
+    seen = set()
+    replay._verify_receipt(entry, receipt, seen)
+    assert seen == {'a'}
+    with pytest.raises(ValueError, match='repeated response'):
+        replay._verify_receipt(entry, receipt, seen)
+    for change in (dict(status=429), dict(id='gen:112'), dict(endpoint='decisions'),
+                   dict(error='failed'), dict(payload_sha256='other'),
+                   dict(response=dict(model='other', status='completed'))):
+        with pytest.raises(ValueError):
+            replay._verify_receipt(entry, dict(receipt, **change), set())
+
+
+def test_replay_verifies_request_and_rejects_forbidden_text():
+    import hashlib
+    import json
+    import replay_silver_v2 as replay
+    client = replay._Replay.__new__(replay._Replay)
+    payload = dict(model='gpt-6-luna', input='查库存')
+    key = 'luna:example'
+    record = dict(endpoint='decisions', model=payload['model'],
+                  payload_sha256=hashlib.sha256(json.dumps(payload, ensure_ascii=False).encode()).hexdigest(),
+                  response=dict(model=payload['model'], answers=[]))
+    client.records = {key: record}
+    client.used = set()
+    with pytest.raises(ValueError, match='request mismatch'):
+        client.call(key, 'decisions', dict(payload, input='查销售'))
+    record['response']['answers'].append({'model': 'claude-opus-4'})
+    with pytest.raises(replay.dc.ClaudeOutputForbidden):
+        client.call(key, 'decisions', payload)
+    record['response']['answers'].clear()
+    assert client.call(key, 'decisions', payload) == record['response']
+    with pytest.raises(ValueError, match='request mismatch'):
+        client.call(key, 'decisions', payload)
+
+
+@pytest.mark.parametrize('fields', [dict(factory_id='F001'), dict(metadata={}),
+                                    dict(adjudicated=True), dict(agreement=False), dict(source='other')])
+def test_replay_rejects_non_frozen_source_shapes(fields):
+    import replay_silver_v2 as replay
+    sample = dict(row(), source=replay.pipeline.SOURCE, agreement=True)
+    with pytest.raises(ValueError, match='not an independent'):
+        replay._verify_row(dict(sample, **fields), {}, None, TABLE)
+
+
+@pytest.mark.parametrize('args', [
+    ['--extra', 'new.jsonl'], ['--pool', 'untrusted.jsonl'], ['--variant', 'old-list'],
+])
+def test_replay_refuses_mixing_sources(monkeypatch, tmp_path, args):
+    import ctx_student_train as train
+    import distill_common as dc
+    monkeypatch.setattr(dc, 'build_intent_table', lambda: TABLE)
+    monkeypatch.setattr(sys, 'argv', ['train', 'fit', '--out', str(tmp_path),
+                                     '--variant', 'bge-list', '--mode', 'replay-v2', *args])
+    with pytest.raises(SystemExit) as error:
+        train.main()
+    assert error.value.code == 2
+    assert not list(tmp_path.iterdir())
+
+
+def test_replay_requires_both_teachers_and_original_probability_distribution(monkeypatch):
+    import replay_silver_v2 as replay
+    raw = row()
+    for field in ('dialogue_act', 'intent', 'teacher_probs'):
+        raw.pop(field)
+    raw.update(source=replay.pipeline.SOURCE, generator_plan={'model': replay.dc.GENERATOR})
+    teacher = dict(dialogue_act='NEW_TASK', intent='R1')
+    labeled = dict(raw, luna=dict(teacher, model=replay.dc.LUNA, intent_probs=row()['teacher_probs']),
+                   terra=dict(teacher, model=replay.dc.TERRA))
+    teachers = {k: dict(teacher, model=labeled[k]['model'], issue=None, raw_intent='R1',
+                        raw_dialogue_act='NEW_TASK') for k in ('luna', 'terra')}
+    sample = dict(raw, **teacher, teachers=teachers, teacher_probs=row()['teacher_probs'],
+                  agreement=True, split='train')
+    monkeypatch.setattr(replay.pipeline, 'label_one', lambda *args: labeled)
+
+    def verify(r):
+        return replay._verify_row(r, {'x1': raw}, None, TABLE)
+
+    assert verify(sample)['intent'] == 'R1'
+    changed = dict(sample['teacher_probs'], R1=.7, R2=.2)
+    with pytest.raises(ValueError, match='frozen target mismatch'):
+        verify(dict(sample, teacher_probs=changed))
+    labeled['terra']['intent'] = 'R2'
+    with pytest.raises(ValueError, match='teacher disagreement'):
+        verify(sample)

@@ -7,6 +7,7 @@ import com.cretas.aims.service.ResultFormatterService;
 import com.cretas.aims.service.finance.StatementAmountAccess;
 import com.cretas.aims.service.finance.VoucherReportScope;
 import com.cretas.aims.i18n.AiOutputLanguage;
+import com.cretas.aims.i18n.ChatReadMessages;
 import com.cretas.aims.i18n.OutputMessages;
 import com.cretas.aims.i18n.RequestLocaleContext;
 import lombok.extern.slf4j.Slf4j;
@@ -85,7 +86,8 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
                     com.cretas.aims.ai.tool.ReadReplyNotices.texts(response.getMetadata())));
             // A paging notice before the placeholder defeats the generic message fallback.
             if ("SHIPMENT_QUERY".equals(view.getIntentCode()) && view.getResultData() instanceof Map<?, ?> data
-                    && (data.get("content") instanceof List<?> rows && !rows.isEmpty()
+                    && (data.get("content") instanceof List<?> rows && (!rows.isEmpty()
+                            || AiOutputLanguage.foreign(RequestLocaleContext.currentLanguage()))
                         || Boolean.TRUE.equals(data.get("found")) && data.get("shipment") instanceof Map<?, ?>)) {
                 response.setMessage(response.getFormattedText());
             }
@@ -194,6 +196,17 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             // 按状态筛过却一条都没有: 点名筛选条件, 不走各意图「当前暂无 XX 记录」的模板 (那读起来像整个库是空的)
             String emptyFiltered = com.cretas.aims.ai.tool.StatusFilter.emptyFilteredReply(resultData);
             if (emptyFiltered != null) {
+                if ("SHIPMENT_QUERY".equals(intentCode) && AiOutputLanguage.foreign(RequestLocaleContext.currentLanguage())
+                        && com.cretas.aims.ai.tool.TimeRangeFilter.toolResultOf(resultData) instanceof Map<?, ?> shipment) {
+                    var filters = new java.util.StringJoiner(", ");
+                    if (shipment.get(com.cretas.aims.ai.tool.TimeRangeFilter.APPLIED) instanceof Map<?, ?> period) {
+                        filters.add(period.get("from") + " – " + period.get("to"));
+                    }
+                    if (shipment.get(com.cretas.aims.ai.tool.StatusFilter.APPLIED) instanceof Map<?, ?> status) {
+                        filters.add(shipmentStatus((String) status.get("code")));
+                    }
+                    return ChatReadMessages.text("shipment.filteredEmpty", filters);
+                }
                 if ("MATERIAL_EXPIRING_ALERT".equals(intentCode)
                         && com.cretas.aims.ai.tool.TimeRangeFilter.toolResultOf(resultData) instanceof Map<?, ?> expiry
                         && !expiry.containsKey(com.cretas.aims.ai.tool.StatusFilter.APPLIED)) {
@@ -346,7 +359,7 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
     private String formatShipmentList(Map<String, Object> data, boolean showPrices) {
         if (Boolean.FALSE.equals(data.get("found"))) {
             String message = getString(data, "message");
-            return message == null || message.isBlank() ? "未找到该出货单。" : message;
+            return message == null || message.isBlank() ? ChatReadMessages.text("shipment.missing") : message;
         }
         StringBuilder sb = new StringBuilder();
 
@@ -359,14 +372,15 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         Integer totalPages = getInteger(data, "totalPages");
 
         if (content == null || content.isEmpty()) {
-            return "当前暂无出货记录。可在出货管理模块创建新的出货单。";
+            return ChatReadMessages.text("shipment.empty");
         }
 
-        sb.append(String.format("查询到 %d 条出货记录", total != null ? total : content.size()));
-        if (totalPages != null && totalPages > 1) {
-            sb.append(String.format("（第 %d/%d 页）", (currentPage != null ? currentPage + 1 : 1), totalPages));
-        }
-        sb.append("：\n\n");
+        int records = total != null ? total : content.size();
+        sb.append(totalPages != null && totalPages > 1
+                ? ChatReadMessages.text("shipment.paged", records, currentPage != null ? currentPage + 1 : 1, totalPages)
+                : ChatReadMessages.text("shipment.header", records)).append("\n\n");
+        DateTimeFormatter dateFormat = AiOutputLanguage.foreign(RequestLocaleContext.currentLanguage())
+                ? DateTimeFormatter.ISO_LOCAL_DATE : DATE_FORMATTER;
 
         int count = 0;
         BigDecimal totalAmount = BigDecimal.ZERO;
@@ -376,25 +390,25 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
             String productName = getString(item, "productName");
             BigDecimal quantity = getBigDecimal(item, "quantity");
             String unit = getString(item, "unit");
-            String status = translateStatus(getString(item, "status"));
+            String status = shipmentStatus(getString(item, "status"));
             LocalDate shipmentDate = getLocalDate(item, "shipmentDate");
             BigDecimal unitPrice = showPrices ? getBigDecimal(item, "unitPrice") : null;
             BigDecimal amount = showPrices ? getBigDecimal(item, "totalAmount") : null;
 
             sb.append(String.format("%d. %s | %s %s%s | %s",
                     ++count,
-                    shipmentNumber != null ? shipmentNumber : "无单号",
-                    productName != null ? productName : "未知产品",
+                    shipmentNumber != null ? shipmentNumber : ChatReadMessages.text("shipment.noNumber"),
+                    productName != null ? productName : ChatReadMessages.text("shipment.noProduct"),
                     quantity != null ? QUANTITY_FORMATTER.format(quantity) : "?",
-                    unit != null ? unit : "",
+                    ChatReadMessages.unitSuffix(unit),
                     status));
 
             if (shipmentDate != null) {
-                sb.append(" | ").append(shipmentDate.format(DATE_FORMATTER));
+                sb.append(" | ").append(shipmentDate.format(dateFormat));
             }
-            if (unitPrice != null) sb.append(String.format(java.util.Locale.ROOT, " | 单价 ¥%,.2f", unitPrice));
+            if (unitPrice != null) sb.append(String.format(java.util.Locale.ROOT, " | %s ¥%,.2f", stock("price"), unitPrice));
             if (amount != null) {
-                sb.append(String.format(java.util.Locale.ROOT, " | 金额 ¥%,.2f", amount));
+                sb.append(String.format(java.util.Locale.ROOT, " | %s ¥%,.2f", stock("amount"), amount));
                 totalAmount = totalAmount.add(amount);
                 pricedRows++;
             }
@@ -402,10 +416,23 @@ public class ResultFormatterServiceImpl implements ResultFormatterService {
         }
 
         if (pricedRows > 1 && pricedRows == content.size()) {
-            sb.append(String.format(java.util.Locale.ROOT, "\n本页合计金额：¥%,.2f", totalAmount));
+            sb.append("\n").append(ChatReadMessages.text("shipment.pageTotal",
+                    String.format(java.util.Locale.ROOT, "¥%,.2f", totalAmount)));
         }
 
         return sb.toString();
+    }
+
+    private String shipmentStatus(String status) {
+        String language = RequestLocaleContext.currentLanguage();
+        if (!AiOutputLanguage.foreign(language)) return translateStatus(status);
+        if (status == null) return stock("unknown");
+        String code = status.toUpperCase(java.util.Locale.ROOT);
+        if (OutputMessages.has("ai-output", language, "orders.status." + code)) {
+            return OutputMessages.render("ai-output", language, "orders.status." + code);
+        }
+        String key = "shipment.status." + code;
+        return OutputMessages.has("chat-read", language, key) ? ChatReadMessages.text(key) : status;
     }
 
     private String formatShipmentCreated(Map<String, Object> data) {

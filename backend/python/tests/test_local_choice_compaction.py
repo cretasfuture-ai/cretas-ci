@@ -131,6 +131,8 @@ def test_attendance_detail_and_monthly_totals_have_distinct_scopes():
     ])
     assert "逐日" in history and "打卡时间" in history
     assert "整月" in monthly and "缺勤天数" in monthly and "迟到早退次数" in monthly
+    anomaly, = d._local_labels([{"intent_code": "ATTENDANCE_ANOMALY"}])
+    assert "逐条" in anomaly and "漏打卡" in anomaly
 
 
 def test_local_attendance_scope_distinguishes_groups_and_individuals():

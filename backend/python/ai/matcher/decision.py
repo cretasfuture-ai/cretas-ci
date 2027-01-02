@@ -406,6 +406,7 @@ def parse_shortlist(raw: str, visible_codes: set, size: int = 8) -> Optional[Lis
 _LOCAL_SCOPE = {
     "ATTENDANCE_HISTORY": "个人一段时间内逐日考勤明细、上下班打卡时间",
     "ATTENDANCE_MONTHLY": "个人整月考勤统计，汇总出勤与缺勤天数、迟到早退次数和加班时长",
+    "ATTENDANCE_ANOMALY": "按日期范围逐条列出迟到、早退、缺勤、漏打卡等考勤异常记录",
     "REPORT_INVENTORY": "当前原料库存汇总、库存金额与总货值、库龄和周转",
     "REPORT_FINISHED_GOODS_STOCK": "成品仓现有、可用、冻结的成品数量",
     "MATERIAL_BATCH_QUERY": "查原料入库批次列表、原辅料或包装材料还剩多少、库存金额排名",

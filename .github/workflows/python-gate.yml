@@ -86,6 +86,7 @@ on:
       # 本地 stage 模型闸与配置: tests/test_stage_run_python_router_contract.py 读它们, 与触发清单逐条一致
       - 'scripts/stage/run-python.py'
       - 'scripts/stage/ask-models.json'
+      - 'scripts/rerank-service/packed_xlmr.py'
   # pull_request 不带 paths (合并队列/必需检查要求每个 PR 都报告结果); 触发路径清单在
   # scripts/ci/trigger-paths/python-gate.txt, 由下面的 changes 作业判定原作业跑不跑。
   pull_request:
@@ -236,7 +237,10 @@ jobs:
           #    只让那道闸能开火 —— 它 `--select=F821`, 全仓 0 条。
           # 🔴 不装的后果实测过: 闸的「新增违规」那条会 skip(长得像绿),
           #    只有阳性对照会红。**闸不跑 = 没有闸。**
-          python -m pip install pytest pytest-asyncio pytest-timeout flake8
+          # The legacy resolver can install tokenizers 0.23.3 alongside Transformers
+          # 4.57.6 (requires <=0.23.0). Resolve the declared pair together before collection.
+          python -m pip install pytest pytest-asyncio pytest-timeout flake8 \
+            "$(grep '^transformers[<>=]' "$REQ")" "$(grep '^tokenizers[<>=]' "$REQ")"
       - name: Offline finetune contracts
         if: runner.environment == 'github-hosted'
         working-directory: .

@@ -265,6 +265,19 @@ class ProcessSecretEmbeddedSnapshotContractTest {
     }
 
     @Test
+    @DisplayName("B104 L1 快照内再嵌一层 JSON 字符串时沿用外层产品权限")
+    void nestedSnapshotInheritsProductScopeAcrossBothJsonStrings() throws Exception {
+        String snapshot = json.writeValueAsString(Map.of("rowSnapshotJson", SNAPSHOT_WITH_SAMPLE));
+        String payload = obj(Map.of("productTypeId", SECRET, "workflowNodesSnapshotJson", snapshot));
+
+        String locked = scrubAs(QUALITY_MANAGER, payload).at("/data/workflowNodesSnapshotJson").textValue();
+        String row = json.readTree(locked).path("rowSnapshotJson").textValue();
+        assertThat(row).doesNotContain(SAMPLE).contains("processSecret");
+        assertThat(json.readTree(row).at("/packagingBindings/0/materialName").textValue()).isEqualTo("PACK");
+        assertThat(scrubAs(OWNER, payload).at("/data/workflowNodesSnapshotJson").textValue()).isEqualTo(snapshot);
+    }
+
+    @Test
     @DisplayName("L1 阴性对照: 普通文本、不属于受保护产品的 JSON 字段 (含解析不了的) 原样不动")
     void plainTextAndUnprotectedJsonStayUntouched() throws Exception {
         String brokenJson = "{\"standardQuantity\": " + SAMPLE + " 未闭合";

@@ -137,10 +137,14 @@ class FinanceReportLocalizationContractTest {
         var analysis = new FinanceAnalysisServiceImpl(finance, sales, null, null, null);
 
         assertThat(describe(analysis, "zh-CN", "NET_PROFIT")).isEqualTo("毛利减去各项费用后的利润");
-        assertThat(describe(analysis, "zh-CN", "GROSS_PROFIT")).isEqualTo("销售收入减去销售成本");
-        assertThat(describe(analysis, "zh-CN", "GROSS_MARGIN")).isEqualTo("毛利额占销售收入的比例");
+        assertThat(describe(analysis, "zh-CN", "GROSS_PROFIT")).isEqualTo("销售收入减去销售成本（按上传的财务表或销售表计算）");
+        assertThat(describe(analysis, "zh-CN", "GROSS_MARGIN")).isEqualTo("毛利额占销售收入的比例（按上传的财务表或销售表计算）");
         assertThat(describe(analysis, "zh-CN", "NET_MARGIN")).isEqualTo("净利润占销售收入的比例");
-        assertThat(describe(analysis, "zh-CN", "ROI")).isEqualTo("毛利额与成本的比率");
+        assertThat(describe(analysis, "zh-CN", "ROI")).isEqualTo("毛利额与成本的比率（按上传的财务表或销售表计算）");
+        for (String code : List.of("GROSS_PROFIT", "GROSS_MARGIN", "ROI")) {
+            assertThat(describe(analysis, "it-IT", code)).contains("caricati");
+            assertThat(describe(analysis, "en-US", code)).contains("uploaded");
+        }
         assertThat(describe(analysis, "it-IT", "NET_PROFIT")).isEqualTo("Utile dopo la detrazione delle spese dal margine lordo");
         assertThat(describe(analysis, "en-US", "NET_PROFIT")).isEqualTo("Profit after expenses are deducted from gross profit");
         for (String code : List.of("GROSS_PROFIT", "GROSS_MARGIN", "NET_PROFIT", "NET_MARGIN", "ROI")) {

@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 
 import { FAManagementStackParamList } from '../../../types/navigation';
 import { purchaseApiClient, CreatePurchaseOrderRequest } from '../../../services/api/purchaseApiClient';
@@ -85,6 +86,7 @@ const blankItem = (): DraftItem => ({
 });
 
 export default function PurchaseOrderCreateScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<Nav>();
   const { user } = useAuthStore();
   const factoryId = user?.factoryId;
@@ -192,12 +194,12 @@ export default function PurchaseOrderCreateScreen() {
         });
       } catch (err) {
         log.error('加载供应商/原料/schema 失败', err as Error);
-        Alert.alert('错误', '加载页面数据失败');
+        Alert.alert(t('purchaseOrderCreate.alerts.errorTitle'), t('purchaseOrderCreate.alerts.loadFailed'));
       } finally {
         setLoading(false);
       }
     })();
-  }, [factoryId]);
+  }, [factoryId, t]);
 
   const totalAmount = useMemo(() => {
     return items.reduce((sum, it) => {
@@ -334,12 +336,12 @@ export default function PurchaseOrderCreateScreen() {
     const header = headerFormRef.current?.getValues() || headerValues;
     const supplierId = header.supplierId;
     if (!supplierId) {
-      Alert.alert('提示', '请选择供应商');
+      Alert.alert(t('purchaseOrderCreate.alerts.tipTitle'), t('purchaseOrderCreate.alerts.supplierRequired'));
       return;
     }
     const cleanedItems = items.filter((it) => it.materialTypeId && Number(it.quantity) > 0 && Number(it.unitPrice) >= 0 && it.unit);
     if (cleanedItems.length === 0) {
-      Alert.alert('提示', '至少填写一行有效明细');
+      Alert.alert(t('purchaseOrderCreate.alerts.tipTitle'), t('purchaseOrderCreate.alerts.itemRequired'));
       return;
     }
 
@@ -360,18 +362,18 @@ export default function PurchaseOrderCreateScreen() {
       // 能不能提交由纯函数说了算; 下面几段只负责把原因说清楚
       if (canSubmitPurchaseSpecState(state)) continue;
       if (state === 'loading') {
-        Alert.alert('稍候', `第 ${idx + 1} 行的采购包装规格还在加载，请稍后再提交`);
+        Alert.alert(t('purchaseOrderCreate.alerts.waitTitle'), t('purchaseOrderCreate.alerts.specLoading', { row: idx + 1 }));
         return;
       }
       if (state === 'unknown') {
         Alert.alert(
-          '无法提交',
-          `第 ${idx + 1} 行读取采购包装规格失败，暂时无法确认是否需要选择规格。\n请重新选择一次该行的原料；若仍失败，请检查网络后重试。`,
+          t('purchaseOrderCreate.alerts.cannotSubmitTitle'),
+          t('purchaseOrderCreate.alerts.specUnknown', { row: idx + 1 }),
         );
         return;
       }
       if (state === 'required') {
-        Alert.alert('请选择采购包装规格', `第 ${idx + 1} 行该供应商配置了采购包装规格，必须选定一种后才能下单。`);
+        Alert.alert(t('purchaseOrderCreate.alerts.specRequiredTitle'), t('purchaseOrderCreate.alerts.specRequired', { row: idx + 1 }));
         return;
       }
     }
@@ -390,13 +392,13 @@ export default function PurchaseOrderCreateScreen() {
       setSubmitting(true);
       await purchaseApiClient.createOrder(payload, factoryId);
       log.info('采购订单创建成功', { supplierId, items: cleanedItems.length });
-      Alert.alert('成功', '采购订单已创建为草稿', [
-        { text: '确定', onPress: () => navigation.goBack() },
+      Alert.alert(t('purchaseOrderCreate.alerts.successTitle'), t('purchaseOrderCreate.alerts.createSuccess'), [
+        { text: t('purchaseOrderCreate.alerts.confirm'), onPress: () => navigation.goBack() },
       ]);
     } catch (err) {
       log.error('创建采购订单失败', err as Error);
-      const msg = err instanceof Error ? err.message : '创建失败';
-      Alert.alert('错误', msg);
+      const msg = err instanceof Error ? err.message : t('purchaseOrderCreate.alerts.createFailed');
+      Alert.alert(t('purchaseOrderCreate.alerts.errorTitle'), msg);
     } finally {
       setSubmitting(false);
     }
@@ -436,8 +438,13 @@ export default function PurchaseOrderCreateScreen() {
     const spec = (packagingByMaterial[item.materialTypeId]?.packagingSpecs || [])
       .find((candidate) => candidate.packageUnit === unit);
     return spec
-      ? `${spec.name} · 1${spec.packageUnit}=${spec.conversionFactor}${spec.baseUnit}`
-      : `${unit}（基本单位）`;
+      ? t('purchaseOrderCreate.unitOptionSpec', {
+          name: spec.name,
+          unit: spec.packageUnit,
+          factor: spec.conversionFactor,
+          baseUnit: spec.baseUnit,
+        })
+      : t('purchaseOrderCreate.unitOptionBase', { unit });
   };
 
   const selectUnit = (item: DraftItem, unit: string) => {
@@ -472,11 +479,11 @@ export default function PurchaseOrderCreateScreen() {
       <SafeAreaView style={styles.container} edges={['top']}>
         <Appbar.Header>
           <Appbar.BackAction onPress={() => navigation.goBack()} />
-          <Appbar.Content title="新建采购订单" />
+          <Appbar.Content title={t('purchaseOrderCreate.title')} />
         </Appbar.Header>
         <View style={styles.center}>
           <ActivityIndicator size="large" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('purchaseOrderCreate.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -486,7 +493,7 @@ export default function PurchaseOrderCreateScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="新建采购订单" />
+        <Appbar.Content title={t('purchaseOrderCreate.title')} />
         <Appbar.Action icon="check" disabled={submitting} onPress={handleSubmit} testID="purchase-order-create-submit-appbar" />
       </Appbar.Header>
 
@@ -494,7 +501,7 @@ export default function PurchaseOrderCreateScreen() {
         {/* 基本信息 — Schema 驱动, Canvas 可改 */}
         <Card style={styles.card}>
           <Card.Content>
-            <Text style={styles.sectionTitle}>订单信息</Text>
+            <Text style={styles.sectionTitle}>{t('purchaseOrderCreate.orderInfo')}</Text>
             {headerSchemaReady ? (
               <DynamicForm
                 ref={headerFormRef}
@@ -507,7 +514,7 @@ export default function PurchaseOrderCreateScreen() {
             ) : (
               <View style={styles.center}>
                 <ActivityIndicator />
-                <Text style={styles.loadingText}>加载表单 schema 中...</Text>
+                <Text style={styles.loadingText}>{t('purchaseOrderCreate.loadingSchema')}</Text>
               </View>
             )}
           </Card.Content>
@@ -515,9 +522,9 @@ export default function PurchaseOrderCreateScreen() {
 
         {/* 明细列表 */}
         <View style={styles.itemsHeaderRow}>
-          <Text style={styles.sectionTitle}>采购明细 ({items.length})</Text>
+          <Text style={styles.sectionTitle}>{t('purchaseOrderCreate.itemsTitle', { count: items.length })}</Text>
           <Button mode="outlined" icon="plus" onPress={addItem} compact>
-            添加一行
+            {t('purchaseOrderCreate.addItem')}
           </Button>
         </View>
 
@@ -531,7 +538,7 @@ export default function PurchaseOrderCreateScreen() {
             <Card key={item.key} style={styles.itemCard}>
               <Card.Content>
                 <View style={styles.itemHeaderRow}>
-                  <Text style={styles.itemIndex}>第 {idx + 1} 行</Text>
+                  <Text style={styles.itemIndex}>{t('purchaseOrderCreate.itemIndex', { index: idx + 1 })}</Text>
                   <IconButton
                     icon="close"
                     size={20}
@@ -542,7 +549,7 @@ export default function PurchaseOrderCreateScreen() {
 
                 {/* 原料 */}
                 <TextInput
-                  label="原料 *"
+                  label={t('purchaseOrderCreate.materialLabel')}
                   value={item.materialName}
                   mode="outlined"
                   style={styles.field}
@@ -556,10 +563,11 @@ export default function PurchaseOrderCreateScreen() {
                 {isAbacaItem(item) && (
                   <View style={styles.abacaBanner}>
                     <Text style={styles.abacaBannerText}>
-                      🥩 本品为抄码品 — 入库时按实际称重{' '}
-                      {getSelectedMaterial(item)?.abacaUnitPerBox
-                        ? `(${getSelectedMaterial(item)?.abacaUnitPerBox})`
-                        : '(每箱重量不一)'}
+                      🥩 {t('purchaseOrderCreate.abacaBanner', {
+                        hint: getSelectedMaterial(item)?.abacaUnitPerBox
+                          ? `(${getSelectedMaterial(item)?.abacaUnitPerBox})`
+                          : t('purchaseOrderCreate.abacaDefaultHint'),
+                      })}
                     </Text>
                   </View>
                 )}
@@ -571,11 +579,16 @@ export default function PurchaseOrderCreateScreen() {
                   */}
                 {specState === 'required' || specState === 'selected' ? (
                   <TextInput
-                    label="采购包装规格 *"
+                    label={t('purchaseOrderCreate.purchaseSpecLabel')}
                     value={chosenSpec
-                      ? `${chosenSpec.name}（1${chosenSpec.purchasePackageUnit}=${chosenSpec.factor}${chosenSpec.inventoryBaseUnit}）`
+                      ? t('purchaseOrderCreate.specValueFormat', {
+                          name: chosenSpec.name,
+                          unit: chosenSpec.purchasePackageUnit,
+                          factor: chosenSpec.factor,
+                          baseUnit: chosenSpec.inventoryBaseUnit,
+                        })
                       : ''}
-                    placeholder="该供应商配置了包装规格，请选择"
+                    placeholder={t('purchaseOrderCreate.purchaseSpecPlaceholder')}
                     mode="outlined"
                     editable={false}
                     error={specState === 'required'}
@@ -586,27 +599,27 @@ export default function PurchaseOrderCreateScreen() {
                   />
                 ) : specState === 'loading' ? (
                   <Text style={styles.specHint} testID={`purchase-spec-loading-${idx}`}>
-                    正在读取该供应商的采购包装规格…
+                    {t('purchaseOrderCreate.purchaseSpecLoading')}
                   </Text>
                 ) : specState === 'unknown' ? (
                   <Text style={[styles.specHint, styles.specHintError]} testID={`purchase-spec-unknown-${idx}`}>
-                    采购包装规格读取失败，暂时无法确认这一行是否需要选规格。请重新选择一次原料；仍失败请检查网络。
+                    {t('purchaseOrderCreate.purchaseSpecUnknown')}
                   </Text>
                 ) : null}
 
                 {/* 数量 + 单位 (宽行) */}
                 <View style={styles.row}>
                   <TextInput
-                    label={isAbacaItem(item) ? '估算重量 *' : '数量 *'}
+                    label={isAbacaItem(item) ? t('purchaseOrderCreate.estimatedWeightLabel') : t('purchaseOrderCreate.quantityLabel')}
                     value={item.quantity}
                     onChangeText={(t) => updateItem(item.key, { quantity: t })}
                     mode="outlined"
                     keyboardType="numeric"
                     style={[styles.field, styles.flex2]}
-                    placeholder={isAbacaItem(item) ? '入库以实际称重为准' : undefined}
+                    placeholder={isAbacaItem(item) ? t('purchaseOrderCreate.estimatedWeightPlaceholder') : undefined}
                   />
                   <TextInput
-                    label="单位 *"
+                    label={t('purchaseOrderCreate.unitLabel')}
                     value={item.unit}
                     mode="outlined"
                     editable={false}
@@ -629,7 +642,10 @@ export default function PurchaseOrderCreateScreen() {
                       // (quantity × spec.conversionFactor)。这里若仍按原料包装算,
                       // 「1 箱」会被显示成「1 kg」, 是个会误导人的读数。
                       if (chosenSpec) {
-                        return `折合库存：${Number(item.quantity) * Number(chosenSpec.factor)} ${chosenSpec.inventoryBaseUnit}`;
+                        return t('purchaseOrderCreate.inventoryPreview', {
+                          quantity: Number(item.quantity) * Number(chosenSpec.factor),
+                          unit: chosenSpec.inventoryBaseUnit,
+                        });
                       }
                       const spec = (packagingByMaterial[item.materialTypeId]?.packagingSpecs || [])
                         .find((candidate) => candidate.id === item.materialPackagingSpecId);
@@ -637,7 +653,10 @@ export default function PurchaseOrderCreateScreen() {
                         ? Number(item.quantity) * Number(spec.conversionFactor)
                         : Number(item.quantity);
                       const baseUnit = spec?.baseUnit || item.materialUnit || item.unit;
-                      return `折合库存：${baseQuantity} ${baseUnit}`;
+                      return t('purchaseOrderCreate.inventoryPreview', {
+                        quantity: baseQuantity,
+                        unit: baseUnit,
+                      });
                     })()}
                   </Text>
                 )}
@@ -645,7 +664,7 @@ export default function PurchaseOrderCreateScreen() {
                 {/* 单价 + 小计 */}
                 <View style={styles.row}>
                   <TextInput
-                    label="单价 *"
+                    label={t('purchaseOrderCreate.unitPriceLabel')}
                     value={item.unitPrice}
                     onChangeText={(t) => updateItem(item.key, { unitPrice: t })}
                     mode="outlined"
@@ -654,7 +673,7 @@ export default function PurchaseOrderCreateScreen() {
                     placeholder="0.00"
                   />
                   <TextInput
-                    label="小计"
+                    label={t('purchaseOrderCreate.subtotalLabel')}
                     value={subtotal > 0 ? `¥${formatNumberWithCommas(subtotal)}` : ''}
                     mode="outlined"
                     style={[styles.field, styles.flex1]}
@@ -670,7 +689,7 @@ export default function PurchaseOrderCreateScreen() {
         <Card style={styles.totalCard}>
           <Card.Content>
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>合计金额</Text>
+              <Text style={styles.totalLabel}>{t('purchaseOrderCreate.totalLabel')}</Text>
               <Text style={styles.totalValue}>¥{formatNumberWithCommas(totalAmount)}</Text>
             </View>
           </Card.Content>
@@ -689,21 +708,23 @@ export default function PurchaseOrderCreateScreen() {
           <Pressable
             style={styles.pickerBackdrop}
             onPress={closePicker}
-            accessibilityLabel="关闭选择列表"
+            accessibilityLabel={t('purchaseOrderCreate.picker.closeBackdrop')}
             testID="purchase-order-picker-backdrop"
           />
           <View style={styles.pickerContent} accessibilityViewIsModal>
             <View style={styles.pickerHeader}>
               <Text variant="titleMedium" style={styles.pickerTitle}>
                 {openMenuFor?.kind === 'material'
-                  ? '选择原料'
-                  : openMenuFor?.kind === 'purchaseSpec' ? '选择采购包装规格' : '选择单位'}
+                  ? t('purchaseOrderCreate.picker.titleMaterial')
+                  : openMenuFor?.kind === 'purchaseSpec'
+                    ? t('purchaseOrderCreate.picker.titlePurchaseSpec')
+                    : t('purchaseOrderCreate.picker.titleUnit')}
               </Text>
               <IconButton
                 icon="close"
                 size={22}
                 onPress={closePicker}
-                accessibilityLabel="关闭"
+                accessibilityLabel={t('purchaseOrderCreate.picker.close')}
                 testID="purchase-order-picker-close"
               />
             </View>
@@ -714,7 +735,7 @@ export default function PurchaseOrderCreateScreen() {
                   mode="outlined"
                   value={pickerSearch}
                   onChangeText={setPickerSearch}
-                  placeholder="搜索原料名称 / 编码"
+                  placeholder={t('purchaseOrderCreate.picker.searchPlaceholder')}
                   dense
                   autoFocus
                   left={<TextInput.Icon icon="magnify" size={18} />}
@@ -739,28 +760,28 @@ export default function PurchaseOrderCreateScreen() {
                   <View style={styles.pickerEmpty} testID="purchase-material-empty">
                     {!selectedSupplierId ? (
                       <>
-                        <Text style={styles.pickerEmptyTitle}>请先选择供应商</Text>
-                        <Text style={styles.pickerEmptyHint}>原料按「该供应商可供的范围」筛选，选好供应商后这里才会有内容。</Text>
+                        <Text style={styles.pickerEmptyTitle}>{t('purchaseOrderCreate.picker.emptySelectSupplierTitle')}</Text>
+                        <Text style={styles.pickerEmptyHint}>{t('purchaseOrderCreate.picker.emptySelectSupplierHint')}</Text>
                       </>
                     ) : relationsLoading ? (
                       <>
-                        <Text style={styles.pickerEmptyTitle}>正在加载可供原料…</Text>
-                        <Text style={styles.pickerEmptyHint}>正在读取该供应商的供应关系。</Text>
+                        <Text style={styles.pickerEmptyTitle}>{t('purchaseOrderCreate.picker.emptyLoadingTitle')}</Text>
+                        <Text style={styles.pickerEmptyHint}>{t('purchaseOrderCreate.picker.emptyLoadingHint')}</Text>
                       </>
                     ) : supplierRelations === null ? (
                       <>
-                        <Text style={styles.pickerEmptyTitle}>无法确认可供范围</Text>
-                        <Text style={styles.pickerEmptyHint}>供应关系读取失败，请下拉重试；这里不列出全部原料，避免选到该供应商供不了的物料。</Text>
+                        <Text style={styles.pickerEmptyTitle}>{t('purchaseOrderCreate.picker.emptyUnknownTitle')}</Text>
+                        <Text style={styles.pickerEmptyHint}>{t('purchaseOrderCreate.picker.emptyUnknownHint')}</Text>
                       </>
                     ) : supplierRelations.length === 0 ? (
                       <>
-                        <Text style={styles.pickerEmptyTitle}>该供应商暂无可供原料</Text>
-                        <Text style={styles.pickerEmptyHint}>请先在「供应商—原料」中为该供应商配置供应关系并维护采购价，或改选其他供应商。</Text>
+                        <Text style={styles.pickerEmptyTitle}>{t('purchaseOrderCreate.picker.emptyNoRelationsTitle')}</Text>
+                        <Text style={styles.pickerEmptyHint}>{t('purchaseOrderCreate.picker.emptyNoRelationsHint')}</Text>
                       </>
                     ) : (
                       <>
-                        <Text style={styles.pickerEmptyTitle}>暂无匹配原料</Text>
-                        <Text style={styles.pickerEmptyHint}>该供应商可供 {supplierRelations.length} 种原料，请修改搜索词。</Text>
+                        <Text style={styles.pickerEmptyTitle}>{t('purchaseOrderCreate.picker.emptyNoMatchTitle')}</Text>
+                        <Text style={styles.pickerEmptyHint}>{t('purchaseOrderCreate.picker.emptyNoMatchHint', { count: supplierRelations.length })}</Text>
                       </>
                     )}
                   </View>
@@ -784,10 +805,10 @@ export default function PurchaseOrderCreateScreen() {
                           />
                           <View style={styles.pickerOptionTextBlock}>
                             <Text style={styles.pickerOptionTitle} numberOfLines={1}>
-                              {material.name}{material.isAbacaPackaging ? ' · 抄码品' : ''}
+                              {material.name}{material.isAbacaPackaging ? t('purchaseOrderCreate.picker.abacaTag') : ''}
                             </Text>
                             <Text style={styles.pickerOptionMeta} numberOfLines={1}>
-                              {material.code} · 基本单位 {material.unit || 'kg'}
+                              {t('purchaseOrderCreate.picker.materialMeta', { code: material.code, unit: material.unit || 'kg' })}
                             </Text>
                           </View>
                         </View>
@@ -798,8 +819,8 @@ export default function PurchaseOrderCreateScreen() {
               ) : openMenuFor?.kind === 'purchaseSpec' ? (
                 activePickerSpecs.length === 0 ? (
                   <View style={styles.pickerEmpty} testID="purchase-spec-empty">
-                    <Text style={styles.pickerEmptyTitle}>该供应商没有配置采购包装规格</Text>
-                    <Text style={styles.pickerEmptyHint}>这一行按原料自身的包装单位下单即可。</Text>
+                    <Text style={styles.pickerEmptyTitle}>{t('purchaseOrderCreate.picker.emptyNoSpecTitle')}</Text>
+                    <Text style={styles.pickerEmptyHint}>{t('purchaseOrderCreate.picker.emptyNoSpecHint')}</Text>
                   </View>
                 ) : (
                   activePickerSpecs.map((spec) => {
@@ -826,13 +847,21 @@ export default function PurchaseOrderCreateScreen() {
                           />
                           <View style={styles.pickerOptionTextBlock}>
                             <Text style={styles.pickerOptionTitle} numberOfLines={1}>
-                              {spec.name}{spec.defaultSpec ? ' · 默认' : ''}
+                              {spec.name}{spec.defaultSpec ? t('purchaseOrderCreate.picker.defaultTag') : ''}
                             </Text>
                             <Text style={styles.pickerOptionMeta} numberOfLines={1}>
-                              1{spec.purchasePackageUnit}={spec.factor}{spec.inventoryBaseUnit}
                               {price !== null && price !== undefined
-                                ? ` · ¥${price}/${spec.purchasePackageUnit}`
-                                : ' · 未配置单价'}
+                                ? t('purchaseOrderCreate.picker.specMetaPrice', {
+                                    unit: spec.purchasePackageUnit,
+                                    factor: spec.factor,
+                                    baseUnit: spec.inventoryBaseUnit,
+                                    price,
+                                  })
+                                : t('purchaseOrderCreate.picker.specMetaNoPrice', {
+                                    unit: spec.purchasePackageUnit,
+                                    factor: spec.factor,
+                                    baseUnit: spec.inventoryBaseUnit,
+                                  })}
                             </Text>
                           </View>
                         </View>
@@ -842,8 +871,8 @@ export default function PurchaseOrderCreateScreen() {
                 )
               ) : activeUnitOptions.length === 0 ? (
                 <View style={styles.pickerEmpty}>
-                  <Text style={styles.pickerEmptyTitle}>请先选择原料</Text>
-                  <Text style={styles.pickerEmptyHint}>选定原料后，系统会显示可用的基本单位和包装单位。</Text>
+                  <Text style={styles.pickerEmptyTitle}>{t('purchaseOrderCreate.picker.emptyUnitTitle')}</Text>
+                  <Text style={styles.pickerEmptyHint}>{t('purchaseOrderCreate.picker.emptyUnitHint')}</Text>
                 </View>
               ) : (
                 activeUnitOptions.map((unit) => {
@@ -885,7 +914,7 @@ export default function PurchaseOrderCreateScreen() {
           icon="check"
           testID="purchase-order-create-submit"
         >
-          创建为草稿
+          {t('purchaseOrderCreate.submitButton')}
         </Button>
       </View>
     </SafeAreaView>

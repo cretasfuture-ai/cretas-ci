@@ -16,7 +16,7 @@ describe('purchase order create selector contract', () => {
   });
 
   it('keeps contextual option labels and accessible touch targets', () => {
-    expect(source).toContain('material.code} · 基本单位 {material.unit');
+    expect(source).toContain("t('purchaseOrderCreate.picker.materialMeta', { code: material.code, unit: material.unit || 'kg' })");
     expect(source).toContain('getUnitOptionLabel(activePickerItem, unit)');
     expect(source).toContain('minHeight: 56');
     expect(source).toContain('accessibilityState={{ selected }}');

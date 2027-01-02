@@ -28,6 +28,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Icon } from 'react-native-paper';
 import * as Clipboard from 'expo-clipboard';
+import { useTranslation } from 'react-i18next';
 
 // API Clients
 import isapiApiClient, {
@@ -218,6 +219,7 @@ function deduplicateDevices(devices: UnifiedDiscoveredDevice[]): UnifiedDiscover
 // ========== Main Component ==========
 
 export function UnifiedDeviceDiscoveryScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<NavigationProp>();
   const factoryId = getCurrentFactoryId();
 
@@ -342,7 +344,7 @@ export function UnifiedDeviceDiscoveryScreen() {
     if (!isDahuaAvailable) {
       setBrandProgress(prev => ({
         ...prev,
-        dahua: { status: 'error', deviceCount: 0, error: '大华发现模块不可用' },
+        dahua: { status: 'error', deviceCount: 0, error: t('unifiedDeviceDiscovery.dahuaModuleUnavailable') },
       }));
       return [];
     }
@@ -376,7 +378,7 @@ export function UnifiedDeviceDiscoveryScreen() {
       }));
       return [];
     }
-  }, [isDahuaAvailable, startDahuaDiscovery, stopDahuaDiscovery]);
+  }, [isDahuaAvailable, startDahuaDiscovery, stopDahuaDiscovery, t]);
 
   /**
    * Parallel discovery handler
@@ -447,13 +449,13 @@ export function UnifiedDeviceDiscoveryScreen() {
    */
   const handleHttpScan = useCallback(async () => {
     if (!networkCIDR.trim()) {
-      Alert.alert('提示', '请输入网段地址');
+      Alert.alert(t('unifiedDeviceDiscovery.alerts.tipTitle'), t('unifiedDeviceDiscovery.alerts.cidrRequired'));
       return;
     }
 
     const validation = LocalDeviceDiscovery.validateCIDR(networkCIDR);
     if (!validation.valid) {
-      Alert.alert('格式错误', validation.error || '请输入有效的 CIDR 格式网段，如 192.168.1.0/24');
+      Alert.alert(t('unifiedDeviceDiscovery.alerts.formatErrorTitle'), validation.error || t('unifiedDeviceDiscovery.alerts.cidrInvalid'));
       return;
     }
 
@@ -485,14 +487,14 @@ export function UnifiedDeviceDiscoveryScreen() {
       setSelectedDevices(prev => new Set([...prev, ...supportedKeys]));
 
       if (httpDevices.length === 0) {
-        Alert.alert('扫描完成', '未发现任何设备\n\n请确认:\n1. 设备已通电并联网\n2. 设备与手机在同一局域网\n3. 网段地址正确');
+        Alert.alert(t('unifiedDeviceDiscovery.alerts.scanCompleteTitle'), t('unifiedDeviceDiscovery.alerts.scanNoDevices'));
       }
     } catch (error) {
       console.error('[Discovery] HTTP scan failed:', error);
-      Alert.alert('扫描失败', '请检查网络连接');
+      Alert.alert(t('unifiedDeviceDiscovery.alerts.scanFailedTitle'), t('unifiedDeviceDiscovery.alerts.scanFailedMessage'));
       setDiscoveryMode('idle');
     }
-  }, [networkCIDR, discoveredDevices]);
+  }, [networkCIDR, discoveredDevices, t]);
 
   // ========== Selection Handlers ==========
 
@@ -519,7 +521,7 @@ export function UnifiedDeviceDiscoveryScreen() {
 
   const handleOpenImportModal = () => {
     if (selectedDevices.size === 0) {
-      Alert.alert('提示', '请先选择要导入的设备');
+      Alert.alert(t('unifiedDeviceDiscovery.alerts.tipTitle'), t('unifiedDeviceDiscovery.alerts.selectImportRequired'));
       return;
     }
     setImportModalVisible(true);
@@ -542,7 +544,7 @@ export function UnifiedDeviceDiscoveryScreen() {
         port: d.port,
         username: credentials.username,
         password: credentials.password,
-        deviceName: d.deviceModel || `海康设备_${d.ipAddress}`,
+        deviceName: d.deviceModel || t('unifiedDeviceDiscovery.hikDevicePrefix', { ip: d.ipAddress }),
         deviceType: d.deviceType,
       })),
     };
@@ -559,7 +561,7 @@ export function UnifiedDeviceDiscoveryScreen() {
       return {
         imported: 0,
         failed: devices.length,
-        errors: [`批量导入失败: ${errorMessage}`],
+        errors: [t('unifiedDeviceDiscovery.alerts.batchImportFailed', { error: errorMessage })],
       };
     }
   };
@@ -595,7 +597,7 @@ export function UnifiedDeviceDiscoveryScreen() {
           },
           credentials.username,
           credentials.password,
-          device.deviceModel || `大华设备_${device.ipAddress}`
+          device.deviceModel || t('unifiedDeviceDiscovery.dahuaDevicePrefix', { ip: device.ipAddress })
         );
         imported++;
       } catch (error) {
@@ -613,11 +615,11 @@ export function UnifiedDeviceDiscoveryScreen() {
    */
   const handleBatchImport = async () => {
     if (!username.trim()) {
-      Alert.alert('提示', '请输入用户名');
+      Alert.alert(t('unifiedDeviceDiscovery.alerts.tipTitle'), t('unifiedDeviceDiscovery.alerts.usernameRequired'));
       return;
     }
     if (!password.trim()) {
-      Alert.alert('提示', '请输入密码');
+      Alert.alert(t('unifiedDeviceDiscovery.alerts.tipTitle'), t('unifiedDeviceDiscovery.alerts.passwordRequired'));
       return;
     }
 
@@ -652,13 +654,13 @@ export function UnifiedDeviceDiscoveryScreen() {
             port: device.port,
             username: credentials.username,
             password: credentials.password,
-            deviceName: device.deviceModel || `设备_${device.ipAddress}`,
+            deviceName: device.deviceModel || t('unifiedDeviceDiscovery.genericDevicePrefix', { ip: device.ipAddress }),
             deviceType: (device.deviceType as IsapiDeviceType) || 'IPC',
           });
           unknownImported++;
         } catch {
           unknownFailed++;
-          unknownErrors.push(`${device.ipAddress}: 未知品牌，导入失败`);
+          unknownErrors.push(t('unifiedDeviceDiscovery.alerts.unknownBrandImportFailed', { ip: device.ipAddress }));
         }
       }
 
@@ -671,25 +673,38 @@ export function UnifiedDeviceDiscoveryScreen() {
 
       if (totalFailed > 0 && allErrors.length > 0) {
         const failedList = allErrors.slice(0, 5).join('\n');
-        const moreText = allErrors.length > 5 ? `\n...及其他 ${allErrors.length - 5} 个错误` : '';
+        const moreText = allErrors.length > 5 ? t('unifiedDeviceDiscovery.alerts.moreErrors', { count: allErrors.length - 5 }) : '';
         Alert.alert(
-          '导入完成',
-          `成功导入 ${totalImported} 台设备\n失败 ${totalFailed} 台设备\n\n失败详情:\n${failedList}${moreText}`,
+          t('unifiedDeviceDiscovery.alerts.importCompleteTitle'),
+          t('unifiedDeviceDiscovery.alerts.importCompleteMessage', {
+            imported: totalImported,
+            failed: totalFailed,
+            details: failedList,
+            more: moreText,
+          }),
           [
-            { text: '查看设备列表', onPress: () => navigation.navigate('IsapiDeviceList') },
-            { text: '继续扫描', style: 'cancel' },
+            { text: t('unifiedDeviceDiscovery.alerts.viewDeviceList'), onPress: () => navigation.navigate('IsapiDeviceList') },
+            { text: t('unifiedDeviceDiscovery.alerts.continueScan'), style: 'cancel' },
           ]
         );
       } else {
+        const extra = unknownImported > 0
+          ? t('unifiedDeviceDiscovery.alerts.importExtraUnknown', { count: unknownImported })
+          : '';
         Alert.alert(
-          '导入成功',
-          `已成功导入 ${totalImported} 台设备\n• 海康威视: ${hikResult.imported} 台\n• 大华: ${dahuaResult.imported} 台${unknownImported > 0 ? `\n• 其他: ${unknownImported} 台` : ''}`,
-          [{ text: '查看设备列表', onPress: () => navigation.navigate('IsapiDeviceList') }]
+          t('unifiedDeviceDiscovery.alerts.importSuccessTitle'),
+          t('unifiedDeviceDiscovery.alerts.importSuccessMessage', {
+            total: totalImported,
+            hik: hikResult.imported,
+            dahua: dahuaResult.imported,
+            extra,
+          }),
+          [{ text: t('unifiedDeviceDiscovery.alerts.viewDeviceList'), onPress: () => navigation.navigate('IsapiDeviceList') }]
         );
       }
     } catch (error) {
       console.error('Batch import failed:', error);
-      Alert.alert('导入失败', '批量导入设备失败，请检查用户名密码是否正确');
+      Alert.alert(t('unifiedDeviceDiscovery.alerts.importFailedTitle'), t('unifiedDeviceDiscovery.alerts.importFailedMessage'));
     } finally {
       setImporting(false);
     }
@@ -708,7 +723,7 @@ export function UnifiedDeviceDiscoveryScreen() {
 
   const handleActivateDevice = async () => {
     if (!activatingDevice || !activatingDevice.macAddress) {
-      Alert.alert('错误', '设备信息不完整');
+      Alert.alert(t('unifiedDeviceDiscovery.alerts.errorTitle'), t('unifiedDeviceDiscovery.alerts.deviceIncomplete'));
       return;
     }
 
@@ -717,11 +732,11 @@ export function UnifiedDeviceDiscoveryScreen() {
     if (passwordMode === 'manual') {
       const validation = validateHikvisionPassword(activatePassword);
       if (!validation.valid) {
-        Alert.alert('密码不符合要求', validation.error);
+        Alert.alert(t('unifiedDeviceDiscovery.alerts.passwordInvalidTitle'), validation.error);
         return;
       }
       if (activatePassword !== activateConfirmPassword) {
-        Alert.alert('密码不匹配', '两次输入的密码不一致');
+        Alert.alert(t('unifiedDeviceDiscovery.alerts.passwordMismatchTitle'), t('unifiedDeviceDiscovery.alerts.passwordMismatchMessage'));
         return;
       }
     }
@@ -738,7 +753,7 @@ export function UnifiedDeviceDiscoveryScreen() {
         const dahuaResult = await initializeDahuaDevice(activatingDevice.macAddress, finalPassword);
         result = { success: dahuaResult.success, message: dahuaResult.message };
       } else {
-        Alert.alert('错误', '不支持激活此品牌的设备');
+        Alert.alert(t('unifiedDeviceDiscovery.alerts.errorTitle'), t('unifiedDeviceDiscovery.alerts.unsupportedBrand'));
         return;
       }
 
@@ -753,30 +768,30 @@ export function UnifiedDeviceDiscoveryScreen() {
         );
 
         Alert.alert(
-          '激活成功',
+          t('unifiedDeviceDiscovery.alerts.activateSuccessTitle'),
           passwordMode === 'auto'
-            ? `设备已激活\n\n自动生成的密码：${finalPassword}\n\n请妥善保存此密码`
-            : '设备已激活',
+            ? t('unifiedDeviceDiscovery.alerts.activateSuccessAuto', { password: finalPassword })
+            : t('unifiedDeviceDiscovery.alerts.activateSuccessManual'),
           [
             {
-              text: '复制密码',
+              text: t('unifiedDeviceDiscovery.alerts.copyPassword'),
               onPress: async () => {
                 await Clipboard.setStringAsync(finalPassword);
-                Alert.alert('已复制', '密码已复制到剪贴板');
+                Alert.alert(t('unifiedDeviceDiscovery.alerts.copiedTitle'), t('unifiedDeviceDiscovery.alerts.copiedMessage'));
               },
             },
             {
-              text: '确定',
+              text: t('unifiedDeviceDiscovery.alerts.confirm'),
               onPress: () => setActivateModalVisible(false),
             },
           ]
         );
       } else {
-        Alert.alert('激活失败', result.message || '激活失败');
+        Alert.alert(t('unifiedDeviceDiscovery.alerts.activateFailedTitle'), result.message || t('unifiedDeviceDiscovery.alerts.activateFailedFallback'));
       }
     } catch (error) {
       console.error('Device activation failed:', error);
-      Alert.alert('激活失败', '请检查网络连接');
+      Alert.alert(t('unifiedDeviceDiscovery.alerts.activateFailedTitle'), t('unifiedDeviceDiscovery.alerts.scanFailedMessage'));
     } finally {
       setIsActivating(false);
     }
@@ -796,12 +811,7 @@ export function UnifiedDeviceDiscoveryScreen() {
   };
 
   const getBrandDisplayName = (manufacturer: UnifiedDiscoveredDevice['manufacturer']): string => {
-    const names = {
-      HIKVISION: '海康威视',
-      DAHUA: '大华',
-      UNKNOWN: '未知',
-    };
-    return names[manufacturer];
+    return t(`unifiedDeviceDiscovery.brands.${manufacturer}`);
   };
 
   const isScanning = discoveryMode === 'discovering';
@@ -829,7 +839,7 @@ export function UnifiedDeviceDiscoveryScreen() {
             <Icon source={getDeviceIcon(item.deviceType)} size={28} color={brandColor} />
             <View style={styles.deviceTextInfo}>
               <Text style={styles.deviceName}>
-                {item.deviceModel || `${getBrandDisplayName(item.manufacturer)} 设备`}
+                {item.deviceModel || t('unifiedDeviceDiscovery.deviceFallback', { brand: getBrandDisplayName(item.manufacturer) })}
               </Text>
               <Text style={styles.deviceType}>
                 {getIsapiDeviceTypeName(item.deviceType as IsapiDeviceType) || item.deviceType}
@@ -868,12 +878,12 @@ export function UnifiedDeviceDiscoveryScreen() {
             {item.isActivated ? (
               <>
                 <Icon source="check-circle" size={16} color="#48bb78" />
-                <Text style={[styles.detailText, { color: '#48bb78' }]}>已激活</Text>
+                <Text style={[styles.detailText, { color: '#48bb78' }]}>{t('unifiedDeviceDiscovery.activated')}</Text>
               </>
             ) : (
               <>
                 <Icon source="alert-circle" size={16} color="#e53e3e" />
-                <Text style={[styles.detailText, { color: '#e53e3e' }]}>未激活</Text>
+                <Text style={[styles.detailText, { color: '#e53e3e' }]}>{t('unifiedDeviceDiscovery.inactive')}</Text>
               </>
             )}
           </View>
@@ -902,7 +912,7 @@ export function UnifiedDeviceDiscoveryScreen() {
             }}
           >
             <Icon source="key" size={16} color="#ffffff" />
-            <Text style={styles.activateButtonText}>激活设备</Text>
+            <Text style={styles.activateButtonText}>{t('unifiedDeviceDiscovery.activateButton')}</Text>
           </TouchableOpacity>
         )}
       </TouchableOpacity>
@@ -915,9 +925,9 @@ export function UnifiedDeviceDiscoveryScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header with Brand Filter */}
       <View style={styles.filterSection}>
-        <Text style={styles.sectionTitle}>设备发现</Text>
+        <Text style={styles.sectionTitle}>{t('unifiedDeviceDiscovery.title')}</Text>
         <Text style={styles.sectionDescription}>
-          同时发现海康威视和大华摄像头设备
+          {t('unifiedDeviceDiscovery.description')}
         </Text>
 
         {/* Brand Filter Chips */}
@@ -934,7 +944,7 @@ export function UnifiedDeviceDiscoveryScreen() {
             <Text style={[
               styles.filterChipText,
               brandFilter === 'ALL' && styles.filterChipTextActive,
-            ]}>全部</Text>
+            ]}>{t('unifiedDeviceDiscovery.brands.ALL')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -949,7 +959,7 @@ export function UnifiedDeviceDiscoveryScreen() {
             <Text style={[
               styles.filterChipText,
               { color: brandFilter === 'HIKVISION' ? '#ffffff' : BRAND_COLORS.HIKVISION },
-            ]}>海康威视</Text>
+            ]}>{t('unifiedDeviceDiscovery.brands.HIKVISION')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -964,7 +974,7 @@ export function UnifiedDeviceDiscoveryScreen() {
             <Text style={[
               styles.filterChipText,
               { color: brandFilter === 'DAHUA' ? '#ffffff' : BRAND_COLORS.DAHUA },
-            ]}>大华</Text>
+            ]}>{t('unifiedDeviceDiscovery.brands.DAHUA')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -978,12 +988,12 @@ export function UnifiedDeviceDiscoveryScreen() {
             {isScanning ? (
               <>
                 <ActivityIndicator size="small" color="#ffffff" />
-                <Text style={styles.scanButtonText}>正在搜索设备...</Text>
+                <Text style={styles.scanButtonText}>{t('unifiedDeviceDiscovery.scanning')}</Text>
               </>
             ) : (
               <>
                 <Icon source="radar" size={20} color="#ffffff" />
-                <Text style={styles.scanButtonText}>开始扫描</Text>
+                <Text style={styles.scanButtonText}>{t('unifiedDeviceDiscovery.startScan')}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -1004,9 +1014,16 @@ export function UnifiedDeviceDiscoveryScreen() {
                   ) : null}
                 </View>
                 <Text style={styles.brandProgressText}>
-                  海康威视: {brandProgress.hikvision.status === 'discovering' ? '搜索中...' :
-                            brandProgress.hikvision.status === 'completed' ? `发现 ${brandProgress.hikvision.deviceCount} 台` :
-                            brandProgress.hikvision.status === 'error' ? '搜索失败' : '待搜索'}
+                  {t('unifiedDeviceDiscovery.progressLabel', {
+                    brand: t('unifiedDeviceDiscovery.brands.HIKVISION'),
+                    status: brandProgress.hikvision.status === 'discovering'
+                      ? t('unifiedDeviceDiscovery.statusDiscovering')
+                      : brandProgress.hikvision.status === 'completed'
+                        ? t('unifiedDeviceDiscovery.statusFound', { count: brandProgress.hikvision.deviceCount })
+                        : brandProgress.hikvision.status === 'error'
+                          ? t('unifiedDeviceDiscovery.statusError')
+                          : t('unifiedDeviceDiscovery.statusIdle'),
+                  })}
                 </Text>
               </View>
             )}
@@ -1022,9 +1039,16 @@ export function UnifiedDeviceDiscoveryScreen() {
                   ) : null}
                 </View>
                 <Text style={styles.brandProgressText}>
-                  大华: {brandProgress.dahua.status === 'discovering' ? '搜索中...' :
-                        brandProgress.dahua.status === 'completed' ? `发现 ${brandProgress.dahua.deviceCount} 台` :
-                        brandProgress.dahua.status === 'error' ? '搜索失败' : '待搜索'}
+                  {t('unifiedDeviceDiscovery.progressLabel', {
+                    brand: t('unifiedDeviceDiscovery.brands.DAHUA'),
+                    status: brandProgress.dahua.status === 'discovering'
+                      ? t('unifiedDeviceDiscovery.statusDiscovering')
+                      : brandProgress.dahua.status === 'completed'
+                        ? t('unifiedDeviceDiscovery.statusFound', { count: brandProgress.dahua.deviceCount })
+                        : brandProgress.dahua.status === 'error'
+                          ? t('unifiedDeviceDiscovery.statusError')
+                          : t('unifiedDeviceDiscovery.statusIdle'),
+                  })}
                 </Text>
               </View>
             )}
@@ -1037,7 +1061,7 @@ export function UnifiedDeviceDiscoveryScreen() {
             <View style={styles.fallbackHintContainer}>
               <Icon source="information" size={18} color="#ed8936" />
               <Text style={styles.fallbackHint}>
-                未通过广播发现设备，请手动输入网段地址进行扫描
+                {t('unifiedDeviceDiscovery.fallbackHint')}
               </Text>
             </View>
 
@@ -1048,7 +1072,7 @@ export function UnifiedDeviceDiscoveryScreen() {
                   style={styles.input}
                   value={networkCIDR}
                   onChangeText={setNetworkCIDR}
-                  placeholder="例如: 192.168.1.0/24"
+                  placeholder={t('unifiedDeviceDiscovery.cidrPlaceholder')}
                   keyboardType="default"
                   autoCapitalize="none"
                   editable={!isScanning}
@@ -1065,7 +1089,7 @@ export function UnifiedDeviceDiscoveryScreen() {
                 ) : (
                   <>
                     <Icon source="magnify" size={20} color="#ffffff" />
-                    <Text style={styles.scanButtonText}>扫描</Text>
+                    <Text style={styles.scanButtonText}>{t('unifiedDeviceDiscovery.scan')}</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -1080,7 +1104,7 @@ export function UnifiedDeviceDiscoveryScreen() {
               }}
             >
               <Icon source="refresh" size={16} color="#3182ce" />
-              <Text style={styles.retryButtonText}>重新自动搜索</Text>
+              <Text style={styles.retryButtonText}>{t('unifiedDeviceDiscovery.retryAuto')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -1091,10 +1115,14 @@ export function UnifiedDeviceDiscoveryScreen() {
             <ActivityIndicator size="small" color="#3182ce" />
             <View style={styles.progressInfo}>
               <Text style={styles.scanningText}>
-                正在扫描: {httpScanProgress.scannedCount}/{httpScanProgress.totalCount} ({httpScanProgress.percentage}%)
+                {t('unifiedDeviceDiscovery.httpProgress', {
+                  scanned: httpScanProgress.scannedCount,
+                  total: httpScanProgress.totalCount,
+                  percentage: httpScanProgress.percentage,
+                })}
               </Text>
               {httpScanProgress.foundCount > 0 && (
-                <Text style={styles.foundText}>已发现 {httpScanProgress.foundCount} 个设备</Text>
+                <Text style={styles.foundText}>{t('unifiedDeviceDiscovery.httpFound', { count: httpScanProgress.foundCount })}</Text>
               )}
             </View>
           </View>
@@ -1106,12 +1134,12 @@ export function UnifiedDeviceDiscoveryScreen() {
         <View style={styles.errorContainer}>
           <Icon source="alert-circle" size={20} color="#e53e3e" />
           <Text style={styles.errorText}>
-            {sadpError && `海康: ${sadpError}`}
+            {sadpError && `${t('unifiedDeviceDiscovery.brandShort.HIKVISION')}: ${sadpError}`}
             {sadpError && dahuaError && '\n'}
-            {dahuaError && `大华: ${dahuaError}`}
+            {dahuaError && `${t('unifiedDeviceDiscovery.brandShort.DAHUA')}: ${dahuaError}`}
           </Text>
           <TouchableOpacity onPress={handleParallelDiscovery}>
-            <Text style={styles.retryText}>重试</Text>
+            <Text style={styles.retryText}>{t('unifiedDeviceDiscovery.retry')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -1121,20 +1149,29 @@ export function UnifiedDeviceDiscoveryScreen() {
         <View style={styles.resultBar}>
           <View style={styles.resultInfo}>
             <Text style={styles.resultText}>
-              发现 {discoveredDevices.length} 台设备，已选择 {selectedDevices.size} 台
+              {t('unifiedDeviceDiscovery.resultSummary', {
+                total: discoveredDevices.length,
+                selected: selectedDevices.size,
+              })}
             </Text>
             <View style={styles.resultBrandSummary}>
               <Text style={[styles.resultBrandText, { color: BRAND_COLORS.HIKVISION }]}>
-                海康: {discoveredDevices.filter(d => d.manufacturer === 'HIKVISION').length}
+                {t('unifiedDeviceDiscovery.brandCount', {
+                  brand: t('unifiedDeviceDiscovery.brandShort.HIKVISION'),
+                  count: discoveredDevices.filter(d => d.manufacturer === 'HIKVISION').length,
+                })}
               </Text>
               <Text style={[styles.resultBrandText, { color: BRAND_COLORS.DAHUA }]}>
-                大华: {discoveredDevices.filter(d => d.manufacturer === 'DAHUA').length}
+                {t('unifiedDeviceDiscovery.brandCount', {
+                  brand: t('unifiedDeviceDiscovery.brandShort.DAHUA'),
+                  count: discoveredDevices.filter(d => d.manufacturer === 'DAHUA').length,
+                })}
               </Text>
             </View>
           </View>
           <TouchableOpacity style={styles.selectAllBtn} onPress={toggleSelectAll}>
             <Text style={styles.selectAllText}>
-              {selectedDevices.size === discoveredDevices.length ? '取消全选' : '全选'}
+              {selectedDevices.size === discoveredDevices.length ? t('unifiedDeviceDiscovery.deselectAll') : t('unifiedDeviceDiscovery.selectAll')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1150,9 +1187,9 @@ export function UnifiedDeviceDiscoveryScreen() {
           !isScanning ? (
             <View style={styles.emptyContainer}>
               <Icon source="radar" size={60} color="#a0aec0" />
-              <Text style={styles.emptyText}>暂无发现设备</Text>
+              <Text style={styles.emptyText}>{t('unifiedDeviceDiscovery.emptyTitle')}</Text>
               <Text style={styles.emptySubText}>
-                {showHttpFallback ? '请输入网段地址后点击扫描' : '点击开始扫描按钮'}
+                {showHttpFallback ? t('unifiedDeviceDiscovery.emptyHintFallback') : t('unifiedDeviceDiscovery.emptyHintDefault')}
               </Text>
             </View>
           ) : null
@@ -1169,7 +1206,7 @@ export function UnifiedDeviceDiscoveryScreen() {
           >
             <Icon source="import" size={22} color="#ffffff" />
             <Text style={styles.importButtonText}>
-              批量导入 ({selectedDevices.size})
+              {t('unifiedDeviceDiscovery.batchImport', { count: selectedDevices.size })}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1188,7 +1225,7 @@ export function UnifiedDeviceDiscoveryScreen() {
         >
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>导入设备配置</Text>
+              <Text style={styles.modalTitle}>{t('unifiedDeviceDiscovery.importModal.title')}</Text>
               <TouchableOpacity
                 onPress={() => !importing && setImportModalVisible(false)}
                 disabled={importing}
@@ -1199,13 +1236,13 @@ export function UnifiedDeviceDiscoveryScreen() {
 
             <ScrollView style={styles.modalContent}>
               <Text style={styles.modalDescription}>
-                请输入设备的统一登录凭证，将应用于所有选中的设备
+                {t('unifiedDeviceDiscovery.importModal.description')}
               </Text>
 
               <View style={styles.selectedSummary}>
                 <Icon source="check-circle" size={18} color="#48bb78" />
                 <Text style={styles.selectedSummaryText}>
-                  已选择 {selectedDevices.size} 台设备
+                  {t('unifiedDeviceDiscovery.importModal.selectedCount', { count: selectedDevices.size })}
                 </Text>
               </View>
 
@@ -1214,28 +1251,34 @@ export function UnifiedDeviceDiscoveryScreen() {
                 {discoveredDevices.filter(d => selectedDevices.has(d.id) && d.manufacturer === 'HIKVISION').length > 0 && (
                   <View style={[styles.brandBreakdownItem, { borderLeftColor: BRAND_COLORS.HIKVISION }]}>
                     <Text style={styles.brandBreakdownText}>
-                      海康威视: {discoveredDevices.filter(d => selectedDevices.has(d.id) && d.manufacturer === 'HIKVISION').length} 台
+                      {t('unifiedDeviceDiscovery.importModal.brandCount', {
+                        brand: t('unifiedDeviceDiscovery.brands.HIKVISION'),
+                        count: discoveredDevices.filter(d => selectedDevices.has(d.id) && d.manufacturer === 'HIKVISION').length,
+                      })}
                     </Text>
                   </View>
                 )}
                 {discoveredDevices.filter(d => selectedDevices.has(d.id) && d.manufacturer === 'DAHUA').length > 0 && (
                   <View style={[styles.brandBreakdownItem, { borderLeftColor: BRAND_COLORS.DAHUA }]}>
                     <Text style={styles.brandBreakdownText}>
-                      大华: {discoveredDevices.filter(d => selectedDevices.has(d.id) && d.manufacturer === 'DAHUA').length} 台
+                      {t('unifiedDeviceDiscovery.importModal.brandCount', {
+                        brand: t('unifiedDeviceDiscovery.brands.DAHUA'),
+                        count: discoveredDevices.filter(d => selectedDevices.has(d.id) && d.manufacturer === 'DAHUA').length,
+                      })}
                     </Text>
                   </View>
                 )}
               </View>
 
               <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>用户名</Text>
+                <Text style={styles.formLabel}>{t('unifiedDeviceDiscovery.importModal.usernameLabel')}</Text>
                 <View style={styles.formInputWrapper}>
                   <Icon source="account" size={20} color="#718096" />
                   <TextInput
                     style={styles.formInput}
                     value={username}
                     onChangeText={setUsername}
-                    placeholder="请输入用户名"
+                    placeholder={t('unifiedDeviceDiscovery.importModal.usernamePlaceholder')}
                     autoCapitalize="none"
                     editable={!importing}
                   />
@@ -1243,14 +1286,14 @@ export function UnifiedDeviceDiscoveryScreen() {
               </View>
 
               <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>密码</Text>
+                <Text style={styles.formLabel}>{t('unifiedDeviceDiscovery.importModal.passwordLabel')}</Text>
                 <View style={styles.formInputWrapper}>
                   <Icon source="lock" size={20} color="#718096" />
                   <TextInput
                     style={styles.formInput}
                     value={password}
                     onChangeText={setPassword}
-                    placeholder="请输入密码"
+                    placeholder={t('unifiedDeviceDiscovery.importModal.passwordPlaceholder')}
                     secureTextEntry
                     editable={!importing}
                   />
@@ -1258,7 +1301,7 @@ export function UnifiedDeviceDiscoveryScreen() {
               </View>
 
               <Text style={styles.formHint}>
-                提示：如果设备使用不同的登录凭证，导入后可单独修改
+                {t('unifiedDeviceDiscovery.importModal.hint')}
               </Text>
             </ScrollView>
 
@@ -1268,7 +1311,7 @@ export function UnifiedDeviceDiscoveryScreen() {
                 onPress={() => setImportModalVisible(false)}
                 disabled={importing}
               >
-                <Text style={styles.cancelButtonText}>取消</Text>
+                <Text style={styles.cancelButtonText}>{t('unifiedDeviceDiscovery.importModal.cancel')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1281,7 +1324,7 @@ export function UnifiedDeviceDiscoveryScreen() {
                 ) : (
                   <>
                     <Icon source="check" size={20} color="#ffffff" />
-                    <Text style={styles.confirmButtonText}>确认导入</Text>
+                    <Text style={styles.confirmButtonText}>{t('unifiedDeviceDiscovery.importModal.confirm')}</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -1303,7 +1346,7 @@ export function UnifiedDeviceDiscoveryScreen() {
         >
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>激活设备</Text>
+              <Text style={styles.modalTitle}>{t('unifiedDeviceDiscovery.activateModal.title')}</Text>
               <TouchableOpacity
                 onPress={() => !isActivating && setActivateModalVisible(false)}
                 disabled={isActivating}
@@ -1321,7 +1364,7 @@ export function UnifiedDeviceDiscoveryScreen() {
                 />
                 <View style={styles.activateDeviceDetails}>
                   <Text style={styles.activateDeviceName}>
-                    {activatingDevice?.deviceModel || getBrandDisplayName(activatingDevice?.manufacturer || 'UNKNOWN') + ' 设备'}
+                    {activatingDevice?.deviceModel || t('unifiedDeviceDiscovery.deviceFallback', { brand: getBrandDisplayName(activatingDevice?.manufacturer || 'UNKNOWN') })}
                   </Text>
                   <Text style={styles.activateDeviceIp}>
                     IP: {activatingDevice?.ipAddress}
@@ -1338,12 +1381,12 @@ export function UnifiedDeviceDiscoveryScreen() {
               </View>
 
               <Text style={styles.activateHint}>
-                此设备尚未激活，请选择密码设置方式
+                {t('unifiedDeviceDiscovery.activateModal.hint')}
               </Text>
 
               {/* Password Mode Toggle */}
               <View style={styles.passwordModeContainer}>
-                <Text style={styles.formLabel}>选择密码方式：</Text>
+                <Text style={styles.formLabel}>{t('unifiedDeviceDiscovery.activateModal.modeLabel')}</Text>
                 <View style={styles.passwordModeButtons}>
                   <TouchableOpacity
                     style={[
@@ -1364,7 +1407,7 @@ export function UnifiedDeviceDiscoveryScreen() {
                         passwordMode === 'auto' && styles.passwordModeButtonTextActive,
                       ]}
                     >
-                      自动生成（推荐）
+                      {t('unifiedDeviceDiscovery.activateModal.modeAuto')}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -1386,7 +1429,7 @@ export function UnifiedDeviceDiscoveryScreen() {
                         passwordMode === 'manual' && styles.passwordModeButtonTextActive,
                       ]}
                     >
-                      手动输入
+                      {t('unifiedDeviceDiscovery.activateModal.modeManual')}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1395,18 +1438,18 @@ export function UnifiedDeviceDiscoveryScreen() {
               {/* Auto-generated Password Display */}
               {passwordMode === 'auto' && (
                 <View style={styles.generatedPasswordContainer}>
-                  <Text style={styles.generatedPasswordLabel}>生成的密码：</Text>
+                  <Text style={styles.generatedPasswordLabel}>{t('unifiedDeviceDiscovery.activateModal.generatedLabel')}</Text>
                   <View style={styles.generatedPasswordRow}>
                     <Text style={styles.generatedPasswordText}>{generatedPassword}</Text>
                     <TouchableOpacity
                       style={styles.copyPasswordButton}
                       onPress={async () => {
                         await Clipboard.setStringAsync(generatedPassword);
-                        Alert.alert('已复制', '密码已复制到剪贴板');
+                        Alert.alert(t('unifiedDeviceDiscovery.alerts.copiedTitle'), t('unifiedDeviceDiscovery.alerts.copiedMessage'));
                       }}
                     >
                       <Icon source="content-copy" size={18} color="#3182ce" />
-                      <Text style={styles.copyPasswordText}>复制</Text>
+                      <Text style={styles.copyPasswordText}>{t('unifiedDeviceDiscovery.activateModal.copy')}</Text>
                     </TouchableOpacity>
                   </View>
                   <TouchableOpacity
@@ -1415,12 +1458,12 @@ export function UnifiedDeviceDiscoveryScreen() {
                     disabled={isActivating}
                   >
                     <Icon source="refresh" size={16} color="#3182ce" />
-                    <Text style={styles.regenerateButtonText}>重新生成</Text>
+                    <Text style={styles.regenerateButtonText}>{t('unifiedDeviceDiscovery.activateModal.regenerate')}</Text>
                   </TouchableOpacity>
                   <View style={styles.autoPasswordWarning}>
                     <Icon source="alert-circle-outline" size={18} color="#c05621" />
                     <Text style={styles.autoPasswordWarningText}>
-                      请保存此密码，激活后系统将自动记录，后续操作可自动填入
+                      {t('unifiedDeviceDiscovery.activateModal.autoWarning')}
                     </Text>
                   </View>
                 </View>
@@ -1430,14 +1473,14 @@ export function UnifiedDeviceDiscoveryScreen() {
               {passwordMode === 'manual' && (
                 <>
                   <View style={styles.formGroup}>
-                    <Text style={styles.formLabel}>设置密码</Text>
+                    <Text style={styles.formLabel}>{t('unifiedDeviceDiscovery.activateModal.setPasswordLabel')}</Text>
                     <View style={styles.formInputWrapper}>
                       <Icon source="lock" size={20} color="#718096" />
                       <TextInput
                         style={styles.formInput}
                         value={activatePassword}
                         onChangeText={setActivatePassword}
-                        placeholder="请输入密码（8-16位）"
+                        placeholder={t('unifiedDeviceDiscovery.activateModal.setPasswordPlaceholder')}
                         secureTextEntry
                         editable={!isActivating}
                       />
@@ -1445,14 +1488,14 @@ export function UnifiedDeviceDiscoveryScreen() {
                   </View>
 
                   <View style={styles.formGroup}>
-                    <Text style={styles.formLabel}>确认密码</Text>
+                    <Text style={styles.formLabel}>{t('unifiedDeviceDiscovery.activateModal.confirmPasswordLabel')}</Text>
                     <View style={styles.formInputWrapper}>
                       <Icon source="lock-check" size={20} color="#718096" />
                       <TextInput
                         style={styles.formInput}
                         value={activateConfirmPassword}
                         onChangeText={setActivateConfirmPassword}
-                        placeholder="请再次输入密码"
+                        placeholder={t('unifiedDeviceDiscovery.activateModal.confirmPasswordPlaceholder')}
                         secureTextEntry
                         editable={!isActivating}
                       />
@@ -1462,10 +1505,10 @@ export function UnifiedDeviceDiscoveryScreen() {
               )}
 
               <View style={styles.passwordRequirements}>
-                <Text style={styles.passwordRequirementsTitle}>密码要求：</Text>
-                <Text style={styles.passwordRequirementItem}>- 长度 8-16 位</Text>
-                <Text style={styles.passwordRequirementItem}>- 至少包含大写字母、小写字母、数字中的两种</Text>
-                <Text style={styles.passwordRequirementItem}>- 不能包含用户名 admin</Text>
+                <Text style={styles.passwordRequirementsTitle}>{t('unifiedDeviceDiscovery.activateModal.reqTitle')}</Text>
+                <Text style={styles.passwordRequirementItem}>{t('unifiedDeviceDiscovery.activateModal.req1')}</Text>
+                <Text style={styles.passwordRequirementItem}>{t('unifiedDeviceDiscovery.activateModal.req2')}</Text>
+                <Text style={styles.passwordRequirementItem}>{t('unifiedDeviceDiscovery.activateModal.req3')}</Text>
               </View>
             </ScrollView>
 
@@ -1475,7 +1518,7 @@ export function UnifiedDeviceDiscoveryScreen() {
                 onPress={() => setActivateModalVisible(false)}
                 disabled={isActivating}
               >
-                <Text style={styles.cancelButtonText}>取消</Text>
+                <Text style={styles.cancelButtonText}>{t('unifiedDeviceDiscovery.activateModal.cancel')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1488,7 +1531,7 @@ export function UnifiedDeviceDiscoveryScreen() {
                 ) : (
                   <>
                     <Icon source="check" size={20} color="#ffffff" />
-                    <Text style={styles.confirmButtonText}>确认激活</Text>
+                    <Text style={styles.confirmButtonText}>{t('unifiedDeviceDiscovery.activateModal.confirm')}</Text>
                   </>
                 )}
               </TouchableOpacity>

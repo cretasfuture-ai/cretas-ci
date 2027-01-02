@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Icon, Switch } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import isapiApiClient, {
   CreateIsapiDeviceRequest,
   getDeviceTypeName,
@@ -40,12 +41,12 @@ type NavigationProp = NativeStackNavigationProp<IsapiStackParamList, 'DeviceSetu
 // Wizard step definitions
 type WizardStep = 'scan' | 'activate' | 'network' | 'push' | 'complete';
 
-const WIZARD_STEPS: { key: WizardStep; title: string; icon: string }[] = [
-  { key: 'scan', title: '扫描设备', icon: 'radar' },
-  { key: 'activate', title: '激活设备', icon: 'key' },
-  { key: 'network', title: '网络配置', icon: 'lan' },
-  { key: 'push', title: '推送配置', icon: 'bell' },
-  { key: 'complete', title: '完成', icon: 'check-circle' },
+const WIZARD_STEPS: { key: WizardStep; icon: string }[] = [
+  { key: 'scan', icon: 'radar' },
+  { key: 'activate', icon: 'key' },
+  { key: 'network', icon: 'lan' },
+  { key: 'push', icon: 'bell' },
+  { key: 'complete', icon: 'check-circle' },
 ];
 
 // Extended device type with activation status
@@ -66,6 +67,7 @@ interface WizardDevice extends DiscoveredDevice {
 }
 
 export function DeviceSetupWizardScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<NavigationProp>();
 
   // Wizard state
@@ -152,13 +154,13 @@ export function DeviceSetupWizardScreen() {
 
   const handleScan = useCallback(async () => {
     if (!networkCIDR.trim()) {
-      Alert.alert('提示', '请输入网段地址');
+      Alert.alert(t('deviceSetupWizard.alerts.tipTitle'), t('deviceSetupWizard.alerts.cidrRequired'));
       return;
     }
 
     const validation = LocalDeviceDiscovery.validateCIDR(networkCIDR);
     if (!validation.valid) {
-      Alert.alert('格式错误', validation.error || '请输入有效的 CIDR 格式');
+      Alert.alert(t('deviceSetupWizard.alerts.formatErrorTitle'), validation.error || t('deviceSetupWizard.alerts.cidrInvalid'));
       return;
     }
 
@@ -190,18 +192,18 @@ export function DeviceSetupWizardScreen() {
 
       if (devices.length === 0) {
         Alert.alert(
-          '扫描完成',
-          '未发现任何设备\n\n请确认:\n1. 设备已通电并联网\n2. 设备与手机在同一局域网\n3. 网段地址正确'
+          t('deviceSetupWizard.alerts.scanCompleteTitle'),
+          t('deviceSetupWizard.alerts.scanNoDevices')
         );
       }
     } catch (err) {
       console.error('设备扫描失败:', err);
-      setScanError('设备扫描失败，请检查网络连接');
+      setScanError(t('deviceSetupWizard.alerts.scanFailed'));
     } finally {
       setScanning(false);
       setScanProgress(null);
     }
-  }, [networkCIDR]);
+  }, [networkCIDR, t]);
 
   const handleSelectDevice = (device: WizardDevice) => {
     setSelectedDevice(device);
@@ -216,7 +218,7 @@ export function DeviceSetupWizardScreen() {
 
   const handleConfirmDeviceSelection = () => {
     if (!selectedDevice) {
-      Alert.alert('提示', '请选择要配置的设备');
+      Alert.alert(t('deviceSetupWizard.alerts.tipTitle'), t('deviceSetupWizard.alerts.selectDeviceRequired'));
       return;
     }
 
@@ -237,19 +239,19 @@ export function DeviceSetupWizardScreen() {
     const errors: string[] = [];
 
     if (password.length < 8) {
-      errors.push('密码长度至少8位');
+      errors.push(t('deviceSetupWizard.validation.minLen'));
     }
     if (password.length > 16) {
-      errors.push('密码长度不能超过16位');
+      errors.push(t('deviceSetupWizard.validation.maxLen'));
     }
     if (!/[A-Z]/.test(password)) {
-      errors.push('需要包含大写字母');
+      errors.push(t('deviceSetupWizard.validation.needUpper'));
     }
     if (!/[a-z]/.test(password)) {
-      errors.push('需要包含小写字母');
+      errors.push(t('deviceSetupWizard.validation.needLower'));
     }
     if (!/[0-9]/.test(password)) {
-      errors.push('需要包含数字');
+      errors.push(t('deviceSetupWizard.validation.needDigit'));
     }
 
     return { valid: errors.length === 0, errors };
@@ -257,18 +259,18 @@ export function DeviceSetupWizardScreen() {
 
   const handleActivateDevice = async () => {
     if (!newPassword) {
-      Alert.alert('提示', '请输入新密码');
+      Alert.alert(t('deviceSetupWizard.alerts.tipTitle'), t('deviceSetupWizard.alerts.passwordRequired'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      Alert.alert('提示', '两次输入的密码不一致');
+      Alert.alert(t('deviceSetupWizard.alerts.tipTitle'), t('deviceSetupWizard.alerts.passwordMismatch'));
       return;
     }
 
     const validation = validatePassword(newPassword);
     if (!validation.valid) {
-      Alert.alert('密码不符合要求', validation.errors.join('\n'));
+      Alert.alert(t('deviceSetupWizard.alerts.passwordInvalidTitle'), validation.errors.join('\n'));
       return;
     }
 
@@ -288,12 +290,12 @@ export function DeviceSetupWizardScreen() {
         });
       }
 
-      Alert.alert('激活成功', '设备已成功激活', [
-        { text: '继续配置', onPress: goToNextStep },
+      Alert.alert(t('deviceSetupWizard.alerts.activateSuccessTitle'), t('deviceSetupWizard.alerts.activateSuccessMessage'), [
+        { text: t('deviceSetupWizard.alerts.continueConfig'), onPress: goToNextStep },
       ]);
     } catch (err) {
       console.error('激活设备失败:', err);
-      Alert.alert('激活失败', '设备激活失败，请重试');
+      Alert.alert(t('deviceSetupWizard.alerts.activateFailedTitle'), t('deviceSetupWizard.alerts.activateFailedMessage'));
     } finally {
       setActivating(false);
     }
@@ -301,12 +303,12 @@ export function DeviceSetupWizardScreen() {
 
   const handleSkipActivation = () => {
     Alert.alert(
-      '跳过激活',
-      '如果设备已激活，可以跳过此步骤。如果设备未激活，将无法完成配置。',
+      t('deviceSetupWizard.alerts.skipActivateTitle'),
+      t('deviceSetupWizard.alerts.skipActivateMessage'),
       [
-        { text: '取消', style: 'cancel' },
+        { text: t('deviceSetupWizard.alerts.cancel'), style: 'cancel' },
         {
-          text: '跳过',
+          text: t('deviceSetupWizard.alerts.skip'),
           onPress: () => {
             if (selectedDevice) {
               setSelectedDevice({ ...selectedDevice, activated: true });
@@ -332,15 +334,15 @@ export function DeviceSetupWizardScreen() {
   const handleConfigureNetwork = async () => {
     if (!useDhcp) {
       if (!validateIpAddress(ipAddress)) {
-        Alert.alert('提示', '请输入有效的 IP 地址');
+        Alert.alert(t('deviceSetupWizard.alerts.tipTitle'), t('deviceSetupWizard.alerts.ipInvalid'));
         return;
       }
       if (!validateIpAddress(subnetMask)) {
-        Alert.alert('提示', '请输入有效的子网掩码');
+        Alert.alert(t('deviceSetupWizard.alerts.tipTitle'), t('deviceSetupWizard.alerts.subnetInvalid'));
         return;
       }
       if (!validateIpAddress(gateway)) {
-        Alert.alert('提示', '请输入有效的网关地址');
+        Alert.alert(t('deviceSetupWizard.alerts.tipTitle'), t('deviceSetupWizard.alerts.gatewayInvalid'));
         return;
       }
     }
@@ -368,7 +370,7 @@ export function DeviceSetupWizardScreen() {
       goToNextStep();
     } catch (err) {
       console.error('网络配置失败:', err);
-      Alert.alert('配置失败', '网络配置失败，请重试');
+      Alert.alert(t('deviceSetupWizard.alerts.configFailedTitle'), t('deviceSetupWizard.alerts.networkConfigFailed'));
     } finally {
       setConfiguringNetwork(false);
     }
@@ -415,7 +417,7 @@ export function DeviceSetupWizardScreen() {
       goToNextStep();
     } catch (err) {
       console.error('推送配置失败:', err);
-      Alert.alert('配置失败', '推送配置失败，请重试');
+      Alert.alert(t('deviceSetupWizard.alerts.configFailedTitle'), t('deviceSetupWizard.alerts.pushConfigFailed'));
     } finally {
       setConfiguringPush(false);
     }
@@ -439,7 +441,7 @@ export function DeviceSetupWizardScreen() {
 
   const handleRegisterDevice = async () => {
     if (!selectedDevice) {
-      Alert.alert('错误', '未选择设备');
+      Alert.alert(t('deviceSetupWizard.alerts.errorTitle'), t('deviceSetupWizard.alerts.noDeviceSelected'));
       return;
     }
 
@@ -464,7 +466,7 @@ export function DeviceSetupWizardScreen() {
       setRegisterSuccess(true);
     } catch (err) {
       console.error('注册设备失败:', err);
-      setRegisterError('注册设备失败，请检查网络连接或设备配置');
+      setRegisterError(t('deviceSetupWizard.alerts.registerFailed'));
     } finally {
       setRegistering(false);
     }
@@ -512,7 +514,7 @@ export function DeviceSetupWizardScreen() {
                   ]}
                   numberOfLines={1}
                 >
-                  {step.title}
+                  {t(`deviceSetupWizard.steps.${step.key}`)}
                 </Text>
               </View>
               {index < WIZARD_STEPS.length - 1 && (
@@ -543,9 +545,9 @@ export function DeviceSetupWizardScreen() {
 
     return (
       <View style={styles.stepContent}>
-        <Text style={styles.stepTitle}>扫描网络设备</Text>
+        <Text style={styles.stepTitle}>{t('deviceSetupWizard.scan.title')}</Text>
         <Text style={styles.stepDescription}>
-          输入网段地址，扫描发现局域网内的海康威视设备
+          {t('deviceSetupWizard.scan.description')}
         </Text>
 
         {/* Scan input */}
@@ -556,7 +558,7 @@ export function DeviceSetupWizardScreen() {
               style={styles.input}
               value={networkCIDR}
               onChangeText={setNetworkCIDR}
-              placeholder="例如: 192.168.1.0/24"
+              placeholder={t('deviceSetupWizard.scan.placeholder')}
               keyboardType="default"
               autoCapitalize="none"
               editable={!scanning}
@@ -572,7 +574,7 @@ export function DeviceSetupWizardScreen() {
             ) : (
               <>
                 <Icon source="radar" size={18} color="#ffffff" />
-                <Text style={styles.scanButtonText}>扫描</Text>
+                <Text style={styles.scanButtonText}>{t('deviceSetupWizard.scan.button')}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -587,8 +589,8 @@ export function DeviceSetupWizardScreen() {
               />
             </View>
             <Text style={styles.progressText}>
-              正在扫描: {scanProgress.scannedCount}/{scanProgress.totalCount}
-              {scanProgress.foundCount > 0 && ` (发现 ${scanProgress.foundCount} 个设备)`}
+              {t('deviceSetupWizard.scan.progress', { scanned: scanProgress.scannedCount, total: scanProgress.totalCount })}
+              {scanProgress.foundCount > 0 && t('deviceSetupWizard.scan.foundCount', { count: scanProgress.foundCount })}
             </Text>
           </View>
         )}
@@ -622,7 +624,7 @@ export function DeviceSetupWizardScreen() {
                   <Icon source={getDeviceIcon(item.deviceType)} size={24} color="#3182ce" />
                   <View style={styles.deviceCardInfo}>
                     <Text style={styles.deviceCardName}>
-                      {item.deviceName || `${item.manufacturer} 设备`}
+                      {item.deviceName || t('deviceSetupWizard.scan.deviceFallback', { manufacturer: item.manufacturer })}
                     </Text>
                     <Text style={styles.deviceCardIp}>{item.ipAddress}</Text>
                   </View>
@@ -638,7 +640,7 @@ export function DeviceSetupWizardScreen() {
                         item.activated ? styles.activatedText : styles.inactiveText,
                       ]}
                     >
-                      {item.activated ? '已激活' : '未激活'}
+                      {item.activated ? t('deviceSetupWizard.scan.activated') : t('deviceSetupWizard.scan.inactive')}
                     </Text>
                   </View>
                 </View>
@@ -647,7 +649,7 @@ export function DeviceSetupWizardScreen() {
                     MAC: {item.serialNumber || '-'}
                   </Text>
                   <Text style={styles.deviceCardDetail}>
-                    型号: {item.deviceModel || item.deviceType}
+                    {t('deviceSetupWizard.scan.modelLabel', { model: item.deviceModel || item.deviceType })}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -658,7 +660,7 @@ export function DeviceSetupWizardScreen() {
               <View style={styles.emptyContainer}>
                 <Icon source="radar" size={48} color="#a0aec0" />
                 <Text style={styles.emptyText}>
-                  {discoveredDevices.length === 0 ? '点击扫描按钮发现设备' : '未发现设备'}
+                  {discoveredDevices.length === 0 ? t('deviceSetupWizard.scan.emptyHint') : t('deviceSetupWizard.scan.emptyNone')}
                 </Text>
               </View>
             ) : null
@@ -673,7 +675,7 @@ export function DeviceSetupWizardScreen() {
             disabled={!selectedDevice}
           >
             <Text style={styles.primaryButtonText}>
-              {selectedDevice ? '下一步：配置设备' : '请选择设备'}
+              {selectedDevice ? t('deviceSetupWizard.scan.nextSelected') : t('deviceSetupWizard.scan.nextSelectPrompt')}
             </Text>
             <Icon source="arrow-right" size={20} color="#ffffff" />
           </TouchableOpacity>
@@ -688,9 +690,9 @@ export function DeviceSetupWizardScreen() {
 
     return (
       <ScrollView style={styles.stepContent}>
-        <Text style={styles.stepTitle}>激活设备</Text>
+        <Text style={styles.stepTitle}>{t('deviceSetupWizard.activate.title')}</Text>
         <Text style={styles.stepDescription}>
-          设备首次使用需要激活。请设置设备管理员密码。
+          {t('deviceSetupWizard.activate.description')}
         </Text>
 
         {selectedDevice && (
@@ -707,13 +709,13 @@ export function DeviceSetupWizardScreen() {
 
         {/* Password requirements */}
         <View style={styles.requirementsCard}>
-          <Text style={styles.requirementsTitle}>密码要求</Text>
+          <Text style={styles.requirementsTitle}>{t('deviceSetupWizard.activate.requirementsTitle')}</Text>
           <View style={styles.requirementsList}>
             {[
-              { text: '8-16位字符', valid: newPassword.length >= 8 && newPassword.length <= 16 },
-              { text: '包含大写字母', valid: /[A-Z]/.test(newPassword) },
-              { text: '包含小写字母', valid: /[a-z]/.test(newPassword) },
-              { text: '包含数字', valid: /[0-9]/.test(newPassword) },
+              { text: t('deviceSetupWizard.activate.reqLength'), valid: newPassword.length >= 8 && newPassword.length <= 16 },
+              { text: t('deviceSetupWizard.activate.reqUpper'), valid: /[A-Z]/.test(newPassword) },
+              { text: t('deviceSetupWizard.activate.reqLower'), valid: /[a-z]/.test(newPassword) },
+              { text: t('deviceSetupWizard.activate.reqDigit'), valid: /[0-9]/.test(newPassword) },
             ].map((req, index) => (
               <View key={index} style={styles.requirementItem}>
                 <Icon
@@ -733,14 +735,14 @@ export function DeviceSetupWizardScreen() {
 
         {/* Password input */}
         <View style={styles.formGroup}>
-          <Text style={styles.formLabel}>新密码</Text>
+          <Text style={styles.formLabel}>{t('deviceSetupWizard.activate.newPasswordLabel')}</Text>
           <View style={styles.passwordInputWrapper}>
             <Icon source="lock" size={20} color="#718096" />
             <TextInput
               style={styles.formInput}
               value={newPassword}
               onChangeText={setNewPassword}
-              placeholder="请输入新密码"
+              placeholder={t('deviceSetupWizard.activate.newPasswordPlaceholder')}
               secureTextEntry={!showPassword}
               editable={!activating}
             />
@@ -755,14 +757,14 @@ export function DeviceSetupWizardScreen() {
         </View>
 
         <View style={styles.formGroup}>
-          <Text style={styles.formLabel}>确认密码</Text>
+          <Text style={styles.formLabel}>{t('deviceSetupWizard.activate.confirmPasswordLabel')}</Text>
           <View style={styles.passwordInputWrapper}>
             <Icon source="lock-check" size={20} color="#718096" />
             <TextInput
               style={styles.formInput}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
-              placeholder="请再次输入密码"
+              placeholder={t('deviceSetupWizard.activate.confirmPasswordPlaceholder')}
               secureTextEntry={!showPassword}
               editable={!activating}
             />
@@ -780,7 +782,7 @@ export function DeviceSetupWizardScreen() {
         <View style={styles.buttonGroup}>
           <TouchableOpacity style={styles.secondaryButton} onPress={goToPreviousStep}>
             <Icon source="arrow-left" size={18} color="#3182ce" />
-            <Text style={styles.secondaryButtonText}>返回</Text>
+            <Text style={styles.secondaryButtonText}>{t('deviceSetupWizard.activate.back')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -796,7 +798,7 @@ export function DeviceSetupWizardScreen() {
               <ActivityIndicator size="small" color="#ffffff" />
             ) : (
               <>
-                <Text style={styles.primaryButtonText}>激活设备</Text>
+                <Text style={styles.primaryButtonText}>{t('deviceSetupWizard.activate.submit')}</Text>
                 <Icon source="key" size={18} color="#ffffff" />
               </>
             )}
@@ -804,7 +806,7 @@ export function DeviceSetupWizardScreen() {
         </View>
 
         <TouchableOpacity style={styles.skipButton} onPress={handleSkipActivation}>
-          <Text style={styles.skipButtonText}>设备已激活？跳过此步骤</Text>
+          <Text style={styles.skipButtonText}>{t('deviceSetupWizard.activate.skip')}</Text>
         </TouchableOpacity>
       </ScrollView>
     );
@@ -813,16 +815,16 @@ export function DeviceSetupWizardScreen() {
   const renderNetworkStep = () => {
     return (
       <ScrollView style={styles.stepContent}>
-        <Text style={styles.stepTitle}>网络配置</Text>
+        <Text style={styles.stepTitle}>{t('deviceSetupWizard.network.title')}</Text>
         <Text style={styles.stepDescription}>
-          配置设备的网络参数。如果不确定，可以保持默认设置。
+          {t('deviceSetupWizard.network.description')}
         </Text>
 
         {selectedDevice && (
           <View style={styles.currentIpCard}>
             <Icon source="ip-network" size={20} color="#3182ce" />
             <Text style={styles.currentIpText}>
-              当前 IP: {selectedDevice.ipAddress}
+              {t('deviceSetupWizard.network.currentIp', { ip: selectedDevice.ipAddress })}
             </Text>
           </View>
         )}
@@ -830,8 +832,8 @@ export function DeviceSetupWizardScreen() {
         {/* DHCP toggle */}
         <View style={styles.switchRow}>
           <View style={styles.switchInfo}>
-            <Text style={styles.switchLabel}>自动获取 IP (DHCP)</Text>
-            <Text style={styles.switchDescription}>推荐启用，由路由器自动分配 IP</Text>
+            <Text style={styles.switchLabel}>{t('deviceSetupWizard.network.dhcpLabel')}</Text>
+            <Text style={styles.switchDescription}>{t('deviceSetupWizard.network.dhcpDesc')}</Text>
           </View>
           <Switch value={useDhcp} onValueChange={setUseDhcp} />
         </View>
@@ -840,13 +842,13 @@ export function DeviceSetupWizardScreen() {
         {!useDhcp && (
           <View style={styles.staticIpConfig}>
             <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>IP 地址</Text>
+              <Text style={styles.formLabel}>{t('deviceSetupWizard.network.ipLabel')}</Text>
               <View style={styles.formInputWrapper}>
                 <TextInput
                   style={styles.formInput}
                   value={ipAddress}
                   onChangeText={setIpAddress}
-                  placeholder="例如: 192.168.1.100"
+                  placeholder={t('deviceSetupWizard.network.ipPlaceholder')}
                   keyboardType="numeric"
                   editable={!configuringNetwork}
                 />
@@ -854,13 +856,13 @@ export function DeviceSetupWizardScreen() {
             </View>
 
             <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>子网掩码</Text>
+              <Text style={styles.formLabel}>{t('deviceSetupWizard.network.subnetLabel')}</Text>
               <View style={styles.formInputWrapper}>
                 <TextInput
                   style={styles.formInput}
                   value={subnetMask}
                   onChangeText={setSubnetMask}
-                  placeholder="例如: 255.255.255.0"
+                  placeholder={t('deviceSetupWizard.network.subnetPlaceholder')}
                   keyboardType="numeric"
                   editable={!configuringNetwork}
                 />
@@ -868,13 +870,13 @@ export function DeviceSetupWizardScreen() {
             </View>
 
             <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>默认网关</Text>
+              <Text style={styles.formLabel}>{t('deviceSetupWizard.network.gatewayLabel')}</Text>
               <View style={styles.formInputWrapper}>
                 <TextInput
                   style={styles.formInput}
                   value={gateway}
                   onChangeText={setGateway}
-                  placeholder="例如: 192.168.1.1"
+                  placeholder={t('deviceSetupWizard.network.gatewayPlaceholder')}
                   keyboardType="numeric"
                   editable={!configuringNetwork}
                 />
@@ -887,7 +889,7 @@ export function DeviceSetupWizardScreen() {
         <View style={styles.buttonGroup}>
           <TouchableOpacity style={styles.secondaryButton} onPress={goToPreviousStep}>
             <Icon source="arrow-left" size={18} color="#3182ce" />
-            <Text style={styles.secondaryButtonText}>返回</Text>
+            <Text style={styles.secondaryButtonText}>{t('deviceSetupWizard.network.back')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -899,7 +901,7 @@ export function DeviceSetupWizardScreen() {
               <ActivityIndicator size="small" color="#ffffff" />
             ) : (
               <>
-                <Text style={styles.primaryButtonText}>保存并继续</Text>
+                <Text style={styles.primaryButtonText}>{t('deviceSetupWizard.network.saveAndContinue')}</Text>
                 <Icon source="arrow-right" size={18} color="#ffffff" />
               </>
             )}
@@ -907,7 +909,7 @@ export function DeviceSetupWizardScreen() {
         </View>
 
         <TouchableOpacity style={styles.skipButton} onPress={handleSkipNetworkConfig}>
-          <Text style={styles.skipButtonText}>跳过此步骤</Text>
+          <Text style={styles.skipButtonText}>{t('deviceSetupWizard.network.skip')}</Text>
         </TouchableOpacity>
       </ScrollView>
     );
@@ -916,16 +918,16 @@ export function DeviceSetupWizardScreen() {
   const renderPushStep = () => {
     return (
       <ScrollView style={styles.stepContent}>
-        <Text style={styles.stepTitle}>云端推送配置</Text>
+        <Text style={styles.stepTitle}>{t('deviceSetupWizard.push.title')}</Text>
         <Text style={styles.stepDescription}>
-          配置设备事件推送到云端。启用后，设备检测到事件会自动通知管理平台。
+          {t('deviceSetupWizard.push.description')}
         </Text>
 
         {/* Server info */}
         <View style={styles.serverInfoCard}>
           <Icon source="cloud-check" size={20} color="#48bb78" />
           <Text style={styles.serverInfoText}>
-            推送服务器: cretas-alarm.example.com:8080
+            {t('deviceSetupWizard.push.serverInfo')}
           </Text>
         </View>
 
@@ -935,10 +937,10 @@ export function DeviceSetupWizardScreen() {
             <View style={styles.switchInfo}>
               <View style={styles.switchTitleRow}>
                 <Icon source="motion-sensor" size={20} color="#ed8936" />
-                <Text style={styles.switchLabel}>移动侦测推送</Text>
+                <Text style={styles.switchLabel}>{t('deviceSetupWizard.push.motionTitle')}</Text>
               </View>
               <Text style={styles.switchDescription}>
-                检测到画面中有物体移动时推送告警
+                {t('deviceSetupWizard.push.motionDesc')}
               </Text>
             </View>
             <Switch
@@ -953,10 +955,10 @@ export function DeviceSetupWizardScreen() {
             <View style={styles.switchInfo}>
               <View style={styles.switchTitleRow}>
                 <Icon source="border-horizontal" size={20} color="#3182ce" />
-                <Text style={styles.switchLabel}>越界检测推送</Text>
+                <Text style={styles.switchLabel}>{t('deviceSetupWizard.push.lineTitle')}</Text>
               </View>
               <Text style={styles.switchDescription}>
-                检测到人员/物体越过设定边界时推送告警
+                {t('deviceSetupWizard.push.lineDesc')}
               </Text>
             </View>
             <Switch value={enableLineCrossing} onValueChange={setEnableLineCrossing} />
@@ -968,10 +970,10 @@ export function DeviceSetupWizardScreen() {
             <View style={styles.switchInfo}>
               <View style={styles.switchTitleRow}>
                 <Icon source="shape-polygon-plus" size={20} color="#805ad5" />
-                <Text style={styles.switchLabel}>区域入侵推送</Text>
+                <Text style={styles.switchLabel}>{t('deviceSetupWizard.push.fieldTitle')}</Text>
               </View>
               <Text style={styles.switchDescription}>
-                检测到人员/物体进入设定区域时推送告警
+                {t('deviceSetupWizard.push.fieldDesc')}
               </Text>
             </View>
             <Switch
@@ -985,7 +987,7 @@ export function DeviceSetupWizardScreen() {
         <View style={styles.buttonGroup}>
           <TouchableOpacity style={styles.secondaryButton} onPress={goToPreviousStep}>
             <Icon source="arrow-left" size={18} color="#3182ce" />
-            <Text style={styles.secondaryButtonText}>返回</Text>
+            <Text style={styles.secondaryButtonText}>{t('deviceSetupWizard.push.back')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -997,7 +999,7 @@ export function DeviceSetupWizardScreen() {
               <ActivityIndicator size="small" color="#ffffff" />
             ) : (
               <>
-                <Text style={styles.primaryButtonText}>保存并继续</Text>
+                <Text style={styles.primaryButtonText}>{t('deviceSetupWizard.push.saveAndContinue')}</Text>
                 <Icon source="arrow-right" size={18} color="#ffffff" />
               </>
             )}
@@ -1005,7 +1007,7 @@ export function DeviceSetupWizardScreen() {
         </View>
 
         <TouchableOpacity style={styles.skipButton} onPress={handleSkipPushConfig}>
-          <Text style={styles.skipButtonText}>跳过此步骤</Text>
+          <Text style={styles.skipButtonText}>{t('deviceSetupWizard.push.skip')}</Text>
         </TouchableOpacity>
       </ScrollView>
     );
@@ -1014,49 +1016,49 @@ export function DeviceSetupWizardScreen() {
   const renderCompleteStep = () => {
     return (
       <ScrollView style={styles.stepContent}>
-        <Text style={styles.stepTitle}>配置完成</Text>
+        <Text style={styles.stepTitle}>{t('deviceSetupWizard.complete.title')}</Text>
         <Text style={styles.stepDescription}>
-          请确认以下配置信息，点击注册将设备添加到管理平台。
+          {t('deviceSetupWizard.complete.description')}
         </Text>
 
         {/* Configuration summary */}
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryTitle}>设备信息</Text>
+          <Text style={styles.summaryTitle}>{t('deviceSetupWizard.complete.deviceInfoTitle')}</Text>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>设备名称</Text>
+            <Text style={styles.summaryLabel}>{t('deviceSetupWizard.complete.deviceName')}</Text>
             <Text style={styles.summaryValue}>
               {selectedDevice?.deviceName || selectedDevice?.manufacturer || '-'}
             </Text>
           </View>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>设备类型</Text>
+            <Text style={styles.summaryLabel}>{t('deviceSetupWizard.complete.deviceType')}</Text>
             <Text style={styles.summaryValue}>
               {getDeviceTypeName((selectedDevice?.deviceType as 'IPC' | 'NVR') || 'IPC')}
             </Text>
           </View>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>IP 地址</Text>
+            <Text style={styles.summaryLabel}>{t('deviceSetupWizard.complete.ipAddress')}</Text>
             <Text style={styles.summaryValue}>
               {selectedDevice?.networkConfig?.ipAddress || selectedDevice?.ipAddress || '-'}
             </Text>
           </View>
           <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>网络模式</Text>
+            <Text style={styles.summaryLabel}>{t('deviceSetupWizard.complete.networkMode')}</Text>
             <Text style={styles.summaryValue}>
-              {selectedDevice?.networkConfig?.dhcp ? '自动获取 (DHCP)' : '静态 IP'}
+              {selectedDevice?.networkConfig?.dhcp ? t('deviceSetupWizard.complete.modeDhcp') : t('deviceSetupWizard.complete.modeStatic')}
             </Text>
           </View>
         </View>
 
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryTitle}>推送配置</Text>
+          <Text style={styles.summaryTitle}>{t('deviceSetupWizard.complete.pushConfigTitle')}</Text>
           <View style={styles.pushSummaryRow}>
             <Icon
               source={enableMotionDetection ? 'check-circle' : 'close-circle'}
               size={18}
               color={enableMotionDetection ? '#48bb78' : '#a0aec0'}
             />
-            <Text style={styles.pushSummaryText}>移动侦测推送</Text>
+            <Text style={styles.pushSummaryText}>{t('deviceSetupWizard.complete.motionLabel')}</Text>
           </View>
           <View style={styles.pushSummaryRow}>
             <Icon
@@ -1064,7 +1066,7 @@ export function DeviceSetupWizardScreen() {
               size={18}
               color={enableLineCrossing ? '#48bb78' : '#a0aec0'}
             />
-            <Text style={styles.pushSummaryText}>越界检测推送</Text>
+            <Text style={styles.pushSummaryText}>{t('deviceSetupWizard.complete.lineLabel')}</Text>
           </View>
           <View style={styles.pushSummaryRow}>
             <Icon
@@ -1072,7 +1074,7 @@ export function DeviceSetupWizardScreen() {
               size={18}
               color={enableFieldDetection ? '#48bb78' : '#a0aec0'}
             />
-            <Text style={styles.pushSummaryText}>区域入侵推送</Text>
+            <Text style={styles.pushSummaryText}>{t('deviceSetupWizard.complete.fieldLabel')}</Text>
           </View>
         </View>
 
@@ -1080,7 +1082,7 @@ export function DeviceSetupWizardScreen() {
         {registerSuccess && (
           <View style={styles.successBanner}>
             <Icon source="check-circle" size={24} color="#48bb78" />
-            <Text style={styles.successText}>设备注册成功!</Text>
+            <Text style={styles.successText}>{t('deviceSetupWizard.complete.success')}</Text>
           </View>
         )}
 
@@ -1096,7 +1098,7 @@ export function DeviceSetupWizardScreen() {
           <View style={styles.buttonGroup}>
             <TouchableOpacity style={styles.secondaryButton} onPress={goToPreviousStep}>
               <Icon source="arrow-left" size={18} color="#3182ce" />
-              <Text style={styles.secondaryButtonText}>返回</Text>
+              <Text style={styles.secondaryButtonText}>{t('deviceSetupWizard.complete.back')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -1109,7 +1111,7 @@ export function DeviceSetupWizardScreen() {
               ) : (
                 <>
                   <Icon source="check" size={18} color="#ffffff" />
-                  <Text style={styles.primaryButtonText}>注册设备</Text>
+                  <Text style={styles.primaryButtonText}>{t('deviceSetupWizard.complete.register')}</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -1117,7 +1119,7 @@ export function DeviceSetupWizardScreen() {
         ) : (
           <TouchableOpacity style={styles.finishButton} onPress={handleFinish}>
             <Icon source="check-all" size={20} color="#ffffff" />
-            <Text style={styles.finishButtonText}>完成，返回设备列表</Text>
+            <Text style={styles.finishButtonText}>{t('deviceSetupWizard.complete.finish')}</Text>
           </TouchableOpacity>
         )}
       </ScrollView>

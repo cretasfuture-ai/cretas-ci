@@ -21,6 +21,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Icon } from 'react-native-paper';
 import { Picker } from '@react-native-picker/picker';
+import { useTranslation } from 'react-i18next';
 import scaleApiClient, {
   ScaleProtocol,
   ScaleBrandModel,
@@ -43,6 +44,7 @@ type IotStackParamList = {
 type NavigationProp = NativeStackNavigationProp<IotStackParamList, 'IotDeviceCreate'>;
 
 export function IotDeviceCreateScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<NavigationProp>();
 
   const [loading, setLoading] = useState(true);
@@ -88,11 +90,11 @@ export function IotDeviceCreateScreen() {
       setBrandModels(brandModelsData);
     } catch (err) {
       console.error('加载选项失败:', err);
-      Alert.alert('错误', '加载配置选项失败');
+      Alert.alert(t('iotDeviceCreate.alerts.errorTitle'), t('iotDeviceCreate.alerts.loadOptionsFailed'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadOptions();
@@ -102,12 +104,12 @@ export function IotDeviceCreateScreen() {
     const newErrors: Record<string, string> = {};
 
     if (!formData.equipmentName.trim()) {
-      newErrors.equipmentName = '请输入设备名称';
+      newErrors.equipmentName = t('iotDeviceCreate.validation.equipmentNameRequired');
     }
     if (!formData.equipmentCode.trim()) {
-      newErrors.equipmentCode = '请输入设备编码';
+      newErrors.equipmentCode = t('iotDeviceCreate.validation.equipmentCodeRequired');
     } else if (!/^[A-Z0-9-_]+$/i.test(formData.equipmentCode)) {
-      newErrors.equipmentCode = '设备编码只能包含字母、数字、横线和下划线';
+      newErrors.equipmentCode = t('iotDeviceCreate.validation.equipmentCodeInvalid');
     }
 
     setErrors(newErrors);
@@ -135,22 +137,22 @@ export function IotDeviceCreateScreen() {
       };
 
       const device = await scaleApiClient.createScaleDevice(request);
-      Alert.alert('成功', '设备创建成功', [
+      Alert.alert(t('iotDeviceCreate.alerts.successTitle'), t('iotDeviceCreate.alerts.createSuccess'), [
         {
-          text: '查看详情',
+          text: t('iotDeviceCreate.alerts.viewDetail'),
           onPress: () => {
             navigation.replace('IotDeviceDetail', { deviceId: device.id });
           },
         },
         {
-          text: '返回列表',
+          text: t('iotDeviceCreate.alerts.backToList'),
           onPress: () => navigation.goBack(),
         },
       ]);
     } catch (err: unknown) {
       console.error('创建设备失败:', err);
-      const errorMessage = err instanceof Error ? err.message : '创建失败，请重试';
-      Alert.alert('错误', errorMessage);
+      const errorMessage = err instanceof Error ? err.message : t('iotDeviceCreate.alerts.createFailed');
+      Alert.alert(t('iotDeviceCreate.alerts.errorTitle'), errorMessage);
     } finally {
       setSaving(false);
     }
@@ -188,7 +190,7 @@ export function IotDeviceCreateScreen() {
   /** 处理文字描述（暂未实现） */
   const handleTextInput = () => {
     setShowAIModal(false);
-    Alert.alert('提示', '文字描述功能开发中...');
+    Alert.alert(t('iotDeviceCreate.alerts.tipTitle'), t('iotDeviceCreate.alerts.textInputInDev'));
   };
 
   /** 应用识别结果到表单 */
@@ -204,16 +206,16 @@ export function IotDeviceCreateScreen() {
       if (matchedProtocol) {
         updateFormField('scaleProtocolId', String(matchedProtocol.id));
         Alert.alert(
-          '匹配成功',
-          `已匹配到现有协议：${matchedProtocol.protocolName}`,
-          [{ text: '确定' }]
+          t('iotDeviceCreate.alerts.matchSuccessTitle'),
+          t('iotDeviceCreate.alerts.matchSuccessMessage', { name: matchedProtocol.protocolName }),
+          [{ text: t('iotDeviceCreate.alerts.confirm') }]
         );
       } else {
         // 如果没有匹配的协议，提示用户可以创建新协议
         Alert.alert(
-          '未找到匹配协议',
-          `识别到协议：${result.protocolName}\n\n建议：可在「协议管理」中创建新协议后选择`,
-          [{ text: '我知道了' }]
+          t('iotDeviceCreate.alerts.noMatchTitle'),
+          t('iotDeviceCreate.alerts.noMatchMessage', { name: result.protocolName }),
+          [{ text: t('iotDeviceCreate.alerts.gotIt') }]
         );
       }
     }
@@ -225,18 +227,21 @@ export function IotDeviceCreateScreen() {
   /** 创建新协议（跳转到协议创建页面） */
   const createNewProtocol = (result: ProtocolParseResult) => {
     const protocolData = toScaleProtocol(result);
+    const serialConfig = JSON.parse(protocolData.serialConfig || '{}');
     // 暂时显示协议信息，后续可跳转到协议创建页面
     Alert.alert(
-      '协议信息',
-      `协议名称：${protocolData.protocolName}\n` +
-        `连接类型：${protocolData.connectionType}\n` +
-        `波特率：${JSON.parse(protocolData.serialConfig || '{}').baudRate || '-'}\n` +
-        `数据位：${JSON.parse(protocolData.serialConfig || '{}').dataBits || '-'}\n` +
-        `停止位：${JSON.parse(protocolData.serialConfig || '{}').stopBits || '-'}\n` +
-        `校验位：${JSON.parse(protocolData.serialConfig || '{}').parity || '-'}`,
+      t('iotDeviceCreate.alerts.protocolInfoTitle'),
+      t('iotDeviceCreate.alerts.protocolInfoMessage', {
+        protocolName: protocolData.protocolName,
+        connectionType: protocolData.connectionType,
+        baudRate: serialConfig.baudRate || '-',
+        dataBits: serialConfig.dataBits || '-',
+        stopBits: serialConfig.stopBits || '-',
+        parity: serialConfig.parity || '-',
+      }),
       [
-        { text: '复制信息', onPress: () => Alert.alert('提示', '请手动在协议管理中创建') },
-        { text: '关闭' },
+        { text: t('iotDeviceCreate.alerts.copyInfo'), onPress: () => Alert.alert(t('iotDeviceCreate.alerts.tipTitle'), t('iotDeviceCreate.alerts.copyInfoHint')) },
+        { text: t('iotDeviceCreate.alerts.close') },
       ]
     );
     setShowResultModal(false);
@@ -248,7 +253,7 @@ export function IotDeviceCreateScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#3182ce" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('iotDeviceCreate.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -259,17 +264,17 @@ export function IotDeviceCreateScreen() {
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         {/* 基本信息 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>基本信息</Text>
+          <Text style={styles.sectionTitle}>{t('iotDeviceCreate.basicInfo')}</Text>
 
           <View style={styles.formGroup}>
             <Text style={styles.formLabel}>
-              设备名称 <Text style={styles.required}>*</Text>
+              {t('iotDeviceCreate.equipmentName')} <Text style={styles.required}>*</Text>
             </Text>
             <TextInput
               style={[styles.formInput, errors.equipmentName && styles.formInputError]}
               value={formData.equipmentName}
               onChangeText={(text) => updateFormField('equipmentName', text)}
-              placeholder="例如：包装车间电子秤1号"
+              placeholder={t('iotDeviceCreate.equipmentNamePlaceholder')}
             />
             {errors.equipmentName && (
               <Text style={styles.errorText}>{errors.equipmentName}</Text>
@@ -278,13 +283,13 @@ export function IotDeviceCreateScreen() {
 
           <View style={styles.formGroup}>
             <Text style={styles.formLabel}>
-              设备编码 <Text style={styles.required}>*</Text>
+              {t('iotDeviceCreate.equipmentCode')} <Text style={styles.required}>*</Text>
             </Text>
             <TextInput
               style={[styles.formInput, errors.equipmentCode && styles.formInputError]}
               value={formData.equipmentCode}
               onChangeText={(text) => updateFormField('equipmentCode', text.toUpperCase())}
-              placeholder="例如：SCALE-001"
+              placeholder={t('iotDeviceCreate.equipmentCodePlaceholder')}
               autoCapitalize="characters"
             />
             {errors.equipmentCode && (
@@ -293,39 +298,39 @@ export function IotDeviceCreateScreen() {
           </View>
 
           <View style={styles.formGroup}>
-            <Text style={styles.formLabel}>位置</Text>
+            <Text style={styles.formLabel}>{t('iotDeviceCreate.location')}</Text>
             <TextInput
               style={styles.formInput}
               value={formData.location}
               onChangeText={(text) => updateFormField('location', text)}
-              placeholder="例如：A栋包装车间"
+              placeholder={t('iotDeviceCreate.locationPlaceholder')}
             />
           </View>
 
           <View style={styles.formGroup}>
-            <Text style={styles.formLabel}>序列号</Text>
+            <Text style={styles.formLabel}>{t('iotDeviceCreate.serialNumber')}</Text>
             <TextInput
               style={styles.formInput}
               value={formData.serialNumber}
               onChangeText={(text) => updateFormField('serialNumber', text)}
-              placeholder="设备序列号（可选）"
+              placeholder={t('iotDeviceCreate.serialNumberPlaceholder')}
             />
           </View>
         </View>
 
         {/* 品牌型号 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>品牌型号</Text>
+          <Text style={styles.sectionTitle}>{t('iotDeviceCreate.brandModelSection')}</Text>
 
           <View style={styles.formGroup}>
-            <Text style={styles.formLabel}>选择品牌型号</Text>
+            <Text style={styles.formLabel}>{t('iotDeviceCreate.selectBrandModel')}</Text>
             <View style={styles.pickerContainer}>
               <Picker
                 selectedValue={formData.scaleBrandModelId}
                 onValueChange={(value) => updateFormField('scaleBrandModelId', value)}
                 style={styles.picker}
               >
-                <Picker.Item label="-- 请选择 --" value="" />
+                <Picker.Item label={t('iotDeviceCreate.pleaseSelect')} value="" />
                 {brandModels.map((model) => (
                   <Picker.Item
                     key={model.id}
@@ -340,17 +345,17 @@ export function IotDeviceCreateScreen() {
 
         {/* 通信协议 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>通信协议</Text>
+          <Text style={styles.sectionTitle}>{t('iotDeviceCreate.protocolSection')}</Text>
 
           <View style={styles.formGroup}>
-            <Text style={styles.formLabel}>选择协议</Text>
+            <Text style={styles.formLabel}>{t('iotDeviceCreate.selectProtocol')}</Text>
             <View style={styles.pickerContainer}>
               <Picker
                 selectedValue={formData.scaleProtocolId}
                 onValueChange={(value) => updateFormField('scaleProtocolId', value)}
                 style={styles.picker}
               >
-                <Picker.Item label="-- 请选择 --" value="" />
+                <Picker.Item label={t('iotDeviceCreate.pleaseSelect')} value="" />
                 {protocols.map((protocol) => (
                   <Picker.Item
                     key={protocol.id}
@@ -365,41 +370,41 @@ export function IotDeviceCreateScreen() {
 
         {/* IoT 配置 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>IoT 配置</Text>
+          <Text style={styles.sectionTitle}>{t('iotDeviceCreate.iotConfig')}</Text>
 
           <View style={styles.formGroup}>
-            <Text style={styles.formLabel}>IoT 设备码</Text>
+            <Text style={styles.formLabel}>{t('iotDeviceCreate.iotDeviceCode')}</Text>
             <TextInput
               style={styles.formInput}
               value={formData.iotDeviceCode}
               onChangeText={(text) => updateFormField('iotDeviceCode', text.toUpperCase())}
-              placeholder="留空自动生成"
+              placeholder={t('iotDeviceCreate.iotDeviceCodePlaceholder')}
               autoCapitalize="characters"
             />
-            <Text style={styles.hintText}>唯一标识符，用于 MQTT 通信</Text>
+            <Text style={styles.hintText}>{t('iotDeviceCreate.iotDeviceCodeHint')}</Text>
           </View>
 
           <View style={styles.formGroup}>
-            <Text style={styles.formLabel}>MQTT Topic</Text>
+            <Text style={styles.formLabel}>{t('iotDeviceCreate.mqttTopic')}</Text>
             <TextInput
               style={styles.formInput}
               value={formData.mqttTopic}
               onChangeText={(text) => updateFormField('mqttTopic', text)}
-              placeholder="例如：factory/scales/device-001"
+              placeholder={t('iotDeviceCreate.mqttTopicPlaceholder')}
             />
           </View>
         </View>
 
         {/* 备注 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>备注</Text>
+          <Text style={styles.sectionTitle}>{t('iotDeviceCreate.notesSection')}</Text>
 
           <View style={styles.formGroup}>
             <TextInput
               style={[styles.formInput, styles.textArea]}
               value={formData.notes}
               onChangeText={(text) => updateFormField('notes', text)}
-              placeholder="添加备注信息（可选）"
+              placeholder={t('iotDeviceCreate.notesPlaceholder')}
               multiline
               numberOfLines={3}
               textAlignVertical="top"
@@ -413,7 +418,7 @@ export function IotDeviceCreateScreen() {
             style={styles.cancelButton}
             onPress={() => navigation.goBack()}
           >
-            <Text style={styles.cancelButtonText}>取消</Text>
+            <Text style={styles.cancelButtonText}>{t('iotDeviceCreate.cancel')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.submitButton, saving && styles.submitButtonDisabled]}
@@ -425,7 +430,7 @@ export function IotDeviceCreateScreen() {
             ) : (
               <>
                 <Icon source="plus" size={20} color="#fff" />
-                <Text style={styles.submitButtonText}>创建设备</Text>
+                <Text style={styles.submitButtonText}>{t('iotDeviceCreate.createDevice')}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -460,8 +465,8 @@ export function IotDeviceCreateScreen() {
         >
           <View style={styles.modalContent}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>AI 智能添加设备</Text>
-            <Text style={styles.modalSubtitle}>选择输入方式</Text>
+            <Text style={styles.modalTitle}>{t('iotDeviceCreate.aiModal.title')}</Text>
+            <Text style={styles.modalSubtitle}>{t('iotDeviceCreate.aiModal.subtitle')}</Text>
             <AiImageNotice style={{ marginBottom: 8 }} />
 
             <View style={styles.inputOptionsRow}>
@@ -472,8 +477,8 @@ export function IotDeviceCreateScreen() {
                 <View style={[styles.inputOptionIcon, { backgroundColor: '#ebf8ff' }]}>
                   <Icon source="camera" size={28} color="#3182ce" />
                 </View>
-                <Text style={styles.inputOptionLabel}>拍照识别</Text>
-                <Text style={styles.inputOptionHint}>拍摄协议文档</Text>
+                <Text style={styles.inputOptionLabel}>{t('iotDeviceCreate.aiModal.cameraLabel')}</Text>
+                <Text style={styles.inputOptionHint}>{t('iotDeviceCreate.aiModal.cameraHint')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -483,8 +488,8 @@ export function IotDeviceCreateScreen() {
                 <View style={[styles.inputOptionIcon, { backgroundColor: '#faf5ff' }]}>
                   <Icon source="image" size={28} color="#805ad5" />
                 </View>
-                <Text style={styles.inputOptionLabel}>相册选择</Text>
-                <Text style={styles.inputOptionHint}>选择已有图片</Text>
+                <Text style={styles.inputOptionLabel}>{t('iotDeviceCreate.aiModal.galleryLabel')}</Text>
+                <Text style={styles.inputOptionHint}>{t('iotDeviceCreate.aiModal.galleryHint')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -494,8 +499,8 @@ export function IotDeviceCreateScreen() {
                 <View style={[styles.inputOptionIcon, { backgroundColor: '#f0fff4' }]}>
                   <Icon source="message-text" size={28} color="#38a169" />
                 </View>
-                <Text style={styles.inputOptionLabel}>文字描述</Text>
-                <Text style={styles.inputOptionHint}>输入设备信息</Text>
+                <Text style={styles.inputOptionLabel}>{t('iotDeviceCreate.aiModal.textLabel')}</Text>
+                <Text style={styles.inputOptionHint}>{t('iotDeviceCreate.aiModal.textHint')}</Text>
               </TouchableOpacity>
             </View>
 
@@ -503,7 +508,7 @@ export function IotDeviceCreateScreen() {
               style={styles.cancelModalButton}
               onPress={() => setShowAIModal(false)}
             >
-              <Text style={styles.cancelModalButtonText}>取消</Text>
+              <Text style={styles.cancelModalButtonText}>{t('iotDeviceCreate.aiModal.cancel')}</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -518,54 +523,54 @@ export function IotDeviceCreateScreen() {
       >
         <View style={styles.resultModalOverlay}>
           <View style={styles.resultModalContent}>
-            <Text style={styles.resultModalTitle}>协议识别结果</Text>
+            <Text style={styles.resultModalTitle}>{t('iotDeviceCreate.resultModal.title')}</Text>
 
             {parseResult && (
               <View style={styles.resultList}>
                 <View style={styles.resultItem}>
-                  <Text style={styles.resultLabel}>协议名称</Text>
+                  <Text style={styles.resultLabel}>{t('iotDeviceCreate.resultModal.protocolName')}</Text>
                   <Text style={styles.resultValue}>
-                    {parseResult.protocolName || '未识别'}
+                    {parseResult.protocolName || t('iotDeviceCreate.resultModal.unrecognized')}
                   </Text>
                 </View>
                 <View style={styles.resultItem}>
-                  <Text style={styles.resultLabel}>连接类型</Text>
+                  <Text style={styles.resultLabel}>{t('iotDeviceCreate.resultModal.connectionType')}</Text>
                   <Text style={styles.resultValue}>
                     {parseResult.connectionType || 'RS232'}
                   </Text>
                 </View>
                 <View style={styles.resultItem}>
-                  <Text style={styles.resultLabel}>波特率</Text>
+                  <Text style={styles.resultLabel}>{t('iotDeviceCreate.resultModal.baudRate')}</Text>
                   <Text style={styles.resultValue}>
                     {parseResult.serialConfig?.baudRate || 9600}
                   </Text>
                 </View>
                 <View style={styles.resultItem}>
-                  <Text style={styles.resultLabel}>数据位</Text>
+                  <Text style={styles.resultLabel}>{t('iotDeviceCreate.resultModal.dataBits')}</Text>
                   <Text style={styles.resultValue}>
                     {parseResult.serialConfig?.dataBits || 8}
                   </Text>
                 </View>
                 <View style={styles.resultItem}>
-                  <Text style={styles.resultLabel}>停止位</Text>
+                  <Text style={styles.resultLabel}>{t('iotDeviceCreate.resultModal.stopBits')}</Text>
                   <Text style={styles.resultValue}>
                     {parseResult.serialConfig?.stopBits || 1}
                   </Text>
                 </View>
                 <View style={styles.resultItem}>
-                  <Text style={styles.resultLabel}>校验位</Text>
+                  <Text style={styles.resultLabel}>{t('iotDeviceCreate.resultModal.parity')}</Text>
                   <Text style={styles.resultValue}>
                     {parseResult.serialConfig?.parity === 'none'
-                      ? '无'
+                      ? t('iotDeviceCreate.resultModal.parityNone')
                       : parseResult.serialConfig?.parity === 'odd'
-                      ? '奇校验'
+                      ? t('iotDeviceCreate.resultModal.parityOdd')
                       : parseResult.serialConfig?.parity === 'even'
-                      ? '偶校验'
-                      : '无'}
+                      ? t('iotDeviceCreate.resultModal.parityEven')
+                      : t('iotDeviceCreate.resultModal.parityNone')}
                   </Text>
                 </View>
                 <View style={styles.resultItem}>
-                  <Text style={styles.resultLabel}>识别置信度</Text>
+                  <Text style={styles.resultLabel}>{t('iotDeviceCreate.resultModal.confidence')}</Text>
                   <Text
                     style={[
                       styles.resultValue,
@@ -591,14 +596,14 @@ export function IotDeviceCreateScreen() {
                 onPress={() => parseResult && createNewProtocol(parseResult)}
               >
                 <Icon source="plus" size={18} color="#805ad5" />
-                <Text style={styles.resultButtonSecondaryText}>创建新协议</Text>
+                <Text style={styles.resultButtonSecondaryText}>{t('iotDeviceCreate.resultModal.createNewProtocol')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.resultButtonPrimary}
                 onPress={() => parseResult && applyParseResult(parseResult)}
               >
                 <Icon source="check" size={18} color="#fff" />
-                <Text style={styles.resultButtonPrimaryText}>匹配现有协议</Text>
+                <Text style={styles.resultButtonPrimaryText}>{t('iotDeviceCreate.resultModal.matchExistingProtocol')}</Text>
               </TouchableOpacity>
             </View>
 
@@ -609,7 +614,7 @@ export function IotDeviceCreateScreen() {
                 setParseResult(null);
               }}
             >
-              <Text style={styles.resultCloseButtonText}>关闭</Text>
+              <Text style={styles.resultCloseButtonText}>{t('iotDeviceCreate.resultModal.close')}</Text>
             </TouchableOpacity>
           </View>
         </View>

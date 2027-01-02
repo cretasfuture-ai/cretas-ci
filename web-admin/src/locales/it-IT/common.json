@@ -3651,7 +3651,7 @@
   "common.bizHub.indicator.startDate": "Data di inizio",
   "common.bizHub.indicator.endDate": "Data di fine",
   "common.bizHub.indicator.selectFullDate": "Seleziona un intervallo completo",
-  "common.bizHub.indicator.periodHint": "Questo periodo si applica a resa effettiva, tasso di conformità e costo completo; gli altri indicatori mantengono il proprio periodo.",
+  "common.bizHub.indicator.periodHint": "Questo periodo si applica a resa di produzione effettiva, tasso di conformità e costo completo; gli altri indicatori mantengono il proprio periodo.",
   "common.bizHub.indicator.title": "Centro indicatori",
   "common.bizHub.indicator.subtitle": "Definizioni di indicatori alimentari, avvisi di soglia e trend storici",
   "common.bizHub.indicator.refreshAll": "Aggiorna tutto",

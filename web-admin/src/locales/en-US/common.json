@@ -3651,7 +3651,7 @@
   "common.bizHub.indicator.startDate": "Start date",
   "common.bizHub.indicator.endDate": "End date",
   "common.bizHub.indicator.selectFullDate": "Select a complete date range",
-  "common.bizHub.indicator.periodHint": "This period applies to actual yield rate, production pass rate, and full cost; other indicators keep their own periods.",
+  "common.bizHub.indicator.periodHint": "This period applies to actual production yield, production pass rate, and full cost; other indicators keep their own periods.",
   "common.bizHub.indicator.title": "Indicator center",
   "common.bizHub.indicator.subtitle": "Food industry indicator definitions, threshold alerts, and historical trends",
   "common.bizHub.indicator.refreshAll": "Refresh all",

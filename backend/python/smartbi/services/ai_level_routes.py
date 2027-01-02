@@ -66,6 +66,9 @@ INGRESS = {
         "/production-commentary": None, "/efficiency-alert": None,
         "/process-recommendation": None, "/photo-quantity-estimate": None,
     },
+    ("smartbi/api/factory_chart_explorer.py", "/api/smartbi/factory/explorer"): {
+        "/catalog": "pass", "/query": "pass", "/drilldown": "pass", "/ai-edit": None,
+    },
     ("smartbi/api/excel.py", "/api/excel"): {
         "/analyze-structure": None, "/smart-analyze": None,
         "/analyze-workbook": None, "/analyze-workbook-stream": None,

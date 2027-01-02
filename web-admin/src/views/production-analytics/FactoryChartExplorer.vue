@@ -17,7 +17,10 @@ import {
   smartChartTypePatch, type ExplorerControl,
 } from './factoryChartExplorerState';
 import { deriveExplorerTable, enhanceExplorerOption, formatExplorerCell, matchesPresetSpec } from './explorerChartEnhance';
-import { buildExplorerAnalysis, describeSpecDiff, formatExecutiveBrief, type ExplorerDiffPill, type ExplorerKpiCard } from './explorerChartInsights';
+import {
+  buildExplorerAnalysis, buildExplorerStoryBeats, describeSpecDiff, formatExecutiveBrief,
+  type ExplorerDiffPill, type ExplorerKpiCard, type ExplorerStoryBeat,
+} from './explorerChartInsights';
 import {
   buildExplorerCsv, deleteSavedView, loadSavedViews, readSpecFromLocation, saveNamedView,
   triggerDownload, writeSpecToLocation, type ExplorerSavedView,
@@ -83,6 +86,9 @@ const copiedBrief = ref(false);
 let copiedBriefTimer: ReturnType<typeof setTimeout> | undefined;
 const activeStoryId = ref<string | null>(null);
 const touring = ref(false);
+const tourIndex = ref(0);
+const tourPaused = ref(false);
+const tourBeatSeq = ref(0);
 let tourTimer: ReturnType<typeof setInterval> | undefined;
 let spotlightTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -448,6 +454,12 @@ const coverage = computed(() => {
 });
 
 const analysis = computed(() => buildExplorerAnalysis(queryData.value, spec.value, catalog.value, locale.value));
+const storyBeats = computed(() => buildExplorerStoryBeats(queryData.value, analysis.value, spec.value, catalog.value, locale.value));
+const activeStoryBeat = computed<ExplorerStoryBeat | null>(() => touring.value ? (storyBeats.value[tourIndex.value] ?? null) : null);
+
+watch(queryData, () => {
+  if (touring.value) stopTour();
+});
 
 // Smooth typewriter headline reveal
 const displayedHeadline = ref('');
@@ -791,7 +803,52 @@ function stopTour() {
     tourTimer = undefined;
   }
   touring.value = false;
+  tourPaused.value = false;
+  tourIndex.value = 0;
   activeStoryId.value = null;
+}
+
+function scheduleTourTick() {
+  if (tourTimer !== undefined) {
+    clearInterval(tourTimer);
+    tourTimer = undefined;
+  }
+  if (!touring.value || tourPaused.value || storyBeats.value.length <= 1) return;
+  tourTimer = setInterval(() => {
+    if (!touring.value || tourPaused.value || !storyBeats.value.length) return;
+    applyTourBeat((tourIndex.value + 1) % storyBeats.value.length);
+  }, 2800);
+}
+
+function applyTourBeat(idx: number) {
+  const beats = storyBeats.value;
+  if (!beats.length) return;
+  const normalized = ((idx % beats.length) + beats.length) % beats.length;
+  const beat = beats[normalized];
+  tourIndex.value = normalized;
+  tourBeatSeq.value++;
+  activeStoryId.value = beat.storyId ?? null;
+  highlightChartIndex(beat.xIndex);
+}
+
+function startTour(startAt = 0) {
+  if (!storyBeats.value.length) return;
+  touring.value = true;
+  tourPaused.value = false;
+  applyTourBeat(startAt);
+  scheduleTourTick();
+}
+
+function stepTour(delta: number) {
+  if (!storyBeats.value.length) return;
+  applyTourBeat(tourIndex.value + delta);
+  scheduleTourTick();
+}
+
+function togglePauseTour() {
+  if (!touring.value) return;
+  tourPaused.value = !tourPaused.value;
+  scheduleTourTick();
 }
 
 function resolveFocusBeat(target?: ExplorerFocusTarget, focusKey?: string | null): { xIndex?: number; storyId?: string } {
@@ -841,24 +898,7 @@ function toggleTour() {
     highlightChartIndex();
     return;
   }
-  const beats: Array<{ storyId: string; xIndex?: number }> = [];
-  for (const k of analysis.value.kpis) {
-    if (k.xIndex != null) beats.push({ storyId: k.id, xIndex: k.xIndex });
-  }
-  for (const f of analysis.value.findings) {
-    if (!beats.some(b => b.storyId === f.id)) beats.push({ storyId: f.id, xIndex: f.xIndex });
-  }
-  if (!beats.length) return;
-  touring.value = true;
-  let step = 0;
-  const runBeat = () => {
-    const beat = beats[step % beats.length];
-    activeStoryId.value = beat.storyId;
-    highlightChartIndex(beat.xIndex);
-    step++;
-  };
-  runBeat();
-  tourTimer = setInterval(runBeat, 2200);
+  startTour(0);
 }
 
 async function copyExecutiveBrief() {
@@ -1521,6 +1561,25 @@ const draftStageLabel = computed(() =>
               </div>
               <template v-else-if="queryData">
                 <template v-if="queryData.status === 'ok' && queryData.echartsOption">
+                  <Transition name="explorer-reveal">
+                    <div v-if="activeStoryBeat" class="story-hud" role="status" aria-live="polite">
+                      <div class="story-hud-main">
+                        <span class="story-hud-spark" aria-hidden="true">✦</span>
+                        <span class="story-hud-step">{{ tourIndex + 1 }} / {{ storyBeats.length }}</span>
+                        <span class="story-hud-badge">{{ activeStoryBeat.badge }}</span>
+                        <span class="story-hud-caption">{{ activeStoryBeat.caption }}</span>
+                      </div>
+                      <div class="story-hud-controls">
+                        <button type="button" class="hud-btn" :title="t('storyPrev')" :aria-label="t('storyPrev')" @click="stepTour(-1)">‹</button>
+                        <button type="button" class="hud-btn" :title="tourPaused ? t('storyResume') : t('storyPause')" :aria-label="tourPaused ? t('storyResume') : t('storyPause')" @click="togglePauseTour">{{ tourPaused ? '▶' : '❚❚' }}</button>
+                        <button type="button" class="hud-btn" :title="t('storyNext')" :aria-label="t('storyNext')" @click="stepTour(1)">›</button>
+                        <button type="button" class="hud-btn" :title="t('storyClose')" :aria-label="t('storyClose')" @click="stopTour(); highlightChartIndex()">×</button>
+                      </div>
+                      <div class="story-hud-progress" aria-hidden="true">
+                        <span :key="tourBeatSeq" class="story-hud-bar" :class="{ 'story-hud-bar--paused': tourPaused }" />
+                      </div>
+                    </div>
+                  </Transition>
                   <div ref="chartEl" class="chart" />
                   <div v-if="aiLayout === 'canvas' && (analysis.kpis.length || analysis.headline)" class="canvas-insight-bar">
                     <div class="canvas-kpi-pills">
@@ -1537,7 +1596,7 @@ const draftStageLabel = computed(() =>
                       </button>
                     </div>
                     <div class="rail-head-tools">
-                      <button v-if="analysis.kpis.length || analysis.findings.length" type="button"
+                      <button v-if="storyBeats.length" type="button"
                         class="rail-tool-btn" :class="{ 'rail-tool-btn--active': touring }" @click="toggleTour">
                         {{ touring ? `■ ${t('stopTour')}` : `▶ ${t('guidedTour')}` }}
                       </button>
@@ -1647,7 +1706,7 @@ const draftStageLabel = computed(() =>
               <div class="rail-head">
                 <h3>{{ t('smartAnalysis') }}</h3>
                 <div class="rail-head-tools">
-                  <button v-if="analysis.kpis.length || analysis.findings.length" type="button"
+                  <button v-if="storyBeats.length" type="button"
                     class="rail-tool-btn" :class="{ 'rail-tool-btn--active': touring }" @click="toggleTour">
                     {{ touring ? `■ ${t('stopTour')}` : `▶ ${t('guidedTour')}` }}
                   </button>
@@ -1740,7 +1799,9 @@ const draftStageLabel = computed(() =>
                           {{ expandedDiffTurnIds.includes(turn.id) ? t('collapseDiffs') : t('moreDiffs', { n: turn.diffs.length - 2 }) }}
                         </button>
                       </div>
-                      <div v-if="turn.snapshotSpec || turn.snapshotView || turn.focusTarget || turn.focusKey" class="bubble-actions">
+                      <div v-if="turn.snapshotSpec || turn.snapshotView || turn.focusTarget || turn.focusKey || (!turn.unsupported && storyBeats.length)" class="bubble-actions">
+                        <button v-if="!turn.unsupported && storyBeats.length" type="button" class="restore-link"
+                          @click="startTour(0)">▶ {{ t('animateExplain') }}</button>
                         <button v-if="turn.focusTarget || turn.focusKey" type="button" class="restore-link"
                           @click="replaySpotlight(turn.focusTarget, turn.focusKey)">◎ {{ t('locatePoint') }}</button>
                         <button v-if="turn.snapshotSpec || turn.snapshotView" type="button" class="restore-link"
@@ -1959,12 +2020,17 @@ const draftStageLabel = computed(() =>
   .studio-grid--right {
     grid-template-columns: minmax(0, 1fr) 10px var(--rail-width, 400px);
     gap: 0;
-    align-items: stretch;
+    align-items: start;
   }
   .studio-grid--right .copilot-rail {
     position: sticky;
     top: 12px;
+    align-self: start;
+    height: clamp(490px, calc(100vh - 395px), 640px);
     max-height: calc(100vh - 28px);
+  }
+  .studio--fullscreen .studio-grid--right .copilot-rail {
+    height: calc(100vh - 120px);
   }
 }
 
@@ -2287,10 +2353,15 @@ const draftStageLabel = computed(() =>
   background: #fff;
   border: 1px solid rgba(15, 23, 42, 0.07);
   border-radius: 14px;
-  padding: 12px 14px 14px;
-  height: 100%;
-  min-height: 540px;
+  padding: 12px 14px 12px;
+  min-height: 460px;
+  overflow: hidden;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 16px rgba(15, 23, 42, 0.025);
+}
+.copilot-rail--right .chat-feed {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
 }
 .copilot-rail--bottom {
   background: #fff;
@@ -2772,8 +2843,8 @@ const draftStageLabel = computed(() =>
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 20px 10px 12px;
-  gap: 8px;
+  padding: 12px 8px 6px;
+  gap: 6px;
   background: radial-gradient(ellipse at top, rgba(79, 70, 229, 0.06), transparent 68%);
   border-radius: 14px;
 }
@@ -2816,8 +2887,8 @@ const draftStageLabel = computed(() =>
   gap: 10px;
   text-align: left;
   width: 100%;
-  padding: 9px 12px;
-  border-radius: 11px;
+  padding: 7px 11px;
+  border-radius: 10px;
   border: 1px solid rgba(15, 23, 42, 0.08);
   background: #fff;
   color: #334155;
@@ -3022,6 +3093,91 @@ const draftStageLabel = computed(() =>
 @keyframes spinSend { to { transform: rotate(360deg); } }
 @keyframes shimmerText { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 @keyframes avatarPulse { 50% { transform: scale(0.92); opacity: 0.78; } }
+@keyframes storyBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ── Floating Glassmorphic Story HUD ── */
+.story-hud {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 9px 12px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.90);
+  backdrop-filter: blur(10px);
+  color: #f8fafc;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+  overflow: hidden;
+  z-index: 8;
+}
+.story-hud-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 8px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+.story-hud-spark { color: #a5b4fc; font-size: 13px; flex-shrink: 0; }
+.story-hud-step {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  flex-shrink: 0;
+}
+.story-hud-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(99, 102, 241, 0.28);
+  color: #c7d2fe;
+  flex-shrink: 0;
+}
+.story-hud-caption {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #f8fafc;
+  min-width: 0;
+}
+.story-hud-controls { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.hud-btn {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.10);
+  color: #f1f5f9;
+  font-size: 13px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+.hud-btn:hover { background: rgba(255, 255, 255, 0.22); }
+.story-hud-progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.story-hud-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #6366f1, #38bdf8);
+  animation: storyBar 2.8s linear forwards;
+}
+.story-hud-bar--paused { animation-play-state: paused; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .pulse { outline: 2px solid #1b65a8; outline-offset: 2px; }

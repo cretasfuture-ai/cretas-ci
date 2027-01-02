@@ -34,6 +34,14 @@ export interface ExplorerDiffPill {
   label: string;
 }
 
+export interface ExplorerStoryBeat {
+  id: string;
+  badge: string;
+  caption: string;
+  xIndex?: number;
+  storyId?: string;
+}
+
 type Lang = 'zh' | 'en' | 'it';
 
 const COPY: Record<Lang, {
@@ -614,4 +622,195 @@ export function formatExecutiveBrief(analysis: ExplorerAnalysis, title?: string)
     lines.push(`- [${f.badge}] ${f.text}`);
   }
   return lines.join('\n');
+}
+
+const STORY_COPY: Record<Lang, {
+  badgePeak: string; badgeRunnerUp: string; badgeLow: string; badgeOverview: string;
+  catPeak: (lbl: string, val: string, mult?: string, share?: string) => string;
+  catSecond: (lbl: string, val: string, pctOfTop: string) => string;
+  catLow: (lbl: string, val: string, pctOfAvg?: string) => string;
+  timePeak: (lbl: string, val: string, mult?: string) => string;
+  timeLow: (lbl: string, val: string, pctOfAvg?: string) => string;
+  scatterPeak: (lbl: string, xVal: string, yVal: string) => string;
+  scatterLow: (lbl: string, xVal: string, yVal: string) => string;
+}> = {
+  zh: {
+    badgePeak: '榜首', badgeRunnerUp: '次席对比', badgeLow: '低谷关注', badgeOverview: '整体分布',
+    catPeak: (lbl, val, mult, share) => {
+      const extras = [mult ? `为均值的 ${mult} 倍` : '', share ? `占当前总量 ${share}` : ''].filter(Boolean).join('，');
+      return `「${lbl}」以 ${val} 居首${extras ? `，${extras}` : ''}。`;
+    },
+    catSecond: (lbl, val, pct) => `第二名「${lbl}」${val}，相当于榜首的 ${pct}。`,
+    catLow: (lbl, val, pct) => `最低为「${lbl}」${val}${pct ? `（仅为均值的 ${pct}）` : ''}，建议重点排查原因。`,
+    timePeak: (lbl, val, mult) => `${lbl} 达到峰值 ${val}${mult ? `，为期间均值的 ${mult} 倍` : ''}。`,
+    timeLow: (lbl, val, pct) => `${lbl} 处于低谷 ${val}${pct ? `（为期间均值的 ${pct}）` : ''}，可核对当日排产。`,
+    scatterPeak: (lbl, x, y) => `头部标杆「${lbl}」：横轴 ${x}，纵轴 ${y}。`,
+    scatterLow: (lbl, x, y) => `重点关注「${lbl}」：横轴 ${x}，纵轴 ${y}。`,
+  },
+  en: {
+    badgePeak: 'Leader', badgeRunnerUp: '#2 Gap', badgeLow: 'Lowest', badgeOverview: 'Overview',
+    catPeak: (lbl, val, mult, share) => {
+      const extras = [mult ? `${mult}× the average` : '', share ? `${share} of total` : ''].filter(Boolean).join(', ');
+      return `${lbl} leads at ${val}${extras ? ` (${extras})` : ''}.`;
+    },
+    catSecond: (lbl, val, pct) => `#2 ${lbl} is ${val}, ${pct} of the leader.`,
+    catLow: (lbl, val, pct) => `Lowest: ${lbl} at ${val}${pct ? ` (${pct} of avg)` : ''} — worth checking.`,
+    timePeak: (lbl, val, mult) => `${lbl} peaked at ${val}${mult ? ` (${mult}× the period average)` : ''}.`,
+    timeLow: (lbl, val, pct) => `${lbl} dipped to ${val}${pct ? ` (${pct} of average)` : ''}.`,
+    scatterPeak: (lbl, x, y) => `Top point ${lbl}: X ${x}, Y ${y}.`,
+    scatterLow: (lbl, x, y) => `Watchpoint ${lbl}: X ${x}, Y ${y}.`,
+  },
+  it: {
+    badgePeak: 'Leader', badgeRunnerUp: '2° posto', badgeLow: 'Minimo', badgeOverview: 'Panoramica',
+    catPeak: (lbl, val, mult, share) => {
+      const extras = [mult ? `${mult}× la media` : '', share ? `${share} del totale` : ''].filter(Boolean).join(', ');
+      return `${lbl} guida con ${val}${extras ? ` (${extras})` : ''}.`;
+    },
+    catSecond: (lbl, val, pct) => `2° posto: ${lbl} con ${val} (${pct} del leader).`,
+    catLow: (lbl, val, pct) => `Minimo: ${lbl} con ${val}${pct ? ` (${pct} della media)` : ''} — da verificare.`,
+    timePeak: (lbl, val, mult) => `Picco il ${lbl}: ${val}${mult ? ` (${mult}× la media)` : ''}.`,
+    timeLow: (lbl, val, pct) => `Minimo il ${lbl}: ${val}${pct ? ` (${pct} della media)` : ''}.`,
+    scatterPeak: (lbl, x, y) => `Punto guida ${lbl}: X ${x}, Y ${y}.`,
+    scatterLow: (lbl, x, y) => `Attenzione a ${lbl}: X ${x}, Y ${y}.`,
+  },
+};
+
+export function buildExplorerStoryBeats(
+  data: ExplorerQueryData | undefined,
+  analysis: ExplorerAnalysis,
+  spec: FactoryChartSpec | undefined,
+  catalog: ExplorerCatalogData | undefined,
+  locale: string,
+): ExplorerStoryBeat[] {
+  if (!data || data.status !== 'ok' || !data.echartsOption || !spec || !catalog) return [];
+  const sc = STORY_COPY[langOf(locale)];
+  const opt = data.echartsOption as {
+    xAxis?: { data?: unknown[] } | Array<{ data?: unknown[] }>;
+    series?: Array<{ type?: string; data?: unknown[]; isComparison?: boolean }>;
+  };
+  const series = (opt.series ?? []).filter(s => !s.isComparison);
+  if (!series.length) return [];
+
+  const primaryId = spec.y[0]?.metric ?? '';
+  const primaryUnit = resolveUnit(primaryId, spec, catalog);
+  const isRate = primaryUnit === '%' || primaryId.endsWith('_rate');
+  const chartType = spec.chartType === 'auto' ? (series[0]?.type ?? 'bar') : spec.chartType;
+  const beats: ExplorerStoryBeat[] = [];
+
+  if (chartType === 'scatter') {
+    const secUnit = resolveUnit(spec.y[1]?.metric ?? '', spec, catalog);
+    const rawPts = (series[0]?.data ?? []) as Array<{ name?: string; xValue?: string; value?: unknown[] }>;
+    const peakKpi = analysis.kpis.find(k => k.id === 'peak');
+    const lowKpi = analysis.kpis.find(k => k.id === 'low');
+    if (peakKpi?.xIndex != null && Array.isArray(rawPts[peakKpi.xIndex]?.value)) {
+      const vals = rawPts[peakKpi.xIndex].value as number[];
+      beats.push({
+        id: 'peak',
+        badge: sc.badgePeak,
+        caption: sc.scatterPeak(peakKpi.subLabel, formatWithUnit(vals[0], primaryUnit), formatWithUnit(vals[1], secUnit)),
+        xIndex: peakKpi.xIndex,
+        storyId: 'peak',
+      });
+    }
+    if (lowKpi?.xIndex != null && lowKpi.xIndex !== peakKpi?.xIndex && Array.isArray(rawPts[lowKpi.xIndex]?.value)) {
+      const vals = rawPts[lowKpi.xIndex].value as number[];
+      beats.push({
+        id: 'low',
+        badge: sc.badgeLow,
+        caption: sc.scatterLow(lowKpi.subLabel, formatWithUnit(vals[0], primaryUnit), formatWithUnit(vals[1], secUnit)),
+        xIndex: lowKpi.xIndex,
+        storyId: 'low',
+      });
+    }
+    if (analysis.headline) {
+      beats.push({ id: 'overview', badge: sc.badgeOverview, caption: analysis.headline });
+    }
+    for (const f of analysis.findings) {
+      if (beats.length >= 5) break;
+      if (f.kind === 'secondary') {
+        beats.push({ id: f.id, badge: f.badge, caption: f.text, xIndex: f.xIndex, storyId: f.id });
+      }
+    }
+    return beats.slice(0, 5);
+  }
+
+  if (chartType === 'heatmap') return [];
+
+  const xAxisObj = Array.isArray(opt.xAxis) ? opt.xAxis[0] : opt.xAxis;
+  const xLabels = (xAxisObj?.data ?? []).map(item =>
+    item && typeof item === 'object' && 'value' in item ? String((item as { value: unknown }).value) : String(item ?? ''),
+  );
+  const xKeys = data.xKeys ?? xLabels;
+  const primarySeriesList = spec.seriesBy === 'cost_component' ? series : [series[0]];
+  const points = xLabels.map((lbl, i) => {
+    const vals = primarySeriesList.map(s => numeric(s.data?.[i])).filter((v): v is number => v != null);
+    return vals.length ? { index: i, key: xKeys[i] ?? lbl, label: lbl, value: vals.reduce((a, b) => a + b, 0) } : null;
+  }).filter((p): p is { index: number; key: string; label: string; value: number } => p != null);
+
+  if (!points.length) return [];
+
+  const totalAll = points.reduce((a, p) => a + p.value, 0);
+  const pool = points.filter(p => p.key !== '__others__');
+  const rankPool = pool.length ? pool : points;
+  const avg = rankPool.reduce((a, p) => a + p.value, 0) / rankPool.length;
+  const sorted = [...rankPool].sort((a, b) => b.value - a.value);
+  const peak = sorted[0];
+  const second = sorted[1];
+  const low = sorted[sorted.length - 1];
+  const isTime = spec.x.dimension === 'date';
+
+  const multStr = avg > 0 && peak.value > 0 ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(peak.value / avg) : undefined;
+  const lowPctStr = avg > 0 ? fmtPct((low.value / avg) * 100) : undefined;
+  const shareStr = !isRate && totalAll > 0 ? fmtPct((peak.value / totalAll) * 100) : undefined;
+
+  if (isTime) {
+    beats.push({
+      id: 'peak',
+      badge: sc.badgePeak,
+      caption: sc.timePeak(peak.label, formatWithUnit(peak.value, primaryUnit), multStr),
+      xIndex: peak.index,
+      storyId: 'peak',
+    });
+    if (low.index !== peak.index) {
+      beats.push({
+        id: 'low',
+        badge: sc.badgeLow,
+        caption: sc.timeLow(low.label, formatWithUnit(low.value, primaryUnit), lowPctStr),
+        xIndex: low.index,
+        storyId: 'low',
+      });
+    }
+  } else {
+    beats.push({
+      id: 'peak',
+      badge: sc.badgePeak,
+      caption: sc.catPeak(peak.label, formatWithUnit(peak.value, primaryUnit), multStr, shareStr),
+      xIndex: peak.index,
+      storyId: 'peak',
+    });
+    if (second && sorted.length >= 3 && peak.value > 0) {
+      beats.push({
+        id: 'runner-up',
+        badge: sc.badgeRunnerUp,
+        caption: sc.catSecond(second.label, formatWithUnit(second.value, primaryUnit), fmtPct((second.value / peak.value) * 100)),
+        xIndex: second.index,
+      });
+    }
+    if (low.index !== peak.index) {
+      beats.push({
+        id: 'low',
+        badge: sc.badgeLow,
+        caption: sc.catLow(low.label, formatWithUnit(low.value, primaryUnit), lowPctStr),
+        xIndex: low.index,
+        storyId: 'low',
+      });
+    }
+  }
+
+  for (const f of analysis.findings) {
+    if (beats.length >= 5) break;
+    if (f.id === 'spread') continue;
+    beats.push({ id: f.id, badge: f.badge, caption: f.text, xIndex: f.xIndex, storyId: f.id });
+  }
+  return beats.slice(0, 5);
 }

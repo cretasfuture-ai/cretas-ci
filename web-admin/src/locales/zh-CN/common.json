@@ -3584,5 +3584,11 @@
   "common.chartExplorer.promptHorizLabels": "改成横向柱图并标出数值",
   "common.chartExplorer.promptCostPercent": "切到黑湖工单成本，看各产品成本构成前8，开启100%占比",
   "common.chartExplorer.canvasHint": "像聊天一样直接修改上方图表，或追问当前数据的关键结论",
-  "common.chartExplorer.dragResizeHint": "拖动调整大小，双击恢复默认"
+  "common.chartExplorer.dragResizeHint": "拖动调整大小，双击恢复默认",
+  "common.chartExplorer.animateExplain": "动画讲解",
+  "common.chartExplorer.storyPause": "暂停",
+  "common.chartExplorer.storyResume": "继续",
+  "common.chartExplorer.storyPrev": "上一步",
+  "common.chartExplorer.storyNext": "下一步",
+  "common.chartExplorer.storyClose": "退出讲解"
 }

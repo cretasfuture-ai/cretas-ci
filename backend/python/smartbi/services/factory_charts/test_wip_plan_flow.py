@@ -190,9 +190,9 @@ def test_mixed_units_full_engine_local_and_shared_detail_are_isolated_without_pr
         conn = await asyncpg.connect(dsn)
         try:
             await conn.execute(f'CREATE SCHEMA {schema}; SET search_path TO {schema},public')
+            await conn.execute("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='smartbi_user') THEN CREATE ROLE smartbi_user NOLOGIN; END IF; END $$")
             migration_path = Path(__file__).resolve().parents[3] / 'smartbi' / 'database' / 'migrations' / 'V20261101_18__factory_chart_detail_contexts.sql'
             await conn.execute(migration_path.read_text(encoding='utf-8'))
-            await conn.execute("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='smartbi_user') THEN CREATE ROLE smartbi_user NOLOGIN; END IF; END $$")
             await conn.execute(f'GRANT USAGE ON SCHEMA {schema} TO smartbi_user')
             async def setup(pool_conn):
                 await pool_conn.execute('SET ROLE smartbi_user')

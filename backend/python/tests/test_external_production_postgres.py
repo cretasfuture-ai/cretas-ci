@@ -1276,20 +1276,20 @@ async def test_configured_blacklake_ask_localizes_production_and_cost_access(sto
         assert authorized["status"] == "answered" and re.search(r"314\.15\s*元", authorized["answer"])
         assert (authorized["period"]["startDate"], authorized["period"]["endDate"]) == ("2026-11-16", "2026-11-22")
 
-        for locale, source_label, production, collection, date_label, no_access in (
+        for locale, source_label, production, collection, date_label, no_access, box_unit in (
             ("zh-CN", "黑湖", "成品入库良品量", "采集于 2026-11-18 23:09 北京时间",
-             "2026-11-16 至 2026-11-22", "没有黑湖工单成本查看权限"),
+             "2026-11-16 至 2026-11-22", "没有黑湖工单成本查看权限", "盒"),
             ("it-IT", "Blacklake", "Quantità conforme al carico dei prodotti finiti", "Rilevazione del 2026-11-18 23:09 ora di Pechino",
-             "Dal 2026-11-16 al 2026-11-22", "Il tuo ruolo non consente di consultare i costi degli ordini di produzione"),
+             "Dal 2026-11-16 al 2026-11-22", "Il tuo ruolo non consente di consultare i costi degli ordini di produzione", "scatole"),
             ("en-US", "Blacklake", "Good quantity at finished goods receipt", "Collected at 2026-11-18 23:09 Beijing time",
-             "2026-11-16 to 2026-11-22", "Your role does not have access to work order costs"),
+             "2026-11-16 to 2026-11-22", "Your role does not have access to work order costs", "boxes"),
         ):
             result = await ask("上周各产品产量多少", locale)
             assert production in result["answer"] and collection in result["answer"]
             assert result["status"] == "answered" and result["sourceLabel"] == source_label
             assert result["period"]["label"] == date_label and date_label in result["answer"]
             assert (result["period"]["startDate"], result["period"]["endDate"]) == ("2026-11-16", "2026-11-22")
-            assert f"产品 A · {CODE} 12.5 盒" in result["answer"]
+            assert f"产品 A · {CODE} 12.5 {box_unit}" in result["answer"]
 
             denied = await ask(cost_question, locale)
             assert denied["status"] == "unavailable" and denied["sourceLabel"] == source_label

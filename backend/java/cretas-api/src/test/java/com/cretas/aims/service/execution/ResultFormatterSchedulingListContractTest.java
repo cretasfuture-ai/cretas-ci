@@ -1,12 +1,15 @@
 package com.cretas.aims.service.execution;
 
 import com.cretas.aims.ai.dto.ToolCall;
+import com.cretas.aims.ai.tool.TimeRangeFilter;
+import com.cretas.aims.ai.tool.impl.hr.AttendanceTodayTool;
 import com.cretas.aims.ai.tool.impl.scheduling.SchedulingListTool;
 import com.cretas.aims.dto.ai.IntentExecuteResponse;
 import com.cretas.aims.dto.scheduling.SchedulingPlanDTO;
 import com.cretas.aims.entity.config.AIIntentConfig;
 import com.cretas.aims.security.PriceFieldResponseAdvice;
 import com.cretas.aims.service.SchedulingService;
+import com.cretas.aims.service.TimeClockService;
 import com.cretas.aims.service.impl.ResultFormatterServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -21,9 +24,50 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ResultFormatterSchedulingListContractTest {
+    @Test
+    void attendanceAndSchedulingApplyTodayAndOnlyAttendanceWarnsForOtherRanges() throws Exception {
+        var clock = mock(TimeClockService.class);
+        var attendance = new AttendanceTodayTool();
+        ReflectionTestUtils.setField(attendance, "timeClockService", clock);
+        var schedules = mock(SchedulingService.class);
+        var scheduling = new SchedulingListTool();
+        ReflectionTestUtils.setField(scheduling, "schedulingService", schedules);
+        var mapper = new ObjectMapper();
+        ReflectionTestUtils.setField(attendance, "objectMapper", mapper);
+        ReflectionTestUtils.setField(scheduling, "objectMapper", mapper);
+        var dispatcher = mock(ToolDispatchService.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(dispatcher, "objectMapper", mapper);
+        Map<String, Object> context = Map.of("factoryId", "F006", "userId", 11L);
+        LocalDate today = LocalDate.now();
+        for (LocalDate from : List.of(today, today.minusDays(1), today.minusWeeks(1))) {
+            LocalDate to = from.equals(today.minusWeeks(1)) ? today : from;
+            String args = mapper.writeValueAsString(Map.of("startDate", from.toString(), "endDate", to.toString(),
+                    TimeRangeFilter.SAID, from + "~" + to));
+            when(schedules.getPlans("F006", from, to, null, PageRequest.of(0, 10)))
+                    .thenReturn(new PageImpl<>(List.of()));
+            for (var tool : List.of(attendance, scheduling)) {
+                String json = tool.execute(ToolCall.of("read", tool.getToolName(), args), context);
+                var reply = dispatcher.parseToolResultToResponse(json, AIIntentConfig.builder()
+                        .intentCode(tool == attendance ? "ATTENDANCE_TODAY" : "SCHEDULING_LIST")
+                        .intentCategory("REPORT").toolName(tool.getToolName()).build());
+                assertThat(reply.getStatus()).isEqualTo("SUCCESS");
+                var result = reply.getResultData();
+                if (tool == attendance && !from.equals(today)) {
+                    assertThat(TimeRangeFilter.notAppliedNotice(result)).contains(from.toString(), to.toString());
+                } else {
+                    assertThat(TimeRangeFilter.notAppliedNotice(result)).isNull();
+                    assertThat(TimeRangeFilter.appliedLabel(result)).isEqualTo(from + " 至 " + to);
+                }
+            }
+            verify(schedules).getPlans("F006", from, to, null, PageRequest.of(0, 10));
+        }
+        verify(clock, org.mockito.Mockito.times(3)).getTodayRecord("F006", 11L);
+    }
+
     @Test
     void legacyContentStillRendersItsRowsAndTotal() {
         IntentExecuteResponse reply = IntentExecuteResponse.builder().intentCode("SCHEDULING_LIST")

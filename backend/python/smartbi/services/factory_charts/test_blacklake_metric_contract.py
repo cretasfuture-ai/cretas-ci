@@ -60,8 +60,10 @@ def metric_app(monkeypatch):
     return JWTAuthMiddleware(app, jwt_secret="unused-jwt-secret"), configured
 
 
-def _headers(role="factory_super_admin", factory=FACTORY, secret=SECRET):
+def _headers(role="factory_super_admin", factory=FACTORY, secret=SECRET, locale=None):
     headers = {"X-Factory-Id": factory, "X-User-Role": role, "X-User-Id": "1309"}
+    if locale:
+        headers["Accept-Language"] = locale
     if secret:
         headers["X-Internal-Secret"] = secret
     return headers
@@ -122,6 +124,24 @@ async def test_receipt_summary_uses_one_separator_after_dates(metric_app, monkey
     receipts.assert_awaited_once_with(FACTORY, date(2026, 11, 16), date(2026, 11, 22))
     assert data["answer"].startswith("2026-11-16 至 2026-11-22：成品入库共 2 行")
     assert "盒 20；KG 4.5" in data["answer"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("locale, expected", [
+    ("it-IT", "512 confezioni; 1903 scatole; 314 sacchetti"),
+    ("en-US", "512 packs; 1903 boxes; 314 bags"),
+    ("zh-CN", "512 包；1903 盒；314 袋"),
+])
+async def test_good_summary_localizes_only_display_units(metric_app, monkeypatch, locale, expected):
+    app, _ = metric_app
+    rows = [dict(_rows()[3], unit=unit, good_qty=Decimal(qty)) for unit, qty in
+            [("KG", "52711.827"), ("包", "512"), ("盒", "1903"), ("袋", "314")]]
+    monkeypatch.setattr(external_production, "load_external_production",
+                        AsyncMock(return_value=ExternalProduction(COLLECTED, rows)))
+    answer = (await _post(app, {"metric": "good", **WEEK}, locale=locale)).json()["data"]["answer"]
+    assert "52711.827 KG" in answer and expected in answer
+    if locale != "zh-CN":
+        assert not any(unit in answer for unit in ("包", "盒", "袋"))
 
 
 @pytest.mark.asyncio

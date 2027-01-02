@@ -138,6 +138,24 @@ describe('FactoryKpiPanel', () => {
     expect(text).not.toContain('¥0.00')
   })
 
+  it.each([
+    [null, '—', '—', '—'],
+    [0, '0.0%', '0天', '¥0.00'],
+  ] as const)('B486 distinguishes missing KPI values from measured zero (%s)', async (value, percent, days, cost) => {
+    getMock.mockResolvedValue({ success: true, data: {
+      oee: 90, avgCycleTime: 45, reworkRate: value, avgLeadTime: value,
+      inFullDeliveryRate: value, unitCost: value,
+    } })
+    const wrapper = mountPanel()
+    await flushPromises()
+    const readings = Object.fromEntries(wrapper.findAll('.stat').map(stat =>
+      [stat.get('.stat-label').text(), stat.get('.stat-value').text()]))
+    expect(readings).toMatchObject({ 返工率: percent, 平均交期: days, 订单满足率: percent })
+    expect(wrapper.get('.cost-item strong').text()).toBe(cost)
+    expect(wrapper.text()).toContain('45 分钟')
+    wrapper.unmount()
+  })
+
   it('shows backend failures and clears stale metrics', async () => {
     getMock.mockRejectedValue(new Error('factory KPI unavailable'))
     const wrapper = mountPanel()

@@ -111,6 +111,35 @@ const testStubs = {
 };
 
 describe('FinancialDashboardPBI', () => {
+  it('B486 localizes net cash flow without counting the balance or changing the source scale', async () => {
+    h.get.mockResolvedValue({ success: true, data: [] });
+    const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: testStubs } });
+    const original = i18n.global.locale.value;
+    try {
+      await flushPromises();
+      const vm = (view.vm.$ as unknown as { setupState: {
+        dashboardResponse: unknown;
+        buildFinanceChartWithMeta(type: string): unknown;
+      } }).setupState;
+      for (const [locale, seriesMetric, axis, unit] of [
+        ['en-US', 'Net cash flow', '月度现金流 (万)', '万元'],
+        ['it-IT', 'Flusso di cassa netto', '月度现金流 (亿元)', '亿元'],
+        ['zh-CN', '净现金流', '月度现金流', '元'],
+      ] as const) {
+        i18n.global.locale.value = locale;
+        vm.dashboardResponse = { charts: [{ chartType: 'cashflow_trend', echartsOption: {
+          yAxis: [{ name: axis }], series: [{ type: 'bar', data: [-4, 0] }, { type: 'line', data: [30, 30] }],
+        } }] };
+        expect(vm.buildFinanceChartWithMeta('cashflow_trend')).toMatchObject({
+          meta: { seriesMetric, unit }, config: { series: [{ type: 'bar', data: [-4, 0] }] },
+        });
+      }
+    } finally {
+      view.unmount();
+      i18n.global.locale.value = original;
+    }
+  });
+
   it('toolbar is real DOM (not inside a native template), no upload-id box, old ?upload_id is ignored', async () => {
     h.get.mockResolvedValue({ success: true, data: [] });
     const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: testStubs } });

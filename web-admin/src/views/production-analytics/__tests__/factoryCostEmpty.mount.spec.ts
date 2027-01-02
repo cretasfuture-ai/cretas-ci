@@ -21,6 +21,37 @@ vi.mock('@/utils/echarts', () => ({
   default: { init: () => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }) },
 }));
 
+it('B136 手机明细分别显示设备和其他成本，良品率只按有效批次加权', async () => {
+  vi.stubGlobal('innerWidth', 375);
+  const totals = {
+    batchCount: 5, yieldBatchCount: 2, avgYieldRate: 81.5, totalCost: 100,
+    totalMaterialCost: 50, totalLaborCost: 20, totalEquipmentCost: 23, totalOtherCost: 7,
+  };
+  pythonFetch.mockImplementation(async (path: string) => {
+    if (path.includes('/product-cost-compare?')) return { success: true, data: {
+      products: [{ ...totals, productTypeId: 'P1', productName: '产品甲', unit: 'kg', costPerUnit: 5, totalActualQty: 20 }],
+    } };
+    if (path.includes('/cost-structure?')) return { success: true, data: {
+      rows: [{ statDate: '2026-11-26', ...totals }], summary: totals,
+    } };
+    return { success: true, data: null };
+  });
+  const page = mount(FactoryCostAnalysis, {
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, ChartInsightProvider: true } },
+  });
+  try {
+    await flushPromises();
+    const card = page.get('.fca-product-card');
+    expect(card.findAll('.fca-product-card-meta span').map(span => span.text()))
+      .toEqual(expect.arrayContaining(['设备 ¥23', '其他 ¥7']));
+    expect(page.get('.fca-kpi-row').text()).toContain('2/5 批有良品率，按这 2 批加权');
+    expect(page.get('.fca-kpi-row').text()).not.toContain('按 5 批加权');
+  } finally {
+    page.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
 it('B133 切到无生产成本的期间时，不能把上期金额、图表或图下分析留在当前页', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-26T12:00:00'));

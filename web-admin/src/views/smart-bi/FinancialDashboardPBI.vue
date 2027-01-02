@@ -582,7 +582,7 @@ function buildFinanceChartWithMeta(chartType: string): ChartWithMeta | null {
     uploadId: uploadId.value ?? undefined,
     title: result.title,
     meta: chartType === 'cashflow_trend'
-      ? { ...mapping.meta, seriesMetric: '净现金流', unit: cashflowUnit }
+      ? { ...mapping.meta, seriesMetric: i18n.global.t('common.bizHub.netCashFlow'), unit: cashflowUnit }
       : mapping.meta,
     config: {
       xAxis: xAxis ? { data: xAxis.data ?? [] } : undefined,

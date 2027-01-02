@@ -10,10 +10,6 @@ from typing import ClassVar
 from smartbi.capability.contract import RequiresSpec
 
 from ..compute.base import ComputeBackend
-from ..action_rec_formatter import (
-    dim_aware_top_n_action_rec,
-    format_action_rec,
-)
 from ..action_rec_formatter import aggregation_for_measure
 from ..schema import DataSchema
 from .base import AnalysisTemplate, TemplateResult
@@ -124,30 +120,6 @@ class TopNByDim(AnalysisTemplate):
 
         top_label = top_rows[0]["label"]
         top_share_pct = (top_rows[0]["total"] / total_of_top * 100) if total_of_top > 0 else 0
-        dominance = "独占" if top_share_pct >= 30 else "占比"
-
-        # Spec §4.3: drive bottom of top-N to learn from leader.
-        # Apr 26 phase 5 UX: dim-aware variation — different dim types
-        # (门店/商品/渠道/时段/等级) call for different operational actions.
-        bottom_label = top_rows[-1]["label"] if len(top_rows) >= 3 else None
-        if bottom_label and len(top_rows) >= 3:
-            top_val = top_rows[0]["total"]
-            bot_val = top_rows[-1]["total"]
-            gap_pct = round((top_val - bot_val) / top_val * 100, 0) if top_val > 0 else 0
-            action_rec = dim_aware_top_n_action_rec(
-                primary_dim=primary_dim,
-                measure=measure,
-                top_label=str(top_label),
-                bottom_label=str(bottom_label),
-                gap_pct=gap_pct,
-            )
-        else:
-            action_rec = format_action_rec(
-                object_target=f"Top「{top_label}」 ({dominance} {top_share_pct:.1f}%)",
-                benefit_range=f"复盘 Top 成功要素并输出到其他 {primary_dim} 可拉升 {measure} 5-10%",
-                prerequisite=f"Top {primary_dim} 案例总结 + 培训 + 跨域复制",
-                timeline="本月内",
-            )
         return TemplateResult(
             code=self.code,
             title=self.title,
@@ -166,7 +138,7 @@ class TopNByDim(AnalysisTemplate):
                 "dim_count": len(by_dim),
             },
             insight_text=(
-                f"{primary_dim} Top {len(top_rows)}:{top_label} {dominance} "
-                f"{top_share_pct:.1f}%,余下梯队收敛明显。 {action_rec}"
+                f"按{measure}从高到低排列，{primary_dim}「{top_label}」排名第一。"
+                f"建议核对「{top_label}」的{measure}明细，确认统计期间和计量单位一致。"
             ),
         )

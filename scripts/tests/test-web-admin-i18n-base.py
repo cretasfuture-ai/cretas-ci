@@ -39,7 +39,7 @@ def render(expression, event):
 
 
 def main(workflow):
-    steps = yaml.safe_load(workflow.read_text(encoding='utf-8'))['jobs']['vitest']['steps']
+    steps = yaml.safe_load(workflow.read_text(encoding='utf-8'))['jobs']['web-check']['steps']
     step = next(step for step in steps if step.get('name') == 'Check new hardcoded Chinese UI copy')
     checker_path = shlex.quote((ROOT / CHECKER).as_posix())
     command = step['run'].replace(f'node {CHECKER} ', f'node {checker_path} ')

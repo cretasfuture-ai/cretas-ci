@@ -8,6 +8,7 @@ scripts/finetune/**
 backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/**
 ops/nginx-gw-47/** # The pytest gateway header contract reads the checked-in nginx configs.
 .github/workflows/python-gate.yml
+scripts/ci/gate-partitions.py
 scripts/ci/run-with-test-postgres.sh
 scripts/ci/check_factory_evaluator_provenance.py
 scripts/cron/time-phrase-backlog-daily.sh # 闸读它/执行它 —— 触发面必须覆盖它

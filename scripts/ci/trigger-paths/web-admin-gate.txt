@@ -6,6 +6,7 @@
 web-admin/**
 backend/java/cretas-api/src/main/java/com/cretas/aims/blueprint/interview/InterviewDefaults.java
 .github/workflows/web-admin-gate.yml
+scripts/ci/gate-partitions.py
 # 🔴 2026-08-14: unitDisplayContract.spec.ts 直接读**后端**权威表源码比对
 # (backend/.../UnitContractServiceImpl.java), 它的文档写着「后端加了新单位而前端
 # 没跟, 这里就会红」—— 而触发条件只有 web-admin/**, 对这个场景恰好是瞎的。

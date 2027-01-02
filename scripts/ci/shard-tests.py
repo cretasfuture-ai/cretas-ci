@@ -3,8 +3,8 @@
 
 Usage: shard-tests.py --list FILE [--shard I --shards N] [--test-root DIR]
   --list   one surefire class pattern per line ('#' comments; '*' globs, explicit names allowed)
-  no --shard: print every matched class (the full set); with --shard: only those where
-  md5(name) % N == I. Output is a comma-separated list, ready for -Dtest=.
+  no --shard: print the full set. Otherwise balance by historical suite duration,
+  falling back to md5(name) % N when the weights file is absent.
 A pattern that matches no test file is an error (explicit names: a deleted/renamed class must not
 silently drop out of the gate).
 """
@@ -49,7 +49,7 @@ WEIGHTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "java-ga
 DEFAULT_WEIGHT = 1.0
 
 
-def read_weights(path):
+def read_weights(path, suite="fast"):
     """'ClassName seconds' per line; '#' comments. Missing file -> None (fall back to md5 % N)."""
     if not os.path.isfile(path):
         return None
@@ -60,7 +60,11 @@ def read_weights(path):
             if not ln or ln.startswith("#"):
                 continue
             name, secs = ln.split()
-            out[name] = float(secs)
+            if name.startswith("pg:"):
+                if suite == "pg":
+                    out[name[3:]] = float(secs)
+            elif suite == "fast":
+                out[name] = float(secs)
     return out
 
 
@@ -95,7 +99,8 @@ def main():
     if a.shard is not None:
         if not a.shards or not 0 <= a.shard < a.shards:
             sys.exit("ERROR: need --shards N and 0 <= --shard < N")
-        weights = read_weights(WEIGHTS_FILE)
+        suite = "pg" if os.path.basename(a.list) == "java-gate-pg-tests.txt" else "fast"
+        weights = read_weights(WEIGHTS_FILE, suite)
         if weights is None:
             names = [n for n in names if shard_of(n, a.shards) == a.shard]
         else:

@@ -116,9 +116,10 @@ jobs:
           DISPATCH_BASE_SHA: ${{ inputs.base_sha }}
         run: python3 scripts/ci/changed-paths.py --patterns scripts/ci/trigger-paths/java-factory-restore-cli.txt
 
+  # Same-run only. Nonempty JAVA_REUSE_PR restricts reuse to one local PR (off disables it).
   shared-bytecode:
     needs: changes
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1' && !cancelled() && needs.changes.result != 'skipped' && vars.CI_RUNNER_ALL_MINI != '1' && vars.JAVA_REUSE_PR == format('{0}', github.event.pull_request.number) && needs.changes.outputs.run != 'false' && !contains(github.event.pull_request.labels.*.name, 'java-full-ready') }}
+    if: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group') && github.run_attempt == '1' && !cancelled() && needs.changes.result != 'skipped' && vars.CI_RUNNER_ALL_MINI != '1' && (vars.JAVA_REUSE_PR == '' || (github.event_name == 'pull_request' && vars.JAVA_REUSE_PR == format('{0}', github.event.pull_request.number))) && needs.changes.outputs.run != 'false' && !contains(github.event.pull_request.labels.*.name, 'java-full-ready') }}
     runs-on: ${{ (vars.CI_RUNNER_ALL_MINI == '1' && github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !contains(github.event.pull_request.labels.*.name, 'ci-hosted')) && 'cretas-mini' || 'ubuntu-latest' }}
     timeout-minutes: 10
     continue-on-error: true

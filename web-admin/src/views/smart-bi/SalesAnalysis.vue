@@ -210,8 +210,9 @@ const kpiSparklineMap = computed<Record<number, number[]>>(() => {
   const orderData = config.data.map(item => Number(item['orderCount'] || item['count']) || 0);
   const hasOrders = orderData.some(v => v > 0);
 
-  const result: Record<number, number[]> = { 0: salesData };
-  if (hasOrders) result[2] = orderData; // 3rd KPI card (typically orders)
+  // Keep at least 4px between samples on the 60px preview. The main chart keeps all points.
+  const result: Record<number, number[]> = { 0: salesData.slice(-15) };
+  if (hasOrders) result[2] = orderData.slice(-15); // 3rd KPI card (typically orders)
   return result;
 });
 
@@ -239,7 +240,7 @@ function sparklineTooltip(data: number[]): string {
   const latest = data[data.length - 1];
   const min = Math.min(...data);
   const max = Math.max(...data);
-  return `最新: ${formatNumber(latest)}<br>最低: ${formatNumber(min)}<br>最高: ${formatNumber(max)}`;
+  return `最近 ${data.length} 期<br>最新: ${formatNumber(latest)}<br>最低: ${formatNumber(min)}<br>最高: ${formatNumber(max)}`;
 }
 
 // 产品类别
@@ -314,7 +315,7 @@ const trendChartInsightMeta = computed<ChartWithMeta | null>(() => {
   return {
     chartType: ct,
     title: typeof c['title'] === 'string' ? c['title'] : '销售趋势',
-    meta: { xDim: 'time', yMetric: 'revenue', aggregation: 'sum', domain: 'factory' },
+    meta: { xDim: 'time', yMetric: 'revenue', metricName: '销售额', aggregation: 'sum', domain: 'factory' },
     config: { xAxis: { data: xData }, series: seriesData },
   };
 });
@@ -331,14 +332,13 @@ const pieChartInsightMeta = computed<ChartWithMeta | null>(() => {
   const yf = typeof c['yAxisField'] === 'string' ? c['yAxisField'] : 'value';
 
   const rows = Array.isArray(c['data']) ? (c['data'] as Record<string, unknown>[]) : [];
-  const labels = rows.map(r => String(r[xf] ?? ''));
-  const values = rows.map(r => Number(r[yf] ?? 0));
+  const slices = rows.map(r => ({ name: r[xf], value: r[yf] }));
 
   return {
     chartType: 'pie',
     title: typeof c['title'] === 'string' ? c['title'] : '产品类别销售占比',
-    meta: { xDim: 'category', yMetric: 'quantity', aggregation: 'sum', domain: 'factory' },
-    config: { xAxis: { data: labels }, series: [{ type: 'pie', data: values }] },
+    meta: { xDim: 'category', yMetric: 'revenue', metricName: '销售额', aggregation: 'sum', domain: 'factory' },
+    config: { series: [{ type: 'pie', data: slices }] },
   };
 });
 
@@ -910,28 +910,21 @@ function updatePieChart() {
     return;
   }
 
-  // Phase 6: Auto-detect field names if xAxisField/yAxisField don't match data
-  const sample = config.data[0] as TableRow | undefined;
-  let xField = config.xAxisField || 'name';
-  let yField = config.yAxisField || 'value';
-  if (sample) {
-    // If declared fields don't exist in data, auto-detect
-    if (!(xField in sample)) {
-      const stringFields = Object.keys(sample).filter(k => typeof sample[k] === 'string');
-      if (stringFields.length > 0) xField = stringFields[0];
-    }
-    if (!(yField in sample)) {
-      const numFields = Object.keys(sample).filter(k => typeof sample[k] === 'number' && k !== xField);
-      if (numFields.length > 0) yField = numFields[0];
-    }
-  }
+  // Gold/Jackson uses category + amount, ranking responses use name + value.
+  const xField = config.xAxisField || (config as TableRow).xaxisField as string || 'category';
+  const yField = config.yAxisField || (config as TableRow).yaxisField as string || 'amount';
+  const slices = config.data.map(row => ({
+    name: [row[xField], row.category, row.product_name, row.name]
+      .map(value => String(value ?? '').trim()).find(Boolean) ?? '未分类',
+    value: row[yField] ?? row.amount ?? row.value,
+  }));
 
   pieDynamicConfig.value = {
     chartType: 'pie',
     title: '产品类别销售占比',
-    xAxisField: xField,
-    yAxisField: yField,
-    data: config.data,
+    xAxisField: 'name',
+    yAxisField: 'value',
+    data: slices,
   } as SmartBIChartConfig;
   useDynamicPie.value = true;
 
@@ -942,9 +935,9 @@ function updatePieChart() {
   const colors = ['#2D8B57', '#36B37E', '#E6A23C', '#FF5630', CS_TOKENS.muted, '#00CED1', '#FF69B4', '#8A2BE2'];
 
   // 从 API 数据中提取饼图数据
-  const pieData = config.data.map((item, index) => ({
-    value: Number(item[yField]) || 0,
-    name: String(item[xField] || `类别${index + 1}`),
+  const pieData = slices.map((item, index) => ({
+    value: Number(item.value),
+    name: item.name,
     itemStyle: { color: colors[index % colors.length] }
   }));
 
@@ -1236,8 +1229,8 @@ onUnmounted(() => {
       >
         <UCard variant="outline" class="kpi-card" :class="['kpi-accent-' + (kpiCards.indexOf(card) % 5), { 'kpi-no-data': card.rawValue == null }]" role="group" :aria-label="card.title + ': ' + formatKpiValue(card)">
           <div class="kpi-label">{{ card.title }}</div>
-          <div class="kpi-value-row">
-            <div class="kpi-value">{{ formatKpiValue(card) }}</div>
+          <div class="kpi-value">{{ formatKpiValue(card) }}</div>
+          <div class="kpi-preview-row">
             <CompatTooltip v-if="kpiSparklineMap[kpiCards.indexOf(card)]?.length >= 2" :content="sparklineTooltip(kpiSparklineMap[kpiCards.indexOf(card)])" placement="top" :show-after="300" raw-content>
               <svg class="kpi-sparkline" width="60" height="22" viewBox="0 0 60 22">
                 <path :d="sparklinePath(kpiSparklineMap[kpiCards.indexOf(card)])" fill="none" :stroke="sparklineColor(kpiSparklineMap[kpiCards.indexOf(card)])" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
@@ -1345,6 +1338,7 @@ onUnmounted(() => {
             v-if="useDynamicTrend && trendDynamicConfig"
             :config="trendDynamicConfig"
             :height="320"
+            :grid-top="56"
           />
           <!-- Chart Insight: line→TREND; bar switch stays wired (exotic types → null) -->
           <ChartInsightProvider
@@ -1477,6 +1471,7 @@ onUnmounted(() => {
 }
 
 .kpi-card {
+  height: 100%;
   border-radius: 8px;
   text-align: center;
   padding: 8px 0;
@@ -1508,12 +1503,12 @@ onUnmounted(() => {
     margin-bottom: 8px;
   }
 
-  .kpi-value-row {
+  .kpi-preview-row {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    margin-bottom: 8px;
+    min-height: 22px;
+    margin-top: 4px;
   }
 
   .kpi-sparkline {
@@ -1522,12 +1517,15 @@ onUnmounted(() => {
   }
 
   .kpi-value {
+    overflow-wrap: anywhere;
     font-size: 28px;
     font-weight: 600;
     color: var(--el-text-color-primary, #303133);
   }
 
   .kpi-trend {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
     font-size: 14px;
     font-weight: 500;
 

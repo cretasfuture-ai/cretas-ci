@@ -15,14 +15,16 @@ except ImportError:
 class Settings(BaseSettings):
     """Application settings loaded from environment variables"""
 
-    # LLM Configuration - Text Models (all using free-quota models during testing)
+    # Legacy client settings. Require explicit endpoints rather than assuming a
+    # cloud provider. The router selects the actual provider/model per slot.
+    # Keep model labels stable: llm_model and llm_insight_model enter cache keys.
     llm_api_key: str = ""
-    llm_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-    llm_model: str = "qwen3.7-max-2026-06-08"  # free (qwen3-max-2026-01-23 was PAID — caused 2026-06-11 bill)
+    llm_base_url: str = ""
+    llm_model: str = "qwen3.7-max-2026-06-08"
 
     # LLM Configuration - Vision Model (for structure detection)
-    llm_vl_model: str = "qwen3-vl-plus-2025-12-19"  # VL model — free quota (was: qwen-vl-max)
-    llm_vl_base_url: str = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    llm_vl_model: str = "qwen3-vl-plus-2025-12-19"
+    llm_vl_base_url: str = ""
 
     # LLM Configuration - Fast Model (field detection, scenario detection)
     llm_fast_model: str = "qwen3.5-flash"  # Fast, lightweight for simple classification
@@ -37,7 +39,6 @@ class Settings(BaseSettings):
     llm_chart_model: str = "qwen3.5-27b"  # Medium model for chart type recommendation
 
     # LLM Configuration - Mapper Model (field mapping, data cleaning, structure analysis)
-    # free quota ⚠️ (qwen3.5-122b-a10b is PAID — billing incident 2026-06-11)
     llm_mapper_model: str = "qwen3.7-max-2026-06-08"
 
     # KB Chat Configuration (G4 — DeepSeek for cost optimization, audit round 5)

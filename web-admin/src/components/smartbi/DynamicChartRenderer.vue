@@ -16,6 +16,7 @@ import { enhanceChartDefaults } from '@/composables/useChartEnhancer';
 interface Props {
   config: ChartConfig;
   height?: number;
+  gridTop?: number;
   title?: string;
 }
 
@@ -526,7 +527,7 @@ function buildFromLegacyConfig(config: LegacyChartConfig): echarts.EChartsOption
   const needsDataZoom = xData.length > 15;
   const result: echarts.EChartsOption = {
     tooltip: { ...defaultTooltip('axis'), axisPointer: { type: chartType === 'line' ? 'cross' : 'shadow' } },
-    grid: { left: '3%', right: '4%', bottom: needsDataZoom ? '20%' : '15%', top: '10%', containLabel: true },
+    grid: { left: '3%', right: '4%', bottom: needsDataZoom ? '20%' : '15%', top: props.gridTop ?? '10%', containLabel: true },
     xAxis: { type: 'category', data: xData, axisLabel: { rotate: 30, hideOverlap: true } },
     yAxis: { type: 'value', axisLabel: { formatter: (v: number) => formatAxisValue(v) } },
     series: [{

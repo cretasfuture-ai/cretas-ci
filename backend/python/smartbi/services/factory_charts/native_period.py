@@ -312,14 +312,19 @@ def focused_stock_ids(question: str, selected_ids: list[str]) -> list[str]:
     return matching or selected_ids
 
 
-def stock_listing_mode(question: str) -> str | None:
-    from .planner_catalog import stock_order
-
-    if (business_objects(question) == {"inventory"} and not (
+def stock_balance_candidate(question: str) -> bool:
+    """Eligible for snapshot discovery, not sufficient to answer a balance question."""
+    return business_objects(question) == {"inventory"} and not (
         _OTHER_STOCK_METRIC.search(question) or _STOCK_FLOW.search(question)
         or _STOCK_CHANGE.search(question) or _STOCK_IN_TRANSIT.search(question)
         or historical_stock_question(question) or production_question(question)
-    )):
+    )
+
+
+def stock_listing_mode(question: str) -> str | None:
+    from .planner_catalog import stock_order
+
+    if stock_balance_candidate(question):
         return stock_order(question)
     return None
 

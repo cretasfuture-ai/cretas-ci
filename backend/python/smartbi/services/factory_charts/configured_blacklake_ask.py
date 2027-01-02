@@ -175,8 +175,96 @@ def _metric(question: str) -> str | None:
     return _production_fallback(question)
 
 
+_DAILY_EXTREME_HIGH = re.compile(
+    r"(?:哪[一几]?[日天].*(?:最高|最大|最多|峰值)|(?:最高|最大|最多|峰值).*(?:哪[一几]?[日天])|"
+    r"\b(?:which|what)\s+(?:day|date)\b.*\b(?:highest|most|max(?:imum)?|peak|largest|biggest)\b|"
+    r"\b(?:highest|max(?:imum)?|peak)\s+(?:daily\s+)?(?:\w+\s+){0,2}day\b|"
+    r"\bgiorn[oi]\b.*\b(?:più\s+alt[ao]|massim[ao]|picco|più\s+grande)\b)",
+    re.I,
+)
+_DAILY_EXTREME_LOW = re.compile(
+    r"(?:哪[一几]?[日天].*(?:最低|最小|最少|谷值)|(?:最低|最小|最少|谷值).*(?:哪[一几]?[日天])|"
+    r"\b(?:which|what)\s+(?:day|date)\b.*\b(?:lowest|least|min(?:imum)?|smallest)\b|"
+    r"\b(?:lowest|min(?:imum)?)\s+(?:daily\s+)?(?:\w+\s+){0,2}day\b|"
+    r"\bgiorn[oi]\b.*\b(?:più\s+bass[ao]|minim[ao]|più\s+piccol[ao])\b)",
+    re.I,
+)
+
+
+def _daily_extreme_kind(question: str) -> str | None:
+    has_high = bool(_DAILY_EXTREME_HIGH.search(question))
+    has_low = bool(_DAILY_EXTREME_LOW.search(question))
+    if has_high and has_low:
+        return "both"
+    if has_high:
+        return "max"
+    if has_low:
+        return "min"
+    return None
+
+
+def _daily_extreme_answer(rows, kind: str, tr, *, unit_scope: str = "", locale: str = "zh-CN") -> str | None:
+    by_unit: dict[str, dict[date, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
+    for row in rows:
+        if row["process_name"] != snapshots.FINISHED_PROCESS:
+            continue
+        unit = row["unit"]
+        if not unit or (unit_scope and blacklake_ask._unit(unit) != unit_scope):
+            continue
+        by_unit[unit][row["report_date"]] += row["good_qty"]
+    if not by_unit:
+        return None
+
+    sep = tr("；", "; ", "; ")
+    date_sep = tr("、", ", ", ", ")
+    parts = []
+    for unit in sorted(by_unit):
+        daily = by_unit[unit]
+        if not daily:
+            continue
+        entries = []
+        for target in ("max", "min") if kind == "both" else (kind,):
+            extreme = max(daily.values()) if target == "max" else min(daily.values())
+            days = sorted(d.isoformat() for d, v in daily.items() if v == extreme)
+            display_unit = blacklake_ask.unit_label(unit, locale, singular=extreme == 1)
+            if locale != "zh-CN" and unit.casefold() == "kg":
+                display_unit = "kg"
+            number = f"{extreme.normalize():f}"
+            if locale == "it-IT":
+                number = number.replace(".", ",")
+            val = f"{date_sep.join(days)} ({number} {display_unit})"
+            if kind == "both":
+                lbl = tr("最高 ", "high ", "massimo ") if target == "max" else tr("最低 ", "low ", "minimo ")
+                entries.append(f"{lbl}{val}")
+            else:
+                entries.append(val)
+        parts.append(sep.join(entries))
+
+    if kind == "max":
+        heading = tr(
+            "成品入库良品量日最高：",
+            "Highest daily finished goods receipt: ",
+            "Giorno con la produzione più alta al carico dei prodotti finiti: ",
+        )
+    elif kind == "min":
+        heading = tr(
+            "成品入库良品量日最低：",
+            "Lowest daily finished goods receipt: ",
+            "Giorno con la produzione più bassa al carico dei prodotti finiti: ",
+        )
+    else:
+        heading = tr(
+            "成品入库良品量日最高/最低：",
+            "Highest and lowest daily finished goods receipt: ",
+            "Giorni con la produzione più alta e più bassa al carico dei prodotti finiti: ",
+        )
+    return heading + sep.join(parts) + tr("。", ".", ".")
+
+
 def _production_fallback(question: str) -> str | None:
     if re.search(r"产量|产出|成品入库|良品量|不良数量", question) or _foreign_production_period(question) is not None:
+        return "production"
+    if _daily_extreme_kind(question) and re.search(r"产量|产出|成品入库|production|output|produzione", question, re.I):
         return "production"
     return None
 
@@ -408,6 +496,10 @@ def _production_answer(rows, question: str, tr, *, localized_period=None, locale
     unit_scope = blacklake_ask._unit(unit_match[1]) if unit_match else ""
     metric = "defect_rate" if "不良率" in question else "defects" if "不良" in question else "good"
     stages = (metric == "defects" or bool(re.search(r"工序|各道|每道", question))) and snapshots.FINISHED_PROCESS not in question
+    if metric == "good" and not by_product and not stages:
+        extreme = _daily_extreme_kind(question)
+        if extreme:
+            return _daily_extreme_answer(rows, extreme, tr, unit_scope=unit_scope, locale=locale)
     return production_totals(rows, tr, stages=stages, by_product=by_product, unit_scope=unit_scope, metric=metric,
                              localized_period=localized_period, locale=locale)
 

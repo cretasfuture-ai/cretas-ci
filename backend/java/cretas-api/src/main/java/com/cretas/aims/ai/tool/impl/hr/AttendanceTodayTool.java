@@ -98,7 +98,8 @@ public class AttendanceTodayTool extends AbstractBusinessTool {
         try {
             TimeClockRecord record = timeClockService.getTodayRecord(factoryId, userId);
             log.info("查询今日考勤记录: factoryId={}, userId={}", factoryId, userId);
-            Map<String, Object> result = buildSimpleResult("查询成功", record);
+            String message = record != null ? "查询成功" : "今日暂无打卡记录";
+            Map<String, Object> result = buildSimpleResult(message, record);
             result.put(TimeRangeFilter.APPLIED, Map.of("from", today, "to", today));
             return result;
         } catch (Exception e) {

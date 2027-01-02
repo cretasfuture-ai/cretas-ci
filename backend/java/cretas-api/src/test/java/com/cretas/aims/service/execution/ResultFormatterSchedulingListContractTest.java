@@ -55,6 +55,9 @@ class ResultFormatterSchedulingListContractTest {
                         .intentCode(tool == attendance ? "ATTENDANCE_TODAY" : "SCHEDULING_LIST")
                         .intentCategory("REPORT").toolName(tool.getToolName()).build());
                 assertThat(reply.getStatus()).isEqualTo("SUCCESS");
+                if (tool == attendance) {
+                    assertThat(reply.getMessage()).contains("今日暂无打卡记录");
+                }
                 var result = reply.getResultData();
                 if (tool == attendance && !from.equals(today)) {
                     assertThat(TimeRangeFilter.notAppliedNotice(result)).contains(from.toString(), to.toString());

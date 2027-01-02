@@ -37,7 +37,7 @@ from ai.dto import (
 from ai.matcher import fusion as fusion_module
 from ai.matcher.candidates import BlendRetriever
 from ai.upload_candidate import UPLOAD_ANALYSIS_CODE, has_upload_candidate, upload_first, without_upload_candidate
-from ai.matcher.decision import domain_scope, intent_domain_of, with_task_state
+from ai.matcher.decision import domain_scope, intent_domain_of, sanitize_task_state, with_task_state
 
 
 def _option_set_hash(rows) -> str:
@@ -543,6 +543,15 @@ class Orchestrator:
         if upload_row is not None and codes is not None:
             # 粗选 / 召回只认库里的意图: 上传候选由请求带来, 放最前、在截断之内, 决策层才一定看得到 (选不选仍由模型定)
             codes = upload_first(codes, self.config.decision_k)
+        if task_state and codes:
+            suspended_codes = [
+                str(t["intentCode"])
+                for t in sanitize_task_state(task_state)
+                if t.get("intentCode") in by_code
+            ]
+            if suspended_codes:
+                pinned = ([codes[0]] if upload_row is not None and codes else []) + suspended_codes
+                codes = list(dict.fromkeys([*pinned, *codes]))[:self.config.decision_k]
         if not codes:
             exit_metrics.set_decision_none_reason("decision_no_candidates")
 

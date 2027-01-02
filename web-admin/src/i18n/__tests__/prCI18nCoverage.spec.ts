@@ -57,20 +57,19 @@ describe('PR-C EN/IT i18n coverage (B884, B256, B078)', () => {
   it('translates AlertNotificationBell header, actions, empty state and disables tooltip when open (B078)', async () => {
     await preloadAllLocales();
     const stubs = {
-      'el-popover': {
-        name: 'ElPopover',
+      CompatPopover: {
+        name: 'CompatPopover',
         props: ['visible'],
         emits: ['update:visible', 'show'],
         template: '<div><slot name="reference" /><slot /></div>',
       },
-      'el-tooltip': {
+      CompatTooltip: {
         props: ['content', 'disabled'],
         template: '<span data-testid="notif-tooltip" :data-content="content" :data-disabled="String(disabled)"><slot /></span>',
       },
-      'el-badge': { template: '<div><slot /></div>' },
-      'el-icon': { template: '<i><slot /></i>' },
-      'el-button': { props: ['disabled'], template: '<button :disabled="disabled"><slot /></button>' },
-      'el-scrollbar': { template: '<div><slot /></div>' },
+      CompatBadge: { template: '<div><slot /></div>' },
+      CompatIcon: { template: '<i><slot /></i>' },
+      CompatButton: { props: ['disabled'], template: '<button :disabled="disabled"><slot /></button>' },
     };
 
     for (const [locale, expected] of [
@@ -86,7 +85,7 @@ describe('PR-C EN/IT i18n coverage (B884, B256, B078)', () => {
       expect(wrapper.text()).not.toMatch(HAN);
       expect(wrapper.get('[data-testid="notif-tooltip"]').attributes('data-content')).toBe(expected.title);
       expect(wrapper.get('[data-testid="notif-tooltip"]').attributes('data-disabled')).toBe('false');
-      wrapper.findComponent({ name: 'ElPopover' }).vm.$emit('update:visible', true);
+      wrapper.findComponent({ name: 'CompatPopover' }).vm.$emit('update:visible', true);
       await flushPromises();
       expect(wrapper.get('[data-testid="notif-tooltip"]').attributes('data-disabled')).toBe('true');
       wrapper.unmount();

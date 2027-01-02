@@ -24,6 +24,11 @@
 import { computed } from 'vue';
 import type { FinanceCostBreakdown, LineCostBreakdown } from '@/api/salesFinanceReview';
 import type { LaborEfficiencyOrderAggregateDTO } from '@/api/laborEfficiency';
+import {
+  CompatAlert, CompatCollapse, CompatCollapseItem,
+  CompatDescriptions, CompatDescriptionsItem, CompatEmpty,
+  CompatTable, CompatTableColumn, CompatTag,
+} from '@/components/compat';
 
 // ============================================================================
 // Props
@@ -120,7 +125,7 @@ const hasActualCostSplit = computed(() => actualCostSplit.value != null);
     <!-- ======================================================
          0. 超支告警条 (SP3, 不脱敏)
          ====================================================== -->
-    <el-alert
+    <CompatAlert
       v-if="alarmMessage"
       type="error"
       :title="alarmMessage"
@@ -132,74 +137,73 @@ const hasActualCostSplit = computed(() => actualCostSplit.value != null);
     <!-- ======================================================
          1. 订单级汇总: 三价口径 + 偏差
          ====================================================== -->
-    <el-card shadow="never" class="summary-card">
+    <UCard class="summary-card">
       <template #header>
         <span class="card-title">成本汇总（三价口径）</span>
-        <el-tag
+        <CompatTag
           v-if="costBreakdown?.belowThreshold === false"
           type="danger"
           size="small"
           style="margin-left: 8px"
-        >超支</el-tag>
-        <el-tag
+        >超支</CompatTag>
+        <CompatTag
           v-else-if="costBreakdown?.belowThreshold === true"
           type="success"
           size="small"
           style="margin-left: 8px"
-        >在控</el-tag>
+        >在控</CompatTag>
       </template>
 
-      <el-descriptions :column="3" border size="small">
-        <el-descriptions-item label="销售金额">
+      <CompatDescriptions :column="3" border size="small">
+        <CompatDescriptionsItem label="销售金额">
           {{ fmtMoney(costBreakdown?.totalAmount) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="① BOM 标准成本">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="① BOM 标准成本">
           {{ fmtMoney(costBreakdown?.bomStandardCost) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="② 当前估算成本">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="② 当前估算成本">
           {{ fmtMoney(costBreakdown?.currentEstimatedCost) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="③ 实际成本">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="③ 实际成本">
           {{ fmtMoney(costBreakdown?.actualCost) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="整单偏差率 (实际 vs 标准)">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="整单偏差率 (实际 vs 标准)">
           <span :class="variancePctClass(costBreakdown?.variancePct ?? null, costBreakdown?.belowThreshold ?? null)">
             {{ fmtPct(costBreakdown?.variancePct) }}
           </span>
-        </el-descriptions-item>
-        <el-descriptions-item label="整单偏差绝对值">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="整单偏差绝对值">
           {{ fmtMoney(costBreakdown?.varianceAbsolute) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="估算毛利率">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="估算毛利率">
           {{ fmtPct(costBreakdown?.profitMarginEstimated, false) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="实际毛利率">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="实际毛利率">
           {{ fmtPct(costBreakdown?.profitMarginActual, false) }}
-        </el-descriptions-item>
-        <el-descriptions-item v-if="hasProcessingFee" label="委外加工费">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem v-if="hasProcessingFee" label="委外加工费">
           {{ fmtMoney(costBreakdown?.processingFee) }}
-        </el-descriptions-item>
-      </el-descriptions>
-    </el-card>
+        </CompatDescriptionsItem>
+      </CompatDescriptions>
+    </UCard>
 
     <!-- ======================================================
          1b. SP12: 实际成本拆分 (材料逐料 + 人工 + 制费)
               来自生产真实领料 (MaterialConsumption) + 报工 (批次 laborCost/equipmentCost)
          ====================================================== -->
-    <el-card
+    <UCard
       v-if="hasActualCostSplit"
-      shadow="never"
       class="actual-split-card"
       style="margin-top: 12px"
     >
       <template #header>
         <span class="card-title">实际成本拆分（材料 / 人工 / 制费）</span>
-        <el-tag size="small" type="info" style="margin-left: 8px">
+        <CompatTag size="small" type="info" style="margin-left: 8px">
           关联批次 {{ actualCostSplit?.batchCount ?? 0 }} 个
-        </el-tag>
+        </CompatTag>
       </template>
 
-      <el-alert
+      <CompatAlert
         v-if="actualCostSplit?.dataSourceHint"
         type="warning"
         :title="actualCostSplit.dataSourceHint"
@@ -208,81 +212,81 @@ const hasActualCostSplit = computed(() => actualCostSplit.value != null);
         style="margin-bottom: 12px"
       />
 
-      <el-descriptions :column="4" border size="small">
-        <el-descriptions-item label="材料成本">
+      <CompatDescriptions :column="4" border size="small">
+        <CompatDescriptionsItem label="材料成本">
           {{ fmtMoney(actualCostSplit?.materialCost) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="人工成本">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="人工成本">
           {{ fmtMoney(actualCostSplit?.laborCost) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="制费 (设备+其他)">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="制费 (设备+其他)">
           {{ fmtMoney(actualCostSplit?.overheadCost) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="实际成本合计">
+        </CompatDescriptionsItem>
+        <CompatDescriptionsItem label="实际成本合计">
           <strong>{{ fmtMoney(actualCostSplit?.totalActualCost) }}</strong>
-        </el-descriptions-item>
-      </el-descriptions>
+        </CompatDescriptionsItem>
+      </CompatDescriptions>
 
       <!-- 逐原料/辅料/包材领料明细 -->
       <div v-if="splitMaterials.length > 0" style="margin-top: 12px">
         <div class="sub-title">材料逐项明细（实际领料）</div>
-        <el-table :data="splitMaterials" size="small" border>
-          <el-table-column prop="materialName" label="物料名称" min-width="140" />
-          <el-table-column prop="category" label="分类" width="90">
+        <CompatTable :data="splitMaterials" size="small" border>
+          <CompatTableColumn prop="materialName" label="物料名称" min-width="140" />
+          <CompatTableColumn prop="category" label="分类" width="90">
             <template #default="{ row }">{{ row.category ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column label="实际用量" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="实际用量" width="120" align="right">
             <template #default="{ row }">
               {{ fmtQty(row.actualQuantity, row.unit ?? '') }}
             </template>
-          </el-table-column>
-          <el-table-column label="移动均价" width="110" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="移动均价" width="110" align="right">
             <template #default="{ row }">{{ fmtMoney(row.unitPrice) }}</template>
-          </el-table-column>
-          <el-table-column label="金额" width="120" align="right">
+          </CompatTableColumn>
+          <CompatTableColumn label="金额" width="120" align="right">
             <template #default="{ row }">{{ fmtMoney(row.amount) }}</template>
-          </el-table-column>
-        </el-table>
+          </CompatTableColumn>
+        </CompatTable>
       </div>
-    </el-card>
+    </UCard>
 
     <!-- ======================================================
          2. SP3 M3b: 双口径人工对比 (研发预估 vs 实际)
          ====================================================== -->
-    <el-card shadow="never" class="labor-card" style="margin-top: 12px">
+    <UCard class="labor-card" style="margin-top: 12px">
       <template #header>
         <span class="card-title">双口径人工对比（成本组/公单级）</span>
-        <el-tag
+        <CompatTag
           v-if="laborVarianceStatus"
           :type="varianceTagType(laborVarianceStatus)"
           size="small"
           style="margin-left: 8px"
-        >{{ varianceTagLabel(laborVarianceStatus) }}</el-tag>
+        >{{ varianceTagLabel(laborVarianceStatus) }}</CompatTag>
       </template>
 
       <template v-if="orderAggregate">
-        <el-descriptions :column="3" border size="small">
-          <el-descriptions-item label="关联批次数">
+        <CompatDescriptions :column="3" border size="small">
+          <CompatDescriptionsItem label="关联批次数">
             {{ orderAggregate.batchCount }}
-          </el-descriptions-item>
-          <el-descriptions-item label="合计好品量 (kg)">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="合计好品量 (kg)">
             {{ fmtQty(orderAggregate.totalGoodQuantityKg) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="折算产量 (盒)">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="折算产量 (盒)">
             {{ fmtQty(orderAggregate.totalGoodQuantityBoxes, '盒') }}
-          </el-descriptions-item>
+          </CompatDescriptionsItem>
           <!-- 绝对值 @PriceSensitive — 无权限则后端返 null, 显示 "—" -->
-          <el-descriptions-item label="① 研发预估人工成本">
+          <CompatDescriptionsItem label="① 研发预估人工成本">
             {{ fmtMoney(orderAggregate.totalQuotedLaborCost) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="② 实际人工成本">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="② 实际人工成本">
             {{ fmtMoney(orderAggregate.totalActualLaborCost) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="偏差绝对值">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="偏差绝对值">
             {{ fmtMoney(orderAggregate.laborCostVarianceAbsolute) }}
-          </el-descriptions-item>
+          </CompatDescriptionsItem>
           <!-- 偏差率不脱敏 -->
-          <el-descriptions-item label="人工偏差率 %">
+          <CompatDescriptionsItem label="人工偏差率 %">
             <span
               :class="{
                 'color-critical': (laborVarianceRate ?? 0) > 20,
@@ -292,73 +296,73 @@ const hasActualCostSplit = computed(() => actualCostSplit.value != null);
             >
               {{ fmtPct(laborVarianceRate) }}
             </span>
-          </el-descriptions-item>
-          <el-descriptions-item label="偏差状态">
-            <el-tag
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="偏差状态">
+            <CompatTag
               v-if="laborVarianceStatus"
               :type="varianceTagType(laborVarianceStatus)"
               size="small"
-            >{{ varianceTagLabel(laborVarianceStatus) }}</el-tag>
+            >{{ varianceTagLabel(laborVarianceStatus) }}</CompatTag>
             <span v-else class="text-muted">—</span>
-          </el-descriptions-item>
-        </el-descriptions>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <!-- 批次明细折叠 -->
-        <el-collapse v-if="orderAggregate.batches?.length" style="margin-top: 12px">
-          <el-collapse-item :title="`批次明细 (${orderAggregate.batches.length} 条)`" name="batches">
-            <el-table
+        <CompatCollapse v-if="orderAggregate.batches?.length" style="margin-top: 12px">
+          <CompatCollapseItem :title="`批次明细 (${orderAggregate.batches.length} 条)`" name="batches">
+            <CompatTable
               :data="orderAggregate.batches"
               size="small"
               border
               stripe
             >
-              <el-table-column prop="batchNumber" label="批次号" min-width="150" />
-              <el-table-column prop="productName" label="产品" min-width="140" />
+              <CompatTableColumn prop="batchNumber" label="批次号" min-width="150" />
+              <CompatTableColumn prop="productName" label="产品" min-width="140" />
               <!-- @PriceSensitive 字段 -->
-              <el-table-column label="报价人工/kg" align="right" min-width="120">
+              <CompatTableColumn label="报价人工/kg" align="right" min-width="120">
                 <template #default="{ row }">{{ fmtMoney(row.quotedLaborCostPerKg) }}</template>
-              </el-table-column>
-              <el-table-column label="实际人工/kg" align="right" min-width="120">
+              </CompatTableColumn>
+              <CompatTableColumn label="实际人工/kg" align="right" min-width="120">
                 <template #default="{ row }">{{ fmtMoney(row.actualLaborCostPerKg) }}</template>
-              </el-table-column>
+              </CompatTableColumn>
               <!-- 偏差率不脱敏 -->
-              <el-table-column label="偏差率" align="right" min-width="100">
+              <CompatTableColumn label="偏差率" align="right" min-width="100">
                 <template #default="{ row }">
                   <span :class="variancePctClass(row.varianceRate, row.belowThreshold ?? null)">
                     {{ fmtPct(row.varianceRate) }}
                   </span>
                 </template>
-              </el-table-column>
-              <el-table-column label="状态" align="center" min-width="90">
+              </CompatTableColumn>
+              <CompatTableColumn label="状态" align="center" min-width="90">
                 <template #default="{ row }">
-                  <el-tag :type="varianceTagType(row.varianceStatus)" size="small">
+                  <CompatTag :type="varianceTagType(row.varianceStatus)" size="small">
                     {{ varianceTagLabel(row.varianceStatus) }}
-                  </el-tag>
+                  </CompatTag>
                 </template>
-              </el-table-column>
-            </el-table>
-          </el-collapse-item>
-        </el-collapse>
+              </CompatTableColumn>
+            </CompatTable>
+          </CompatCollapseItem>
+        </CompatCollapse>
       </template>
 
       <!-- 无聚合数据时的诚实提示 -->
-      <el-empty
+      <CompatEmpty
         v-else
         description="暂无人工对比数据（需完工批次）"
         :image-size="60"
         style="padding: 16px 0"
       />
-    </el-card>
+    </UCard>
 
     <!-- ======================================================
          3. 行级成本明细：三价对比表
          ====================================================== -->
-    <el-card shadow="never" class="line-card" style="margin-top: 12px">
+    <UCard class="line-card" style="margin-top: 12px">
       <template #header>
         <span class="card-title">行级三价成本明细</span>
       </template>
 
-      <el-table
+      <CompatTable
         v-if="lines.length > 0"
         :data="lines"
         border
@@ -366,60 +370,60 @@ const hasActualCostSplit = computed(() => actualCostSplit.value != null);
         size="small"
         empty-text="暂无行级成本数据"
       >
-        <el-table-column prop="productName" label="产品" min-width="140" />
-        <el-table-column label="数量" align="right" min-width="80">
+        <CompatTableColumn prop="productName" label="产品" min-width="140" />
+        <CompatTableColumn label="数量" align="right" min-width="80">
           <template #default="{ row }">{{ row.quantity }}</template>
-        </el-table-column>
+        </CompatTableColumn>
         <!-- 销售价 (③) — 不脱敏 -->
-        <el-table-column label="③ 销售单价" align="right" min-width="110">
+        <CompatTableColumn label="③ 销售单价" align="right" min-width="110">
           <template #default="{ row }">{{ fmtMoney(row.unitPrice) }}</template>
-        </el-table-column>
+        </CompatTableColumn>
         <!-- ① BOM 标准 @PriceSensitive -->
-        <el-table-column label="① BOM 标准单价" align="right" min-width="130">
+        <CompatTableColumn label="① BOM 标准单价" align="right" min-width="130">
           <template #default="{ row }">{{ fmtMoney(row.standardCostPerUnit) }}</template>
-        </el-table-column>
+        </CompatTableColumn>
         <!-- ② 实际 @PriceSensitive -->
-        <el-table-column label="② 实际单价" align="right" min-width="120">
+        <CompatTableColumn label="② 实际单价" align="right" min-width="120">
           <template #default="{ row }">{{ fmtMoney(row.actualCostPerUnit) }}</template>
-        </el-table-column>
+        </CompatTableColumn>
         <!-- 偏差率 @PriceSensitive (per LineCostBreakdown spec) -->
-        <el-table-column label="偏差率" align="right" min-width="110">
+        <CompatTableColumn label="偏差率" align="right" min-width="110">
           <template #default="{ row }">
             <span :class="variancePctClass(row.variancePct, row.belowThreshold)">
               {{ fmtPct(row.variancePct) }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column label="超支" align="center" min-width="80">
+        </CompatTableColumn>
+        <CompatTableColumn label="超支" align="center" min-width="80">
           <template #default="{ row }">
-            <el-tag
+            <CompatTag
               v-if="row.belowThreshold === false"
               type="danger"
               size="small"
-            >超支</el-tag>
-            <el-tag
+            >超支</CompatTag>
+            <CompatTag
               v-else-if="row.belowThreshold === true"
               type="success"
               size="small"
-            >在控</el-tag>
+            >在控</CompatTag>
             <span v-else class="text-muted">—</span>
           </template>
-        </el-table-column>
-        <el-table-column label="行销售额" align="right" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="行销售额" align="right" min-width="120">
           <template #default="{ row }">{{ fmtMoney(row.lineAmount) }}</template>
-        </el-table-column>
-        <el-table-column label="行实际成本" align="right" min-width="120">
+        </CompatTableColumn>
+        <CompatTableColumn label="行实际成本" align="right" min-width="120">
           <template #default="{ row }">{{ fmtMoney(row.actualLineCost) }}</template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
-      <el-empty
+      <CompatEmpty
         v-else
         description="暂无行级成本数据"
         :image-size="60"
         style="padding: 16px 0"
       />
-    </el-card>
+    </UCard>
 
     <!-- 数据来源提示 -->
     <div

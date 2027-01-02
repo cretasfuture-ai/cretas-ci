@@ -2,6 +2,9 @@
 import { useT } from '@/i18n-pilot/useT';
 import { computed } from 'vue';
 import type { RowAction } from '@/types/rowActions';
+import {
+  CompatButton, CompatDropdown, CompatDropdownItem, CompatDropdownMenu,
+} from '@/components/compat';
 
 const { t } = useT();
 const localize = t;
@@ -42,7 +45,7 @@ const emit = defineEmits<{
 
 const hasActions = computed(() => props.actions.length > 0);
 
-function handleCommand(cmd: string | number | object) {
+function handleCommand(cmd: unknown) {
   if (cmd === '__ai__') {
     emit('ai-trigger');
     return;
@@ -59,60 +62,64 @@ function handleCommand(cmd: string | number | object) {
 </script>
 
 <template>
-  <el-dropdown
+  <CompatDropdown
     trigger="click"
     placement="bottom-end"
     :disabled="!hasActions && !aiTriggerEnabled"
     @command="handleCommand"
   >
-    <el-button :size="size">
+    <CompatButton :size="size">
       {{ buttonLabel ?? t('common.row_action_menu.buttonlabel_ed31fbb483ee') }}
       <span class="row-action-menu__caret" aria-hidden="true">▾</span>
-    </el-button>
+    </CompatButton>
 
     <template #dropdown>
-      <el-dropdown-menu>
-        <el-dropdown-item
+      <CompatDropdownMenu>
+        <CompatDropdownItem
           v-if="aiTriggerEnabled"
           command="__ai__"
           divided
         >
           <span class="row-action-menu__ai">{{ aiTriggerLabel ?? t('common.row_action_menu.aitriggerlabel_9777415c32c2') }}</span>
-        </el-dropdown-item>
+        </CompatDropdownItem>
 
         <template v-if="hasActions">
-          <el-dropdown-item
+          <CompatDropdownItem
             v-for="action in actions"
             :key="action.id"
             :command="action.id"
             :disabled="action.disabled || action.pending"
-            :class="{
-              'row-action-menu__item--danger': action.danger,
-              'row-action-menu__item--pending': action.pending,
-            }"
             :title="action.pending
               ? localize('common.rowactionmenu.title_414c44a5f47d')
               : (action.disabled ? action.disabledReason : undefined)"
           >
-            <span class="row-action-menu__icon" aria-hidden="true">{{ action.icon }}</span>
-            <span class="row-action-menu__label">{{ action.label }}</span>
             <span
-              v-if="action.pending"
-              class="row-action-menu__pending-tag"
-            >{{ localize('common.rowactionmenu.text_4315b20053ec') }}</span>
-            <span
-              v-else-if="action.requiresConfirm"
-              class="row-action-menu__confirm-hint"
-            >{{ localize('common.rowactionmenu.text_466ca9a093e2') }}</span>
-          </el-dropdown-item>
+              class="row-action-menu__entry"
+              :class="{
+                'row-action-menu__item--danger': action.danger,
+                'row-action-menu__item--pending': action.pending,
+              }"
+            >
+              <span class="row-action-menu__icon" aria-hidden="true">{{ action.icon }}</span>
+              <span class="row-action-menu__label">{{ action.label }}</span>
+              <span
+                v-if="action.pending"
+                class="row-action-menu__pending-tag"
+              >{{ localize('common.rowactionmenu.text_4315b20053ec') }}</span>
+              <span
+                v-else-if="action.requiresConfirm"
+                class="row-action-menu__confirm-hint"
+              >{{ localize('common.rowactionmenu.text_466ca9a093e2') }}</span>
+            </span>
+          </CompatDropdownItem>
         </template>
 
-        <el-dropdown-item v-else disabled>
+        <CompatDropdownItem v-else disabled>
           <span class="row-action-menu__empty">{{ localize('common.rowactionmenu.text_14ad2859f7f8') }}</span>
-        </el-dropdown-item>
-      </el-dropdown-menu>
+        </CompatDropdownItem>
+      </CompatDropdownMenu>
     </template>
-  </el-dropdown>
+  </CompatDropdown>
 </template>
 
 <style scoped>
@@ -143,8 +150,10 @@ function handleCommand(cmd: string | number | object) {
   color: var(--el-text-color-placeholder);
   font-size: 13px;
 }
-.row-action-menu__item--danger :deep(.el-dropdown-menu__item) {
-  color: var(--el-color-danger);
+.row-action-menu__entry {
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
 }
 .row-action-menu__item--danger {
   color: var(--el-color-danger);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, nextTick } from 'vue';
 import { Minus, FullScreen, ScaleToOriginal, Close } from '@element-plus/icons-vue';
+import { CompatButton, CompatIcon } from '@/components/compat';
 
 /**
  * U-DESKTOP-MODAL-1 (Sprint 4 Wave 2 Chat L) — desktop-class ElDialog with
@@ -164,15 +165,15 @@ watch(
         >
           <span class="enhanced-dialog-title">{{ title }}</span>
           <div class="enhanced-dialog-actions">
-            <el-button text size="small" :icon="Minus" :title="'最小化'" @click.stop="toggleMinimize" />
-            <el-button
+            <CompatButton text size="small" :icon="Minus" :title="'最小化'" @click.stop="toggleMinimize" />
+            <CompatButton
               text
               size="small"
               :icon="isMaximized ? ScaleToOriginal : FullScreen"
               :title="isMaximized ? '还原' : '最大化'"
               @click.stop="toggleMaximize"
             />
-            <el-button text size="small" :icon="Close" :title="'关闭'" @click.stop="close" />
+            <CompatButton text size="small" :icon="Close" :title="'关闭'" @click.stop="close" />
           </div>
         </header>
 
@@ -199,7 +200,7 @@ watch(
         class="enhanced-dialog-dock"
         @click="expandFromDock"
       >
-        <el-icon><FullScreen /></el-icon>
+        <CompatIcon><FullScreen /></CompatIcon>
         <span>{{ title || '已最小化的对话框' }}</span>
       </button>
     </div>

@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCapability } from '@/composables/useCapability';
 import { i18n } from '@/i18n';
+import { CompatButton, CompatEmpty, CompatSkeleton } from '@/components/compat';
 
 const props = defineProps<{
   requires: string[];
@@ -49,7 +50,7 @@ function handleUnlock() {
 <template>
   <!-- spec S6: loading slot prevents initial-load card flash -->
   <slot v-if="isLoading" name="loading">
-    <el-skeleton :rows="3" animated />
+    <CompatSkeleton :rows="3" animated />
   </slot>
 
   <!-- satisfied → render default slot -->
@@ -57,13 +58,13 @@ function handleUnlock() {
 
   <!-- placeholder mode (default): show hint + CTA -->
   <div v-else-if="fallbackMode === 'placeholder'" class="capability-placeholder">
-    <el-empty v-if="hiddenByPermission" :description="t('common.dashboard.amountsHidden')" :image-size="80" />
-    <el-empty
+    <CompatEmpty v-if="hiddenByPermission" :description="t('common.dashboard.amountsHidden')" :image-size="80" />
+    <CompatEmpty
       v-else
       :description="t('common.dashboard.analysisNeedsUpload')"
       :image-size="80"
     >
-      <el-button
+      <CompatButton
         v-if="unlockHint"
         type="primary"
         size="small"
@@ -71,8 +72,8 @@ function handleUnlock() {
         @click="handleUnlock"
       >
         {{ unlockHint.cta }}
-      </el-button>
-    </el-empty>
+      </CompatButton>
+    </CompatEmpty>
   </div>
 
   <!-- hide mode: render nothing (card disappears entirely) -->

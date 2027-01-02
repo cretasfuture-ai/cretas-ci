@@ -10,6 +10,8 @@ vi.mock('@/api/visionTraining', () => ({ getVisionTemplates: vi.fn(), listVision
 vi.mock('element-plus', async importOriginal => ({ ...await importOriginal<typeof import('element-plus')>(), ElMessage: { success: vi.fn(), warning: vi.fn() } }));
 
 const tableStubs = {
+  UCard: defineComponent({ name: 'UCard', setup(_props, { slots }) { return () => h('div', slots.default?.()); } }),
+  CompatOption: defineComponent({ name: 'CompatOption', props: ['value', 'label', 'disabled'], setup: () => (): null => null }),
   ElTable: defineComponent({ props: { data: { type: Array as PropType<VisionPlan['items']>, required: true } },
     setup(props, { slots }) { provide('vision-test-rows', computed(() => props.data)); return () => h('div', slots.default?.()); } }),
   ElTableColumn: defineComponent({ setup(_props, { slots }) {
@@ -47,7 +49,7 @@ async function fill(wrapper: VueWrapper, recipe: string | null = 'recipe-a') {
   if (recipe) { await click(wrapper, '系统记录'); await field(wrapper, 'recipe', recipe); await click(wrapper, '收起系统记录'); }
 }
 async function click(wrapper: VueWrapper, text: string) {
-  const button = wrapper.findAllComponents({ name: 'ElButton' }).find(node => node.text().includes(text));
+  const button = wrapper.findAllComponents({ name: 'CompatButton' }).find(node => node.text().includes(text));
   expect(button).toBeDefined(); button!.vm.$emit('click'); await flushPromises();
 }
 beforeEach(() => {
@@ -86,7 +88,7 @@ describe('factory vision setup', () => {
     expect(api.getVisionPlan).toHaveBeenLastCalledWith('FA', execution.project_id);
     expect(api.listVisionJobs).toHaveBeenLastCalledWith('FA', execution.project_id);
     expect(wrapper.findComponent({ name: 'VisionPhotoPreparation' }).exists()).toBe(false);
-    expect(wrapper.findAllComponents({ name: 'ElOption' }).some(option => option.props('value') === execution.project_id)).toBe(true);
+    expect(wrapper.findAllComponents({ name: 'CompatOption' }).some(option => option.props('value') === execution.project_id)).toBe(true);
     expect(api.enqueueVisionStage).not.toHaveBeenCalled();
     wrapper.unmount();
   });
@@ -98,7 +100,7 @@ describe('factory vision setup', () => {
     vi.mocked(api.getVisionDraft).mockResolvedValue(execution);
     vi.mocked(api.getVisionPlan).mockResolvedValue({ ...plan(), project_id: execution.project_id });
     const wrapper = await mount();
-    expect(wrapper.findAllComponents({ name: 'ElOption' }).some(option => String(option.props('label')).startsWith('学习执行记录'))).toBe(true);
+    expect(wrapper.findAllComponents({ name: 'CompatOption' }).some(option => String(option.props('label')).startsWith('学习执行记录'))).toBe(true);
     const picker = wrapper.findComponent('[data-testid="vision-saved-project"]');
     picker.vm.$emit('update:modelValue', execution.project_id); picker.vm.$emit('change', execution.project_id); await flushPromises();
     expect(wrapper.findComponent({ name: 'VisionPhotoPreparation' }).exists()).toBe(false);
@@ -159,7 +161,7 @@ describe('factory vision setup', () => {
   it('never substitutes an empty catalog for a service error', async () => {
     vi.mocked(api.getVisionTemplates).mockRejectedValue(new Error('训练服务暂不可用'));
     const wrapper = await mount();
-    expect(wrapper.findComponent({ name: 'ElAlert' }).props('title')).toContain('训练服务暂不可用');
+    expect(wrapper.findComponent({ name: 'CompatAlert' }).props('title')).toContain('训练服务暂不可用');
     expect(wrapper.find('[data-testid="vision-template"]').exists()).toBe(false);
     expect(api.saveVisionDraft).not.toHaveBeenCalled(); wrapper.unmount();
   });
@@ -208,9 +210,9 @@ describe('factory vision setup', () => {
     vi.mocked(api.getVisionPlan).mockRejectedValueOnce(new Error('无法读取执行记录'));
     await click(wrapper, '更新进度');
     expect(wrapper.find('[data-testid="vision-project"]').exists()).toBe(false);
-    expect(wrapper.findAllComponents({ name: 'ElAlert' }).some(node => node.props('title') === '无法读取执行记录')).toBe(true);
+    expect(wrapper.findAllComponents({ name: 'CompatAlert' }).some(node => node.props('title') === '无法读取执行记录')).toBe(true);
     expect(wrapper.find('[data-testid="vision-step-purpose"]').exists()).toBe(false);
-    expect(wrapper.findAllComponents({ name: 'ElButton' }).some(node => node.text().includes('重新读取这项检查'))).toBe(true);
+    expect(wrapper.findAllComponents({ name: 'CompatButton' }).some(node => node.text().includes('重新读取这项检查'))).toBe(true);
     expect(api.enqueueVisionStage).not.toHaveBeenCalled();
     wrapper.unmount();
   });
@@ -246,7 +248,7 @@ describe('factory vision setup', () => {
     await field(wrapper, 'products', '猪蹄、');
     expect(wrapper.findComponent('[data-testid="vision-products"]').props('modelValue')).toBe('猪蹄、');
     await field(wrapper, 'products', '猪蹄、猪蹄');
-    const next = wrapper.findAllComponents({ name: 'ElButton' }).find(node => node.text() === '下一步');
+    const next = wrapper.findAllComponents({ name: 'CompatButton' }).find(node => node.text() === '下一步');
     expect(next?.props('disabled')).toBe(true);
     await click(wrapper, '下一步'); expect(api.previewVisionTraining).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain('同一名称不要重复');
@@ -275,8 +277,8 @@ describe('factory vision setup', () => {
     vi.mocked(api.saveVisionDraft).mockRejectedValueOnce(new Error('temporary upstream failure'));
     const wrapper = await mount(); await fill(wrapper); await click(wrapper, '下一步'); await click(wrapper, '保存检查任务');
     expect(wrapper.find('[data-testid="vision-preview"]').text()).toContain('一号包装线');
-    expect(wrapper.findAllComponents({ name: 'ElAlert' }).some(node => node.props('title').includes('已保留填写内容'))).toBe(true);
-    expect(wrapper.findAllComponents({ name: 'ElButton' }).find(node => node.text() === '保存检查任务')?.props('disabled')).toBe(false);
+    expect(wrapper.findAllComponents({ name: 'CompatAlert' }).some(node => node.props('title').includes('已保留填写内容'))).toBe(true);
+    expect(wrapper.findAllComponents({ name: 'CompatButton' }).find(node => node.text() === '保存检查任务')?.props('disabled')).toBe(false);
     expect(api.enqueueVisionStage).not.toHaveBeenCalled(); wrapper.unmount();
   });
 

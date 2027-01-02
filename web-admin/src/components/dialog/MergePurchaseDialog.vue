@@ -42,6 +42,11 @@ import {
   resolveUnitSwitch,
 } from '@/utils/unitPricing';
 import { localizedUnit } from '@/utils/localizedUnit';
+import {
+  CompatAlert, CompatButton, CompatDialog, CompatEmpty, CompatFormItem,
+  CompatInput, CompatInputNumber, CompatOption, CompatSelect, CompatSkeleton,
+  CompatTable, CompatTableColumn, CompatTag,
+} from '@/components/compat';
 
 const { t: localize } = useT();
 
@@ -527,7 +532,7 @@ function handleClose() {
 </script>
 
 <template>
-  <el-dialog
+  <CompatDialog
     :model-value="modelValue"
     :title="dialogTitle"
     width="96%"
@@ -536,41 +541,39 @@ function handleClose() {
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <div v-if="loading" class="mp-loading">
-      <el-skeleton :rows="5" animated />
+      <CompatSkeleton :rows="5" animated />
     </div>
 
     <!-- 全部无 BOM (防呆 Rule 5) -->
-    <el-empty
+    <CompatEmpty
       v-else-if="suggestion && !suggestion.hasBom"
       :description="localize('common.mergepurchasedialog.description_272aa756c2ce')"
     >
-      <template #extra>
-        <el-button type="primary" @click="handleClose">{{ localize('common.mergepurchasedialog.text_de32e20193ad') }}</el-button>
-      </template>
-    </el-empty>
+      <CompatButton type="primary" @click="handleClose">{{ localize('common.mergepurchasedialog.text_de32e20193ad') }}</CompatButton>
+    </CompatEmpty>
 
     <template v-else-if="suggestion">
       <!-- Context header (防呆 Rule 2) -->
       <div class="mp-context-header">
-        <el-alert
+        <CompatAlert
           :title="localize('common.mergepurchasedialog.text_4789df4810f2', { count: suggestion.salesOrderNumbers.length, orders: suggestion.salesOrderNumbers.join(' / ') })"
           type="info"
           :closable="false"
           show-icon
         />
-        <el-alert
+        <CompatAlert
           :title="localize('common.mergepurchasedialog.text_ce146ee51a24', { customers: suggestion.customerNames.length ? suggestion.customerNames.join('、') : '—', count: suggestion.items.length })"
           type="info"
           :closable="false"
         />
         <!-- 诚实暴露: 某些 SO 无 BOM 未贡献料 -->
-        <el-alert
+        <CompatAlert
           v-if="noBomSummaries.length"
           :title="localize('common.mergepurchasedialog.text_e902c1c94894', { orders: noBomSummaries.map((s) => s.salesOrderNumber).join('、') })"
           type="warning"
           :closable="false"
         />
-        <el-alert
+        <CompatAlert
           v-if="hasNetRequired"
           :title="localize('common.mergepurchasedialog.title_94519a0f942c')"
           type="warning"
@@ -580,59 +583,59 @@ function handleClose() {
       </div>
 
       <!-- Merged editable items table -->
-      <el-table
+      <CompatTable
         :data="editableItems"
         stripe
         size="small"
         style="width: 100%; margin-top: 12px"
         :row-class-name="(row: { row: EditableItem }) => row.row._stockSufficient ? 'mp-row-sufficient' : 'mp-row-needed'"
       >
-        <el-table-column :label="localize('common.mergepurchasedialog.label_515559957fd3')" width="66">
+        <CompatTableColumn :label="localize('common.mergepurchasedialog.label_515559957fd3')" width="66">
           <template #default="{ row }">
-            <el-tag
+            <CompatTag
               :type="row.materialCategory === 'RAW' ? 'danger' : row.materialCategory === 'AUXILIARY' ? 'warning' : 'info'"
               size="small"
-            >{{ categoryLabel(row.materialCategory) }}</el-tag>
+            >{{ categoryLabel(row.materialCategory) }}</CompatTag>
           </template>
-        </el-table-column>
-        <el-table-column prop="materialName" :label="localize('common.mergepurchasedialog.label_a27f31ef6fa4')" min-width="130" />
-        <el-table-column :label="localize('common.mergepurchasedialog.label_54a2ea75e010')" min-width="150">
+        </CompatTableColumn>
+        <CompatTableColumn prop="materialName" :label="localize('common.mergepurchasedialog.label_a27f31ef6fa4')" min-width="130" />
+        <CompatTableColumn :label="localize('common.mergepurchasedialog.label_54a2ea75e010')" min-width="150">
           <template #default="{ row }">
-            <el-tag
+            <CompatTag
               v-for="soNo in row._sourceSalesOrderNumbers"
               :key="soNo"
               size="small"
               type="info"
               effect="plain"
               style="margin: 1px 2px"
-            >{{ soNo }}</el-tag>
+            >{{ soNo }}</CompatTag>
           </template>
-        </el-table-column>
+        </CompatTableColumn>
         <!-- 这三列的数字是后端按 BOM 口径给的, 换采购单位不会改动它们
              ⇒ 标签必须用**冻结**的 _suggestionUnit, 不能用可变的 quantityUnit。 -->
-        <el-table-column :label="localize('common.mergepurchasedialog.label_ff028ff983ea')" width="96" align="right">
+        <CompatTableColumn :label="localize('common.mergepurchasedialog.label_ff028ff983ea')" width="96" align="right">
           <template #default="{ row }">
             <span class="mp-qty">{{ row._requiredQuantity?.toFixed(2) }} {{ localizedUnit(row._suggestionUnit) }}</span>
           </template>
-        </el-table-column>
-        <el-table-column :label="localize('common.mergepurchasedialog.label_2e8834723868')" width="96" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn :label="localize('common.mergepurchasedialog.label_2e8834723868')" width="96" align="right">
           <template #default="{ row }">
             <span :class="row._stockSufficient ? 'mp-stock-ok' : 'mp-stock-low'">
               {{ row._currentStock?.toFixed(2) }} {{ localizedUnit(row._suggestionUnit) }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column :label="localize('common.mergepurchasedialog.label_92fe1af2790b')" width="96" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn :label="localize('common.mergepurchasedialog.label_92fe1af2790b')" width="96" align="right">
           <template #default="{ row }">
             <span :class="row._stockSufficient ? 'mp-stock-ok' : 'mp-net-needed'">
               {{ row._netRequired?.toFixed(2) }} {{ localizedUnit(row._suggestionUnit) }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column :label="localize('common.mergepurchasedialog.label_81abfa167dc0')" width="215">
+        </CompatTableColumn>
+        <CompatTableColumn :label="localize('common.mergepurchasedialog.label_81abfa167dc0')" width="215">
           <template #default="{ row }">
             <div class="mp-inline-editor">
-              <el-input-number
+              <CompatInputNumber
                 v-model="row.quantity"
                 :min="0"
                 :precision="2"
@@ -641,7 +644,7 @@ function handleClose() {
                 controls-position="right"
                 @change="onQuantityChange(row)"
               />
-              <el-select
+              <CompatSelect
                 v-model="row.quantityUnit"
                 filterable
                 size="small"
@@ -649,27 +652,27 @@ function handleClose() {
                 :placeholder="localize('common.mergepurchasedialog.placeholder_80b19d68b149')"
                 @change="onQuantityUnitChange(row)"
               >
-                <el-option
+                <CompatOption
                   v-for="option in quantityUnitOptions(row)"
                   :key="option.value"
                   :label="option.label"
                   :value="option.value"
                 />
-              </el-select>
+              </CompatSelect>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column :label="localize('common.mergepurchasedialog.label_64a1c7faddfb')" width="180">
+        </CompatTableColumn>
+        <CompatTableColumn :label="localize('common.mergepurchasedialog.label_64a1c7faddfb')" width="180">
           <template #default="{ row }">
-            <el-input v-model="row.specification" size="small" :placeholder="localize('common.mergepurchasedialog.placeholder_ba8f5aed8c46')" clearable />
+            <CompatInput v-model="row.specification" size="small" :placeholder="localize('common.mergepurchasedialog.placeholder_ba8f5aed8c46')" clearable />
             <div v-if="packagingSummary(row)" class="mp-packaging-hint">{{ packagingSummary(row) }}</div>
             <div v-if="row.boxQuantity != null" class="mp-packaging-hint">折算箱数：{{ row.boxQuantity }}</div>
           </template>
-        </el-table-column>
-        <el-table-column label="参考单价 / 计价单位" width="200">
+        </CompatTableColumn>
+        <CompatTableColumn label="参考单价 / 计价单位" width="200">
           <template #default="{ row }">
             <div class="mp-inline-editor">
-              <el-input-number
+              <CompatInputNumber
                 v-model="row.unitPrice"
                 :min="0"
                 :precision="4"
@@ -678,48 +681,48 @@ function handleClose() {
                 controls-position="right"
                 :placeholder="row.unitPrice == null ? localize('common.mergepurchasedialog.placeholder_4d8c1c5b4283') : ''"
               />
-              <el-select
+              <CompatSelect
                 v-model="row.priceUnit"
                 size="small"
                 style="width: 82px"
                 placeholder="计价单位"
                 @change="onPriceUnitChange(row)"
               >
-                <el-option
+                <CompatOption
                   v-for="option in priceUnitOptions(row)"
                   :key="option.value"
                   :label="option.label"
                   :value="option.value"
                 />
-              </el-select>
+              </CompatSelect>
             </div>
             <!-- 计价单位可以不等于数量单位 (按盒计价、按 g 计量)。不写出来,
                  采购员就会把「20」读成 20 元/g 然后照着下单。 -->
             <div class="mp-price-label">{{ formatPriceUnit(row.priceUnit) }}</div>
             <div class="mp-packaging-hint">切换计价单位后需重新输入对应单价</div>
           </template>
-        </el-table-column>
-        <el-table-column label="金额预览" width="140" align="right">
+        </CompatTableColumn>
+        <CompatTableColumn label="金额预览" width="140" align="right">
           <template #default="{ row }">
             <span v-if="amountPreview(row).amount != null">{{ amountPreview(row).amount?.toFixed(2) }} 元</span>
             <span v-else class="mp-pending-amount">{{ amountPreview(row).message }}</span>
           </template>
-        </el-table-column>
-        <el-table-column :label="localize('common.mergepurchasedialog.label_ed31fbb483ee')" width="62" align="center">
+        </CompatTableColumn>
+        <CompatTableColumn :label="localize('common.mergepurchasedialog.label_ed31fbb483ee')" width="62" align="center">
           <template #default="{ $index }">
-            <el-button
+            <CompatButton
               type="danger"
               link
               size="small"
               @click="editableItems.splice($index, 1)"
-            >{{ localize('common.mergepurchasedialog.text_2f9daa828907') }}</el-button>
+            >{{ localize('common.mergepurchasedialog.text_2f9daa828907') }}</CompatButton>
           </template>
-        </el-table-column>
-      </el-table>
+        </CompatTableColumn>
+      </CompatTable>
 
       <div class="mp-meta-row" style="margin-top: 16px; display: flex; gap: 16px; align-items: flex-start">
-        <el-form-item :label="localize('common.mergepurchasedialog.label_f9dd5dc83948')" style="flex: 1.4">
-          <el-select
+        <CompatFormItem :label="localize('common.mergepurchasedialog.label_f9dd5dc83948')" style="flex: 1.4">
+          <CompatSelect
             v-model="supplierId"
             :loading="suppliersLoading"
             :placeholder="localize('common.mergepurchasedialog.placeholder_335d13063574')"
@@ -728,31 +731,31 @@ function handleClose() {
             size="small"
             style="width: 100%"
           >
-            <el-option
+            <CompatOption
               v-for="supplier in suppliers"
               :key="supplier.id"
               :label="supplierOptionLabel(supplier)"
               :value="supplier.id"
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="localize('common.mergepurchasedialog.label_c0fe7b93ff48')" style="flex: 1">
-          <el-input v-model="orderDateStr" type="date" min="0001-01-01" max="9999-12-31" size="small" />
-        </el-form-item>
-        <el-form-item :label="localize('common.mergepurchasedialog.label_d57fee96cba3')" style="flex: 1">
-          <el-input v-model="expectedDeliveryDate" type="date" min="0001-01-01" max="9999-12-31" size="small" />
-        </el-form-item>
-        <el-form-item :label="localize('common.mergepurchasedialog.label_daede9881787')" style="flex: 2">
-          <el-input
+          </CompatSelect>
+        </CompatFormItem>
+        <CompatFormItem :label="localize('common.mergepurchasedialog.label_c0fe7b93ff48')" style="flex: 1">
+          <CompatInput v-model="orderDateStr" type="date" min="0001-01-01" max="9999-12-31" size="small" />
+        </CompatFormItem>
+        <CompatFormItem :label="localize('common.mergepurchasedialog.label_d57fee96cba3')" style="flex: 1">
+          <CompatInput v-model="expectedDeliveryDate" type="date" min="0001-01-01" max="9999-12-31" size="small" />
+        </CompatFormItem>
+        <CompatFormItem :label="localize('common.mergepurchasedialog.label_daede9881787')" style="flex: 2">
+          <CompatInput
             v-model="remark"
             type="textarea"
             :rows="2"
             size="small"
             :placeholder="`合并销售订单 ${suggestion.salesOrderNumbers.join(' / ')} 自动生成`"
           />
-        </el-form-item>
+        </CompatFormItem>
       </div>
-      <el-alert
+      <CompatAlert
         type="info"
         :closable="false"
         style="margin-top: 8px"
@@ -761,8 +764,8 @@ function handleClose() {
     </template>
 
     <template #footer>
-      <el-button @click="handleClose">{{ localize('common.mergepurchasedialog.text_2cd0f3be8738') }}</el-button>
-      <el-button
+      <CompatButton @click="handleClose">{{ localize('common.mergepurchasedialog.text_2cd0f3be8738') }}</CompatButton>
+      <CompatButton
         v-if="suggestion && suggestion.hasBom"
         type="primary"
         :loading="submitting"
@@ -770,9 +773,9 @@ function handleClose() {
         @click="handleConfirm"
       >
         {{ localize('common.mergepurchasedialog.text_64e21fb71ef9', { count: editableItems.length }) }}
-      </el-button>
+      </CompatButton>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style scoped>

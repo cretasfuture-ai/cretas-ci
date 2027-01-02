@@ -12,6 +12,7 @@ import { yoyChartRows } from '@/utils/priceMask';
 import YoYMoMComparisonChart from '@/components/smartbi/YoYMoMComparisonChart.vue';
 import type { ComparisonData } from '@/components/smartbi/YoYMoMComparisonChart.vue';
 import type { YoYResult, YoYComparisonItem } from '@/api/smartbi';
+import { CompatButton, CompatDialog, CompatEmpty, CompatIcon } from '@/components/compat';
 
 interface SheetOption {
   uploadId?: number;
@@ -46,24 +47,24 @@ function handleSelectSheet(index: number) {
 </script>
 
 <template>
-  <el-dialog v-model="dialogVisible" title="年度同比分析" width="90%" top="3vh">
+  <CompatDialog v-model="dialogVisible" title="年度同比分析" width="90%" top="3vh">
     <!-- Sheet 选择器 -->
     <div v-if="!loading && !result" class="yoy-sheet-selector">
       <p style="margin-bottom: 12px; color: #606266;">选择要进行同比分析的报表：</p>
       <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-        <el-button
+        <CompatButton
           v-for="(sheet, idx) in dataSheets"
           :key="sheet.uploadId ?? idx"
           @click="handleSelectSheet(idx)"
           size="default"
         >
           {{ sheet.displayName }}
-        </el-button>
+        </CompatButton>
       </div>
     </div>
 
     <div v-if="loading" class="cross-sheet-loading">
-      <el-icon class="is-loading" :size="48"><Loading /></el-icon>
+      <CompatIcon class="is-loading" :size="48"><Loading /></CompatIcon>
       <p>正在查询历史数据并生成同比分析...</p>
     </div>
 
@@ -84,13 +85,13 @@ function handleSelectSheet(index: number) {
     </div>
 
     <div v-else-if="result && !result.success">
-      <el-empty :description="result.error || '同比分析失败'" />
+      <CompatEmpty :description="result.error || '同比分析失败'" />
     </div>
 
     <div v-else-if="result && result.comparison.length === 0">
-      <el-empty description="未找到可对比的历史数据。请确保已上传不同期间的同类报表。" />
+      <CompatEmpty description="未找到可对比的历史数据。请确保已上传不同期间的同类报表。" />
     </div>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style lang="scss" scoped>

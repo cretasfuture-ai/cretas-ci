@@ -1,22 +1,22 @@
 <template>
-  <el-card class="vision-setup" shadow="never" data-testid="vision-training-setup">
-    <el-skeleton v-if="loading" :rows="4" animated />
+  <UCard class="vision-setup" data-testid="vision-training-setup">
+    <CompatSkeleton v-if="loading" :rows="4" animated />
     <template v-else-if="loadError">
-      <el-alert type="error" :closable="false" :title="friendlyError(loadError)" show-icon />
-      <el-button class="retry" @click="loadFactory">{{ t('quality.vision.reload') }}</el-button>
+      <CompatAlert type="error" :closable="false" :title="friendlyError(loadError)" show-icon />
+      <CompatButton class="retry" @click="loadFactory">{{ t('quality.vision.reload') }}</CompatButton>
       <details class="technical-error"><summary>{{ t('quality.vision.showOriginalReasonToSupport') }}</summary><p>{{ loadError }}</p></details>
     </template>
     <template v-else>
       <div v-if="drafts.length" class="vision-resume">
         <div class="resume-picker"><label for="vision-saved-project">{{ t('quality.vision.viewExistingChecks') }}</label>
-          <el-select v-model="selectedProject" id="vision-saved-project" data-testid="vision-saved-project"
+          <CompatSelect v-model="selectedProject" id="vision-saved-project" class="vision-select" data-testid="vision-saved-project"
             :placeholder="t('quality.vision.chooseACheckToView')" :disabled="busy || projectLoading || !!submitting" @change="loadProject">
-            <el-option v-for="(item, index) in drafts" :key="item.project_id" :value="item.project_id" :label="isPreparedExecution(item) ? t('quality.vision.execution', { place: businessValue(item.spec.workstation_id, t('quality.vision.inspectionLocation')) }) : projectLabel(item, index)" />
-          </el-select>
+            <CompatOption v-for="(item, index) in drafts" :key="item.project_id" :value="item.project_id" :label="isPreparedExecution(item) ? t('quality.vision.execution', { place: businessValue(item.spec.workstation_id, t('quality.vision.inspectionLocation')) }) : projectLabel(item, index)" />
+          </CompatSelect>
         </div>
-        <el-button :disabled="busy || projectLoading || !!submitting" @click="newProject">{{ t('quality.vision.newCheck') }}</el-button>
+        <CompatButton class="vision-action-btn" :disabled="busy || projectLoading || !!submitting" @click="newProject">{{ t('quality.vision.newCheck') }}</CompatButton>
       </div>
-      <el-skeleton v-if="projectLoading" :rows="3" animated />
+      <CompatSkeleton v-if="projectLoading" :rows="3" animated />
       <template v-else-if="!selectedProject">
         <ol class="wizard-steps" :aria-label="t('quality.vision.newCheckSteps')">
           <li v-for="(label, index) in wizardLabels" :key="label" :class="{ current: wizardStep === index, done: wizardStep > index }"
@@ -31,22 +31,22 @@
               <strong>{{ templateName(item) }}</strong><span>{{ templateHint(item) }}</span>
             </button>
           </div>
-          <el-empty v-if="!templates.length" :description="t('quality.vision.noCheckTypesAvailableForThis')" />
+          <CompatEmpty v-if="!templates.length" :description="t('quality.vision.noCheckTypesAvailableForThis')" />
         </section>
         <section v-else-if="wizardStep === 1" data-testid="vision-step-location" class="wizard-panel">
           <h2>{{ t('quality.vision.whereAndWhichProductsWillYou') }}</h2><p class="help">{{ t('quality.vision.useTheNamesNormallyUsedIn') }}</p>
-          <el-form label-position="top" :disabled="busy" class="vision-form">
-            <el-form-item :label="t('quality.vision.productionLineOrInspectionLocation')" required>
-              <el-input v-model="spec.workstation_id" maxlength="100" :placeholder="t('quality.vision.eGPackagingLine1Exit')" data-testid="vision-workstation" />
-            </el-form-item>
-            <el-form-item :label="t('quality.vision.productsToInspect')" required>
-              <el-input v-model="productsText" :list="productListId" :placeholder="t('quality.vision.eGBraisedPorkTrottersDuck')" data-testid="vision-products" />
+          <CompatForm label-position="top" :disabled="busy" class="vision-form">
+            <CompatFormItem :label="t('quality.vision.productionLineOrInspectionLocation')" required>
+              <CompatInput v-model="spec.workstation_id" maxlength="100" :placeholder="t('quality.vision.eGPackagingLine1Exit')" data-testid="vision-workstation" />
+            </CompatFormItem>
+            <CompatFormItem :label="t('quality.vision.productsToInspect')" required>
+              <CompatInput v-model="productsText" :list="productListId" :placeholder="t('quality.vision.eGBraisedPorkTrottersDuck')" data-testid="vision-products" />
               <datalist v-if="productOptions.length" :id="productListId"><option v-for="item in productOptions" :key="item" :value="item" /></datalist>
-            </el-form-item>
-            <el-form-item :label="t('quality.vision.packagingType')" required>
-              <el-input v-model="packagingText" :placeholder="t('quality.vision.eG500GBagsFull')" data-testid="vision-packaging" />
-            </el-form-item>
-          </el-form>
+            </CompatFormItem>
+            <CompatFormItem :label="t('quality.vision.packagingType')" required>
+              <CompatInput v-model="packagingText" :placeholder="t('quality.vision.eG500GBagsFull')" data-testid="vision-packaging" />
+            </CompatFormItem>
+          </CompatForm>
           <p class="help">{{ t('quality.vision.separateProductsOrPackagesWithCommas') }}</p>
           <p v-if="(productsText.trim() && !validScope(spec.product_scope)) || (packagingText.trim() && !validScope(spec.packaging_scope))" class="field-warning">{{ t('quality.vision.checkNamesEnterUpTo100') }}</p>
         </section>
@@ -65,20 +65,20 @@
           <p class="help">{{ t('quality.vision.continuePreparingMaterialsAfterSavingSaving') }}</p>
         </section>
         <div class="wizard-actions">
-          <el-button v-if="wizardStep > 0" :disabled="busy" @click="wizardStep--">{{ t('quality.vision.back') }}</el-button>
-          <el-button type="primary" :loading="busy" :disabled="!canContinue" @click="continueSetup">
+          <CompatButton v-if="wizardStep > 0" class="vision-action-btn" :disabled="busy" @click="wizardStep--">{{ t('quality.vision.back') }}</CompatButton>
+          <CompatButton type="primary" class="vision-action-btn" :loading="busy" :disabled="!canContinue" @click="continueSetup">
             {{ wizardStep === 2 ? (preview ? t('quality.vision.saveCheck') : t('quality.vision.reconfirmCheck')) : t('quality.vision.next') }}
-          </el-button>
+          </CompatButton>
         </div>
       </template>
-      <el-alert v-if="actionError" class="action-error" type="error" :closable="false" :title="friendlyError(actionError)" show-icon />
+      <CompatAlert v-if="actionError" class="action-error" type="error" :closable="false" :title="friendlyError(actionError)" show-icon />
       <details v-if="actionError" class="technical-error"><summary>{{ t('quality.vision.showOriginalReasonToSupport') }}</summary><p>{{ actionError }}</p></details>
       <div v-if="selectedProject && !draft && !projectLoading" class="recovery-actions">
-        <el-button type="primary" @click="loadProject">{{ t('quality.vision.reloadCheck') }}</el-button><el-button @click="newProject">{{ t('quality.vision.backToNewCheck') }}</el-button>
+        <CompatButton type="primary" class="vision-action-btn" @click="loadProject">{{ t('quality.vision.reloadCheck') }}</CompatButton><CompatButton class="vision-action-btn" @click="newProject">{{ t('quality.vision.backToNewCheck') }}</CompatButton>
       </div>
       <section v-if="draft && !projectLoading" class="vision-progress" data-testid="vision-project">
         <div class="section-heading"><div><p class="eyebrow">{{ t('quality.vision.factoryCheck') }}</p><h2>{{ templateName(draft.template) }}</h2></div>
-          <el-button :loading="projectLoading" :disabled="busy || !!submitting" @click="loadProject">{{ t('quality.vision.updateProgress') }}</el-button></div>
+          <CompatButton :loading="projectLoading" :disabled="busy || !!submitting" @click="loadProject">{{ t('quality.vision.updateProgress') }}</CompatButton></div>
         <dl class="business-summary">
           <div><dt>{{ t('quality.vision.inspectionLocation') }}</dt><dd>{{ businessValue(draft.spec.workstation_id, t('quality.vision.inspectionLocation')) }}</dd></div>
           <div><dt>{{ t('quality.firstArticle.product') }}</dt><dd>{{ businessScope(draft.spec.product_scope, t('quality.firstArticle.product')) }}</dd></div>
@@ -89,28 +89,28 @@
         <VisionPhotoPreparation v-else :factory-id="factoryId" :project-id="draft.project_id" @execution-linked="linkPreparationExecution" />
         <div v-if="preparedExecutionId" class="preparation-note" data-testid="vision-linked-execution">
           <p>{{ t('quality.vision.photosAndCriteriaAreLinkedTo') }}</p>
-          <el-button :disabled="projectLoading || !!submitting" @click="openPreparationExecution">{{ t('quality.vision.viewTrainingProgress') }}</el-button>
+          <CompatButton :disabled="projectLoading || !!submitting" @click="openPreparationExecution">{{ t('quality.vision.viewTrainingProgress') }}</CompatButton>
         </div>
         <details v-else class="execution-details" :open="isPreparedExecution(draft)"><summary>{{ t('quality.vision.viewBackgroundProgressAndExecutionRecords') }}</summary>
         <div v-if="plan && !isPreparedExecution(draft)" class="next-action" data-testid="vision-next-action">
           <div><strong>{{ nextActionTitle }}</strong><p>{{ nextActionDescription }}</p></div>
-          <el-button v-if="nextStage && executable.includes(nextStage)" type="primary" data-testid="vision-next-stage"
-            :disabled="!canEnqueue(nextStage)" :loading="!!submitting" @click="enqueue(nextStage)">{{ actionLabels[nextStage] }}</el-button>
-          <el-button v-if="nextStage && !canEnqueue(nextStage)" @click="showPreparation = !showPreparation">{{ showPreparation ? t('quality.vision.hideChecklist') : t('quality.vision.viewChecklist') }}</el-button>
+          <CompatButton v-if="nextStage && executable.includes(nextStage)" type="primary" class="vision-action-btn" data-testid="vision-next-stage"
+            :disabled="!canEnqueue(nextStage)" :loading="!!submitting" @click="enqueue(nextStage)">{{ actionLabels[nextStage] }}</CompatButton>
+          <CompatButton v-if="nextStage && !canEnqueue(nextStage)" class="vision-action-btn" @click="showPreparation = !showPreparation">{{ showPreparation ? t('quality.vision.hideChecklist') : t('quality.vision.viewChecklist') }}</CompatButton>
         </div>
         <div v-if="showPreparation" class="preparation-note" data-testid="vision-preparation">
           <strong>{{ t('quality.vision.prepareInOrder') }}</strong><ul><li>{{ t('quality.vision.theQualityManagerOrganizesPassingAnd') }}</li>
             <li>{{ t('quality.vision.askSupportToLinkPhotosRequirements') }}</li>
             <li>{{ t('quality.vision.afterTrainingAndEvaluationTestWith') }}</li></ul>
-          <el-button text @click="showTechnical = true">{{ t('quality.vision.viewSystemRecordsForSupport') }}</el-button>
+          <CompatButton text @click="showTechnical = true">{{ t('quality.vision.viewSystemRecordsForSupport') }}</CompatButton>
         </div>
         <ol v-if="plan" class="progress-list" :aria-label="t('quality.vision.factoryCheckProgress')">
           <li v-for="(item, index) in plan.items.filter(item => !isPreparedExecution(draft) || item.stage !== 'collect')" :key="item.stage" :data-stage="item.stage">
             <span class="stage-number">{{ index + 1 }}</span><span class="stage-name">{{ stageLabels[item.stage] }}</span>
-            <el-tag :type="stageStatus(item.stage, item.status) === t('quality.vision.completed') ? 'success' : 'info'">{{ stageStatus(item.stage, item.status) }}</el-tag>
+            <CompatTag :type="stageStatus(item.stage, item.status) === t('quality.vision.completed') ? 'success' : 'info'">{{ stageStatus(item.stage, item.status) }}</CompatTag>
           </li>
         </ol>
-        <el-alert v-if="plan" :type="plan.accepted ? 'success' : 'info'" :closable="false" show-icon
+        <CompatAlert v-if="plan" :type="plan.accepted ? 'success' : 'info'" :closable="false" show-icon
           :title="plan.accepted ? t('quality.vision.trialWithNewFactoryPhotosPassed') : t('quality.vision.trialWithNewFactoryPhotosPending')"
           :description="plan.enabled ? t('quality.vision.serverConfirmsTheFactoryModelIs') : t('quality.vision.modelInactiveAFactoryTrialMust')" />
         <section v-if="plan?.blockers.length || jobs.length" class="daily-records">
@@ -120,25 +120,25 @@
         </details>
       </section>
       <div v-if="selectedTemplate && !projectLoading" class="technical-section">
-        <el-button text :aria-expanded="showTechnical" data-testid="vision-technical-toggle" @click="showTechnical = !showTechnical">{{ showTechnical ? t('quality.vision.hideSystemRecords') : t('quality.vision.systemRecordsSupport') }}</el-button>
+        <CompatButton text :aria-expanded="showTechnical" data-testid="vision-technical-toggle" @click="showTechnical = !showTechnical">{{ showTechnical ? t('quality.vision.hideSystemRecords') : t('quality.vision.systemRecordsSupport') }}</CompatButton>
         <section v-if="showTechnical" data-testid="vision-technical-details" class="technical-details">
           <p>{{ t('quality.vision.originalIDsAndSettingsAreRetained') }}</p>
           <p>{{ t('quality.vision.factoryID', { v0: factoryId }) }}<template v-if="draft"> {{ t('quality.vision.projectID', { v0: draft.project_id }) }}</template></p>
           <p>{{ t('quality.vision.originalCheckTypeID', { v0: selectedTemplate.template_id, v1: spec.task_family }) }}<template v-if="selectedTemplate.adapter_id"> · {{ selectedTemplate.adapter_id }}</template></p>
           <p>{{ t('quality.vision.originalLocationProductsPackaging', { v0: spec.workstation_id, v1: spec.product_scope.join('、'), v2: spec.packaging_scope.join('、') }) }}</p>
-          <el-form label-position="top" class="vision-form" :disabled="!!draft || busy || !!selectedProject">
-            <el-form-item :label="t('quality.vision.factoryExecutionSettings')">
-              <el-select v-model="spec.recipe_id" clearable :placeholder="t('quality.vision.noExecutionSettingsLinked')" data-testid="vision-recipe" @change="chooseRecipe">
-                <el-option v-for="(item, index) in matchingRecipes" :key="item.recipe_id" :value="item.recipe_id" :disabled="!item.available" :label="t('quality.vision.setting', { n: index + 1, status: item.available ? t('quality.vision.available') : t('quality.vision.awaitingConnection') })" />
-              </el-select>
-            </el-form-item>
-            <el-form-item v-for="field in versionFields" :key="field.key" :label="field.label">
-              <el-input v-model="spec[field.key]" maxlength="100" :data-testid="`vision-${field.key}`" :disabled="!!draft || !!spec.recipe_id" />
-            </el-form-item>
-            <el-form-item v-if="selectedTemplate.ocr_rules_required" :label="t('quality.vision.textValidationRuleRecord')">
-              <el-input v-model="spec.ocr_rules_version" maxlength="100" data-testid="vision-ocr_rules_version" :disabled="!!draft || !!spec.recipe_id" />
-            </el-form-item>
-          </el-form>
+          <CompatForm label-position="top" class="vision-form" :disabled="!!draft || busy || !!selectedProject">
+            <CompatFormItem :label="t('quality.vision.factoryExecutionSettings')">
+              <CompatSelect v-model="spec.recipe_id" class="vision-select" clearable :placeholder="t('quality.vision.noExecutionSettingsLinked')" data-testid="vision-recipe" @change="chooseRecipe">
+                <CompatOption v-for="(item, index) in matchingRecipes" :key="item.recipe_id" :value="item.recipe_id" :disabled="!item.available" :label="t('quality.vision.setting', { n: index + 1, status: item.available ? t('quality.vision.available') : t('quality.vision.awaitingConnection') })" />
+              </CompatSelect>
+            </CompatFormItem>
+            <CompatFormItem v-for="field in versionFields" :key="field.key" :label="field.label">
+              <CompatInput v-model="spec[field.key]" maxlength="100" :data-testid="`vision-${field.key}`" :disabled="!!draft || !!spec.recipe_id" />
+            </CompatFormItem>
+            <CompatFormItem v-if="selectedTemplate.ocr_rules_required" :label="t('quality.vision.textValidationRuleRecord')">
+              <CompatInput v-model="spec.ocr_rules_version" maxlength="100" data-testid="vision-ocr_rules_version" :disabled="!!draft || !!spec.recipe_id" />
+            </CompatFormItem>
+          </CompatForm>
           <p>{{ t('quality.vision.recipe', { id: spec.recipe_id || t('quality.vision.notLinked') }) }}</p><p v-for="item in matchingRecipes" :key="item.recipe_id">{{ item.recipe_id }}：{{ item.reason }}</p>
           <p v-for="reason in plan?.blockers" :key="reason">{{ reason }}</p>
           <p v-for="job in jobs" :key="job.job_id">{{ job.job_id }} · {{ job.stage }} · {{ job.status }} {{ job.blocked_reason || '' }}</p>
@@ -146,7 +146,7 @@
         </section>
       </div>
     </template>
-  </el-card>
+  </UCard>
 </template>
 
 <script setup lang="ts">
@@ -161,6 +161,10 @@ import { getVisionTemplates, listVisionDrafts, getVisionDraft, getVisionPlan, li
 import { actionLabels, stageLabels, templateName, templateHint, businessValue, businessScope, projectLabel,
   friendlyReason, friendlyError, newSettingReferences } from './presentation';
 import VisionPhotoPreparation from './VisionPhotoPreparation.vue';
+import {
+  CompatAlert, CompatButton, CompatEmpty, CompatForm, CompatFormItem,
+  CompatInput, CompatOption, CompatSelect, CompatSkeleton, CompatTag,
+} from '@/components/compat';
 
 const props = withDefaults(defineProps<{ factoryId: string; productOptions?: string[] }>(), { productOptions: () => [] });
 const jobLabels: Record<VisionJob['status'], string> = {
@@ -355,7 +359,7 @@ watch(() => props.factoryId, loadFactory, { immediate: true });
 .vision-resume { padding-bottom: 20px; border-bottom: 1px solid #edf2f7; margin-bottom: 24px; }
 .resume-picker { flex: 1; max-width: 620px; }
 .resume-picker label { display: block; margin-bottom: 8px; font-size: 13px; color: #7a8599; }
-.resume-picker .el-select, .vision-form .el-select { width: 100%; }
+.resume-picker .vision-select, .vision-form .vision-select { width: 100%; }
 .wizard-steps { list-style: none; display: flex; padding: 0; margin: 0 0 28px; gap: 24px; }
 .wizard-steps li { display: flex; gap: 8px; align-items: center; color: #7a8599; font-size: 13px; }
 .wizard-steps li span, .stage-number { display: inline-flex; justify-content: center; align-items: center; width: 28px; height: 28px; border-radius: 50%; background: #f4f6f9; flex-shrink: 0; }
@@ -372,9 +376,9 @@ h3 { font-size: 15px; }
 .task-choices strong { font-size: 17px; margin-bottom: 10px; }
 .task-choices span { font-size: 13px; color: #7a8599; line-height: 1.65; }
 .vision-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; margin-top: 20px; }
-.vision-form :deep(.el-input__wrapper) { min-height: 44px; }
+.vision-form :deep(input) { min-height: 44px; }
 .wizard-actions { display: flex; justify-content: flex-end; gap: 12px; padding-top: 20px; margin-top: 24px; border-top: 1px solid #edf2f7; }
-.wizard-actions .el-button, .vision-resume .el-button, .next-action .el-button, .recovery-actions .el-button { min-height: 44px; margin-left: 0; }
+.vision-action-btn { min-height: 44px; margin-left: 0; }
 .business-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 24px 0; padding: 20px; background: #f4f6f9; border-radius: 10px; }
 .business-summary dt { font-size: 13px; color: #7a8599; margin-bottom: 6px; }
 .business-summary dd { margin: 0; line-height: 1.7; color: #1a2332; overflow-wrap: anywhere; }

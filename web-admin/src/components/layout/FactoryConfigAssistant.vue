@@ -9,6 +9,7 @@ import {
   setFactoryConfigAvailability,
   type FactoryConfigHandoff,
 } from '@/composables/factoryConfigHandoff';
+import { CompatButton, CompatDrawer, CompatInput } from '@/components/compat';
 
 const { t } = useT();
 const props = defineProps<{ factoryId: string }>();
@@ -268,19 +269,19 @@ function displayLabel(label: string, contract: Contract | undefined): string {
 
 <template>
   <template v-if="enabled">
-    <el-button ref="launcherRef" class="config-assistant-launch" type="primary" :style="launcherStyle"
+    <CompatButton ref="launcherRef" class="config-assistant-launch" type="primary" :style="launcherStyle"
       :aria-label="t('common.factoryConfigAssistant.title')"
       :title="t('common.factoryConfigAssistant.dragHint')"
       @click="openLauncher" @pointerdown="startLauncherDrag" @pointermove="moveLauncher"
       @pointerup="finishLauncherDrag" @pointercancel="finishLauncherDrag">
       {{ t('common.factoryConfigAssistant.title') }}
-    </el-button>
-    <el-drawer v-model="open" :title="t('common.factoryConfigAssistant.title')" size="min(420px, 100vw)" :close-on-click-modal="false">
+    </CompatButton>
+    <CompatDrawer v-model="open" :title="t('common.factoryConfigAssistant.title')" size="min(420px, 100vw)" :close-on-click-modal="false">
       <form class="config-assistant-form" @submit.prevent="preview">
         <label for="factory-config-utterance">{{ t('common.factoryConfigAssistant.prompt') }}</label>
-        <el-input id="factory-config-utterance" v-model="input" type="textarea" :maxlength="1000"
+        <CompatInput id="factory-config-utterance" v-model="input" type="textarea" :maxlength="1000"
           :disabled="busy" :placeholder="t('common.factoryConfigAssistant.examples')" />
-        <el-button native-type="submit" :loading="busy" :disabled="!input.trim()">{{ t('common.factoryConfigAssistant.preview') }}</el-button>
+        <CompatButton native-type="submit" :loading="busy" :disabled="!input.trim()">{{ t('common.factoryConfigAssistant.preview') }}</CompatButton>
       </form>
       <p v-if="message" role="status">{{ message }}</p>
       <section v-if="card?.confirmableAction" :aria-label="t('common.factoryConfigAssistant.changePreview')">
@@ -291,14 +292,14 @@ function displayLabel(label: string, contract: Contract | undefined): string {
             <dd>{{ t('common.factoryConfigAssistant.afterConfirmation') }} {{ display(value) }}</dd>
           </template>
         </dl>
-        <el-button type="primary" :loading="busy" @click="confirm">{{ t('common.factoryConfigAssistant.confirm') }}</el-button>
-        <el-button :disabled="busy" @click="cancel">{{ t('common.action.cancel') }}</el-button>
+        <CompatButton type="primary" :loading="busy" @click="confirm">{{ t('common.factoryConfigAssistant.confirm') }}</CompatButton>
+        <CompatButton :disabled="busy" @click="cancel">{{ t('common.action.cancel') }}</CompatButton>
       </section>
       <section v-else-if="receipt" :aria-label="t('common.factoryConfigAssistant.readback')">
         <p>{{ displayLabel(receipt.label, receipt.contract) }} · {{ display(receipt.current) }}</p>
-        <el-button v-if="!receipt.undoOf" :loading="busy" @click="undo">{{ t('common.factoryConfigAssistant.undoPreview') }}</el-button>
+        <CompatButton v-if="!receipt.undoOf" :loading="busy" @click="undo">{{ t('common.factoryConfigAssistant.undoPreview') }}</CompatButton>
       </section>
-    </el-drawer>
+    </CompatDrawer>
   </template>
 </template>
 

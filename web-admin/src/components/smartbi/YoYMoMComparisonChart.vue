@@ -12,6 +12,7 @@ import { ref, watch, onMounted, onUnmounted, computed } from 'vue';
 import echarts from '@/utils/echarts';
 import type { EChartsOption, ECharts } from 'echarts';
 import { defaultTooltip } from './chart-helpers';
+import { CompatRadioButton, CompatRadioGroup } from '@/components/compat';
 
 // Types
 export interface ComparisonData {
@@ -711,16 +712,16 @@ defineExpose({
     <!-- Header with title and view mode toggle -->
     <div v-if="title || showViewToggle" class="chart-header">
       <h3 v-if="title">{{ title }}</h3>
-      <el-radio-group
+      <CompatRadioGroup
         v-if="showViewToggle"
         v-model="viewMode"
         size="small"
-        @change="onViewModeChange"
+        @change="(val) => onViewModeChange(val as ViewMode)"
       >
-        <el-radio-button value="yoy">同比</el-radio-button>
-        <el-radio-button value="mom">环比</el-radio-button>
-        <el-radio-button value="both">综合</el-radio-button>
-      </el-radio-group>
+        <CompatRadioButton value="yoy">同比</CompatRadioButton>
+        <CompatRadioButton value="mom">环比</CompatRadioButton>
+        <CompatRadioButton value="both">综合</CompatRadioButton>
+      </CompatRadioGroup>
     </div>
 
     <!-- KPI Cards Row -->

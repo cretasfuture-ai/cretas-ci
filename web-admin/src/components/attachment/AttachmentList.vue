@@ -1,15 +1,14 @@
 <template>
   <div class="attachment-list">
-    <el-skeleton v-if="loading" :rows="2" animated />
-    <el-alert v-else-if="error" :title="error" type="error" :closable="false" />
-    <el-empty v-else-if="list.length === 0" :description="emptyText ?? localize('common.attachmentlist.description_099b0fedd0eb')" :image-size="60" />
+    <CompatSkeleton v-if="loading" :rows="2" animated />
+    <CompatAlert v-else-if="error" :title="error" type="error" :closable="false" />
+    <CompatEmpty v-else-if="list.length === 0" :description="emptyText ?? localize('common.attachmentlist.description_099b0fedd0eb')" :image-size="60" />
     <div v-else class="att-grid">
-      <el-card
+      <UCard
         v-for="att in list"
         :key="att.id"
         class="att-card"
-        shadow="hover"
-        body-style="padding: 8px"
+        :ui="{ body: 'p-2 sm:p-2' }"
       >
         <div class="att-row">
           <button type="button" class="att-thumb" :aria-label="att.fileName" @click="open(att)">
@@ -26,9 +25,9 @@
           </div>
           <!-- readonly 时只展示、不给删除入口。⛔ 默认仍是可删 (prop 缺省 = undefined =
                falsy), 所以既有三个调用点里没显式传 readonly 的行为一个字都没变。 -->
-          <el-button v-if="!readonly" text :icon="Delete" @click="handleDelete(att)" :aria-label="localize('common.attachmentlist.aria_label_c49eb9a278d3')" />
+          <CompatButton v-if="!readonly" text :icon="Delete" @click="handleDelete(att)" :aria-label="localize('common.attachmentlist.aria_label_c49eb9a278d3')" />
         </div>
-      </el-card>
+      </UCard>
     </div>
     <PrivateFilePreview :key="JSON.stringify([entityType, entityId, factoryId])" ref="filePreview" />
   </div>
@@ -40,6 +39,7 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete } from '@element-plus/icons-vue';
 import PrivateFilePreview from './PrivateFilePreview.vue';
+import { CompatAlert, CompatButton, CompatEmpty, CompatSkeleton } from '@/components/compat';
 import {
   listAttachments,
   deleteAttachment,

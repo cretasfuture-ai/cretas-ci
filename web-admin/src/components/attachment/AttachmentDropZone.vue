@@ -24,12 +24,12 @@
         :disabled="disabled"
         @change="handleInput"
       />
-      <el-icon class="attachment-drop-zone__icon"><UploadFilled /></el-icon>
+      <CompatIcon class="attachment-drop-zone__icon"><UploadFilled /></CompatIcon>
       <strong>{{ dragging ? localize('common.attachmentdropzone.text_2c70ae14f671') : localize('common.attachmentdropzone.text_092e9d1aee82') }}</strong>
       <span>{{ localize('common.attachmentdropzone.text_dad5e7a941bd', { size: formatAttachmentSize(maxSize), count: maxFiles }) }}</span>
     </div>
 
-    <el-alert
+    <CompatAlert
       v-for="error in validationErrors"
       :key="`${error.fileName}:${error.reason}`"
       type="error"
@@ -44,7 +44,7 @@
         <div class="attachment-drop-zone__meta">
           <strong :title="entry.file.name">{{ entry.file.name }}</strong>
           <span>{{ formatAttachmentSize(entry.file.size) }} · {{ statusText(entry) }}</span>
-          <el-progress
+          <CompatProgress
             v-if="entry.status === 'uploading'"
             :percentage="entry.progress"
             :stroke-width="6"
@@ -52,13 +52,13 @@
           <span v-if="entry.error" class="attachment-drop-zone__failure">{{ entry.error }}</span>
         </div>
         <div class="attachment-drop-zone__actions" @click.stop>
-          <el-button v-if="entry.status === 'error'" type="primary" link @click="retry(entry)">{{ localize('common.attachmentdropzone.text_b8784c8dd563') }}</el-button>
-          <el-button
+          <CompatButton v-if="entry.status === 'error'" type="primary" link @click="retry(entry)">{{ localize('common.attachmentdropzone.text_b8784c8dd563') }}</CompatButton>
+          <CompatButton
             v-if="entry.status !== 'uploading'"
             type="danger"
             link
             @click="remove(entry)"
-          >{{ localize('common.attachmentdropzone.text_2f9daa828907') }}</el-button>
+          >{{ localize('common.attachmentdropzone.text_2f9daa828907') }}</CompatButton>
         </div>
       </div>
     </div>
@@ -84,6 +84,7 @@ import {
   validateAttachmentFiles,
   type AttachmentValidationError,
 } from './attachmentUploadModel';
+import { CompatAlert, CompatButton, CompatIcon, CompatProgress } from '@/components/compat';
 
 const { t: localize } = useT();
 

@@ -6,6 +6,7 @@ import { getAttachmentDownloadUrl, listAttachments, type Attachment } from '@/ap
 import { nuxtPilotStubs } from '@/components/compat/testStubs';
 
 const previewStubs = {
+  UCard: nuxtPilotStubs.UCard,
   UModal: nuxtPilotStubs.UModal,
   UAlert: nuxtPilotStubs.UAlert,
   UButton: nuxtPilotStubs.UButton,

@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Sequence
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -179,12 +179,14 @@ async def _query_gold(
     end_date: Optional[date],
     product_type_id: Optional[str] = None,
     all_products_only: bool = False,
+    product_type_ids: Optional[Sequence[str]] = None,
 ):
     """Shared query helper for agg_factory_batch_daily.
 
     all_products_only=True → only NULL product_type_id rows (daily factory total).
     product_type_id set   → only that product's per-day rows.
-    both None             → all rows (per-product).
+    product_type_ids set  → selected products only.
+    no filter             → all rows (per-product).
     """
     from smartbi.config import get_pg_pool
     pool = await get_pg_pool()
@@ -211,6 +213,9 @@ async def _query_gold(
         conditions.append(f"product_type_id = ${idx}")
         params.append(product_type_id)
         idx += 1
+    elif product_type_ids is not None:
+        conditions.append(f"product_type_id = ANY(${idx})")
+        params.append(list(product_type_ids))
     else:
         conditions.append("product_type_id IS NOT NULL")
 
@@ -442,16 +447,69 @@ async def external_cost(
     return {"success": True, "data": external_cost_payload(data, permission_message=permission_message), "message": ""}
 
 
+def _product_ids(single, multiple) -> list[str]:
+    # Direct Python callers may omit a FastAPI Query default.
+    values = [single] if isinstance(single, str) else []
+    if isinstance(multiple, str):
+        values.extend(multiple.split(","))
+    return list(dict.fromkeys(value.strip() for value in values if value.strip()))
+
+
+async def _selected_product_days(request, factory_id, ids, rows, role, service_read, fields):
+    """Sum quantities for the selection, costs only for permitted products."""
+    selection = {"productTypeIds": ids, "productTypeId": ids[0] if len(ids) == 1 else None}
+    requested = set(ids)
+    allowed = requested if service_read else set()
+    if not service_read and _can_view_cost(role):
+        returned = [row["product_type_id"] for row in rows]
+        checked = list(dict.fromkeys(ids + returned))
+        scope = await process_secret.resolve_cost_scope(request, factory_id, checked)
+        if not scope.is_unavailable:
+            allowed = {pid for pid in ids if scope.allows(pid)}
+        if not allowed:
+            selection[process_secret.MARKER] = process_secret.hidden_marker(fields, scope)
+        annotation = process_secret.rollup_annotation(scope, len(ids) - len(allowed))
+        if annotation:
+            selection["costScope"] = annotation
+
+    by_day = {}
+    for row in rows:
+        if row["product_type_id"] in requested:
+            by_day.setdefault(row["stat_date"], []).append(row)
+
+    def nullable_sum(group, column):
+        values = [float(row[column]) for row in group if row.get(column) is not None]
+        return round(sum(values), 2) if values else None
+
+    items = []
+    for day, group in sorted(by_day.items()):
+        visible = [row for row in group if row["product_type_id"] in allowed]
+        updated = max((row["updated_at"] for row in group if row.get("updated_at")), default=None)
+        items.append({
+            "factoryId": factory_id, "statDate": day.isoformat(),
+            "productTypeId": selection["productTypeId"],
+            "batchCount": sum(row["batch_count"] for row in group),
+            "totalPlannedQty": nullable_sum(group, "total_planned_qty"),
+            "totalActualQty": nullable_sum(group, "total_actual_qty"),
+            "totalGoodQty": nullable_sum(group, "total_good_qty"),
+            "version": max((row["version"] for row in group if row.get("version") is not None), default=None),
+            "updatedAt": updated.isoformat() if updated else None,
+            **{key: nullable_sum(visible, _ROLLUP_COST_COLUMNS[key]) for key in fields},
+        })
+    return items, selection
+
+
 @router.get("/cost-structure")
 async def cost_structure(
     request: Request,
     startDate: Optional[date] = Query(None, description="起始日期 (默认: 全部历史)"),
     endDate:   Optional[date] = Query(None, description="截止日期 (默认: 全部历史)"),
+    productTypeId: Optional[str] = Query(None, description="单个产品类型 ID (不传=全产品汇总)"),
+    productTypeIds: Optional[str] = Query(None, description="多个产品类型 ID，逗号分隔"),
 ):
     """Factory production cost breakdown by component (material / labor / equipment / other).
 
-    Returns all-product daily rollup rows (product_type_id = NULL) aggregated
-    over the requested date range.  Cost fields are null for non-price roles.
+    Defaults to all-product daily rollups. Cost fields are null for non-price roles.
 
     Response:
         {
@@ -467,6 +525,10 @@ async def cost_structure(
             message: str
         }
     """
+    return await _daily_production(request, startDate, endDate, _product_ids(productTypeId, productTypeIds))
+
+
+async def _daily_production(request, startDate, endDate, ids, *, trend=False):
     factory_id = _get_factory_id(request)
     if not factory_id:
         return {"success": False, "data": None, "message": "missing factory context"}
@@ -478,21 +540,37 @@ async def cost_structure(
     # rollup unstripped — same convention as the Gold dashboard ``service_reads``.
     service_read = service_principal(request)
 
-    rows, err = await _query_gold(factory_id, startDate, endDate, all_products_only=True)
+    if ids:
+        rows, err = await _query_gold(factory_id, startDate, endDate, product_type_ids=ids)
+    else:
+        rows, err = await _query_gold(factory_id, startDate, endDate, all_products_only=True)
     if err:
         return {"success": False, "data": None, "message": err}
-    if not rows:
-        return {"success": True, "data": {"rows": [], "summary": {}},
+    selection = {}
+    if ids:
+        fields = ("totalCost",) if trend else tuple(_ROLLUP_COST_COLUMNS)
+        items, selection = await _selected_product_days(
+            request, factory_id, ids, rows, role, service_read, fields)
+    else:
+        items = [_row_to_dict(r) for r in rows or []]
+    if not items:
+        data = {"trend": []} if trend else {"rows": [], "summary": {}}
+        data.update(selection)
+        if not service_read:
+            _apply_rbac(data, role)
+        return {"success": True, "data": data,
                 "message": say("NO_PRODUCTION_DATA", request_language(request))}
 
-    items = [_row_to_dict(r) for r in rows]
     # Gold has no unit column. Reconcile quantity against Silver so mixed-unit
     # production is never presented as one (usually kg) total.
     fact_rows, fact_err = await _query_fact_product_rows(factory_id, startDate, endDate)
     if fact_err:
         return {"success": False, "data": None, "message": fact_err}
+    if ids:
+        id_set = set(ids)
+        fact_rows = [fact for fact in fact_rows or [] if fact.get("product_type_id") in id_set]
     quantity_by_date: dict[str, dict[str, float]] = {}
-    if not fact_err and fact_rows:
+    if ids or fact_rows:
         for fact in fact_rows:
             day = fact.get("stat_date") if hasattr(fact, "get") else None
             day = day.isoformat() if hasattr(day, "isoformat") else str(day) if day else None
@@ -511,7 +589,7 @@ async def cost_structure(
             if len(by_unit) != 1:
                 item["totalActualQty"] = None
     cost_scope = None
-    if not service_read and _can_view_cost(role):
+    if not ids and not service_read and _can_view_cost(role):
         # Rebuild per-day costs BEFORE the summary so the summary is the sum of
         # the caller's visible (allowed-products-only) days.
         cost_scope = await _scope_rollup_costs(
@@ -533,6 +611,14 @@ async def cost_structure(
         item["avgYieldRate"] = round(total / count, 2) if count else None
         item["yieldBatchCount"] = count
 
+    if trend:
+        keys = ("statDate", "avgYieldRate", "yieldBatchCount", "batchCount", "totalActualQty",
+                "actualQtyByUnit", "totalGoodQty", "totalCost")
+        data = {"trend": [{key: item[key] for key in keys} for item in items], **selection}
+        if not service_read:
+            _apply_rbac(data, role)
+        return {"success": True, "data": data, "message": ""}
+
     summary = {
         "avgYieldRate":       weighted_yield,
         "yieldBatchCount":    yield_batches,
@@ -551,7 +637,7 @@ async def cost_structure(
     if len(summary["quantityByUnit"]) != 1:
         summary["totalActualQty"] = None
 
-    data = {"rows": items, "summary": summary}
+    data = {"rows": items, "summary": summary, **selection}
     if cost_scope is not None:
         data["costScope"] = cost_scope
     if not service_read:
@@ -565,11 +651,12 @@ async def yield_trend(
     startDate:    Optional[date] = Query(None, description="起始日期 (默认: 全部历史)"),
     endDate:      Optional[date] = Query(None, description="截止日期 (默认: 全部历史)"),
     productTypeId: Optional[str] = Query(None, description="产品类型 ID (不传=全产品汇总)"),
+    productTypeIds: Optional[str] = Query(None, description="多个产品类型 ID，逗号分隔"),
 ):
     """Daily yield-rate trend for the factory (or a specific product type).
 
     Yield = good_qty / actual_qty × 100 (%).
-    When productTypeId omitted, returns all-product daily rollup (avg across products).
+    Without product filters, returns the all-product daily rollup.
     Cost fields included but stripped for non-price roles.
     """
     factory_id = _get_factory_id(request)
@@ -578,6 +665,11 @@ async def yield_trend(
 
     role = _get_role(request)
 
+    if isinstance(productTypeIds, str) and productTypeIds.replace(",", "").strip():
+        ids = _product_ids(productTypeId, productTypeIds)
+        return await _daily_production(request, startDate, endDate, ids, trend=True)
+    if not isinstance(productTypeId, str):
+        productTypeId = None
     if productTypeId:
         rows, err = await _query_gold(factory_id, startDate, endDate, product_type_id=productTypeId)
     else:

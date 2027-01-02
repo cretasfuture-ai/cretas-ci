@@ -964,7 +964,8 @@ const draftStageLabel = computed(() =>
             <div class="ribbon build-step" style="--build-delay: 55ms">
               <div class="ribbon-fields">
                 <label class="field-dim" :class="{ pulse: highlightedControls.includes('x') }">{{ t('x') }}
-                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.x.dimension" @update:model-value="change({ x: { dimension: $event } })">
+                  <CompatSelect :teleported="!isFullscreen" :model-value="spec.x.dimension"
+                    @update:model-value="change({ x: { dimension: $event }, ...($event === 'date' ? { includeOthers: false } : { compareMode: 'none' }) })">
                     <CompatOption v-for="o in catalog.dimensions" :key="o.id" :label="o.label" :value="o.id" />
                   </CompatSelect>
                 </label>
@@ -1281,6 +1282,8 @@ const draftStageLabel = computed(() =>
 
 /* ── Header ── */
 .studio-header {
+  position: relative;
+  z-index: 25;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1291,7 +1294,7 @@ const draftStageLabel = computed(() =>
   background: #fff;
   border: 1px solid #e2e8f0;
 }
-.studio--fullscreen .studio-header { position: sticky; top: 0; z-index: 8; }
+.studio--fullscreen .studio-header { position: sticky; top: 0; z-index: 25; }
 .header-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
 .header-divider { width: 1px; height: 20px; background: #e2e8f0; flex-shrink: 0; }
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-inline-start: auto; }

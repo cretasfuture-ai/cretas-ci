@@ -21,6 +21,28 @@ def _unsupported(reason):
 def _normalize_patch(patch, current):
     """Deterministically normalize harmless LLM schema drift before validation."""
     result = deepcopy(patch)
+    filters = result.get("filters")
+    if isinstance(filters, dict):
+        for field in ("includeOthers", "compareMode"):
+            if field in filters:
+                result.setdefault(field, filters.pop(field))
+    if "compareMode" in result and result["compareMode"] is None:
+        result["compareMode"] = "none"
+    if "includeOthers" in result and result["includeOthers"] is None:
+        result["includeOthers"] = False
+    x = result.get("x")
+    if isinstance(x, dict):
+        if "timeGrain" in x and x["timeGrain"] is None:
+            x.pop("timeGrain")
+        dim = x.get("dimension")
+        if (
+            dim not in (None, "date")
+            and "compareMode" not in result
+            and current.get("compareMode") not in (None, "none")
+        ):
+            result["compareMode"] = "none"
+        if dim == "date" and "includeOthers" not in result and current.get("includeOthers"):
+            result["includeOthers"] = False
     sort = result.get("sort")
     if isinstance(sort, dict):
         if "direction" in sort and "order" not in sort:

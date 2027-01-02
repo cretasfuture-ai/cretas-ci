@@ -13,7 +13,16 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
 }));
 jest.mock('../../services/api/aiApiClient', () => ({ aiApiClient: { getReportDetail: jest.fn(), getReports: jest.fn() } }));
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'zh-CN' } }) }));
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string) => ({
+      'aiReport.loadNetworkError': '报告未能加载。请检查网络后重新加载。',
+      'aiReport.reload': '重新加载',
+      'aiReport.dailyReport': '日报',
+    } as Record<string, string>)[key] ?? key,
+    i18n: { language: 'zh-CN' },
+  }),
+}));
 jest.mock('react-native-paper', () => {
   const React = require('react');
   const { Pressable, Text } = require('react-native');

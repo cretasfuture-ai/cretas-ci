@@ -235,3 +235,46 @@ async def test_only_structured_parameters_are_accepted(metric_app, body):
 def test_yield_dataset_for_empty_period_is_no_candidate_not_an_error(payload):
     # 12-12 live: 「上周产量」 on an empty week logged TypeError from dataset_for (summary None).
     assert blacklake_yield.dataset_for(payload, None, date(2026, 12, 6)) is None
+
+
+@pytest.mark.parametrize("locale, question, expected_parts", [
+    ("it-IT", "Qual è stato il giorno con la produzione più alta a novembre 2026?",
+     ["Giorno con la produzione più alta", "2026-11-05 (150 kg)", "2026-11-03, 2026-11-04 (20 scatole)"]),
+    ("en-US", "What was the highest production day in November 2026?",
+     ["Highest daily finished goods receipt:", "2026-11-05 (150 kg)", "2026-11-03, 2026-11-04 (20 boxes)"]),
+    ("zh-CN", "2026年11月哪一天产量最高？",
+     ["成品入库良品量日最高：", "2026-11-05 (150 KG)", "2026-11-03、2026-11-04 (20 盒)"]),
+])
+def test_configured_blacklake_peak_day_separates_units_and_handles_ties(locale, question, expected_parts):
+    import re
+    from . import configured_blacklake_ask
+
+    sample_rows = [
+        {"report_date": date(2026, 11, 3), "product_code": "P1", "product_name": "A",
+         "process_name": "成品入库", "unit": "KG", "good_qty": Decimal("80"), "defect_qty": Decimal("0")},
+        {"report_date": date(2026, 11, 5), "product_code": "P1", "product_name": "A",
+         "process_name": "成品入库", "unit": "KG", "good_qty": Decimal("100"), "defect_qty": Decimal("0")},
+        {"report_date": date(2026, 11, 5), "product_code": "P2", "product_name": "B",
+         "process_name": "成品入库", "unit": "KG", "good_qty": Decimal("50"), "defect_qty": Decimal("0")},
+        {"report_date": date(2026, 11, 3), "product_code": "P3", "product_name": "C",
+         "process_name": "成品入库", "unit": "盒", "good_qty": Decimal("20"), "defect_qty": Decimal("0")},
+        {"report_date": date(2026, 11, 4), "product_code": "P3", "product_name": "C",
+         "process_name": "成品入库", "unit": "盒", "good_qty": Decimal("20"), "defect_qty": Decimal("0")},
+    ]
+    tr = lambda zh, en, it: zh if locale == "zh-CN" else en if locale == "en-US" else it
+    assert configured_blacklake_ask._production_fallback(question) == "production"
+    ans = configured_blacklake_ask._production_answer(sample_rows, question, tr, locale=locale)
+    assert ans is not None
+    for part in expected_parts:
+        assert part in ans, ans
+    if locale != "zh-CN":
+        assert not re.search(r"[\u4e00-\u9fff]", ans), ans
+
+    # Non-peak monthly total question keeps the existing total behavior.
+    total_q = "2026年11月产量多少" if locale == "zh-CN" else (
+        "What was the production in November 2026?" if locale == "en-US"
+        else "Qual è stata la produzione a novembre 2026?"
+    )
+    total_ans = configured_blacklake_ask._production_answer(sample_rows, total_q, tr, locale=locale)
+    assert "230" in total_ans and "40" in total_ans, total_ans
+

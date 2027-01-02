@@ -326,7 +326,7 @@ def daily_request(question: str) -> bool:
     bare = _QUOTED.sub(" ", question)
     stats = _daily_stats(question)
     return bool(stats and (_DAILY_PERIOD.search(bare) or _ASK_WHEN_EXTREME.search(bare)
-                           or re.search(r"giorno migliore", bare, re.I)
+                           or re.search(r"giorno migliore|\bil giorno con\b|\b(?:highest|max(?:imum)?|lowest|min(?:imum)?)\s+(?:daily\s+)?\w+\s+day\b", bare, re.I)
                            or ("mean" in stats and _DAY_SELECTION.search(bare))))
 
 

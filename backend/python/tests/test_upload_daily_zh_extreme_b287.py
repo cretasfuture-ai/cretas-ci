@@ -23,7 +23,9 @@ MAX_PLAN = daily_plan(stats=("max",))
     ("zh-CN", "每天总产量的最大值是多少？"),
     ("zh-CN", "每日总产量最高是多少？"),
     ("en-US", "What is the highest value of the total production per day?"),
+    ("en-US", "What was the highest production day?"),
     ("it-IT", "Qual è il valore massimo della produzione totale al giorno?"),
+    ("it-IT", "Qual è stato il giorno con la produzione più alta?"),
 ])
 async def test_daily_total_maximum_answers_416_10(monkeypatch, locale, question):
     events, done, freeform, planner = await post(monkeypatch, question, ROWS, locale=locale, plans=[MAX_PLAN])

@@ -311,6 +311,23 @@ class BatchTraceByCustomerDateToolContractTest {
     }
 
     @Test
+    @DisplayName("UT-BTCD-10: 跨年历史出货追溯 — 原话未写年份时将未来年份 ISO 回退上一年，显式写年份保留")
+    void resolveHistoricalDateRollsBackImplicitFutureYear() {
+        LocalDate today = LocalDate.of(2027, 1, 2);
+        assertEquals(LocalDate.of(2026, 9, 20),
+                BatchTraceByCustomerDateTool.resolveHistoricalDate(
+                        "2027-09-20", "9 月 20 日发给上海连锁餐饮的酱卤牛肉，是哪批原料做的？", today));
+        assertEquals(LocalDate.of(2027, 9, 20),
+                BatchTraceByCustomerDateTool.resolveHistoricalDate(
+                        "2027-09-20", "2027年9月20日发给上海连锁餐饮", today));
+        assertEquals(LocalDate.of(2027, 9, 20),
+                BatchTraceByCustomerDateTool.resolveHistoricalDate("2027-09-20", null, today));
+        assertEquals(LocalDate.of(2026, 9, 20),
+                BatchTraceByCustomerDateTool.resolveHistoricalDate(
+                        "9月20日", "9月20日发给上海连锁餐饮的酱卤牛肉是哪批原料做的", today));
+    }
+
+    @Test
     @DisplayName("UT-BTCD-02: doExecute — finds shipments on date + extracts batch numbers")
     @SuppressWarnings("unchecked")
     void findsShipmentsOnDate() throws Exception {

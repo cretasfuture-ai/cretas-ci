@@ -43,6 +43,20 @@ def test_factory_config_agent_and_shipment_stats_scopes_disambiguate():
     assert any("不修改销售统计口径配置" in lbl for lbl in labels)
 
 
+def test_batch_trace_by_customer_and_lineage_query_scopes_disambiguate():
+    from ai.matcher.decision import build_choice_messages
+
+    cust = _row("BATCH_TRACE_BY_CUSTOMER", "按客户日期追溯批次")
+    lin = _row("LINEAGE_QUERY", "批次溯源查询")
+    messages = build_choice_messages("9月20日发给上海连锁餐饮的酱卤牛肉是哪批原料做的", "sales_manager", [cust, lin])
+    prompt = "\n".join(m["content"] for m in messages)
+    assert "按客户名和出货日期反查生产批次" in prompt and "不需批次号" in prompt
+    assert "仅已知具体批次号" in prompt
+    cust_lbl, lin_lbl = _local_labels([cust, lin])
+    assert "按客户名和出货日期反查生产批次" in cust_lbl and "不需批次号" in cust_lbl
+    assert "仅已知具体批次号" in lin_lbl
+
+
 @pytest.mark.asyncio
 async def test_suspended_task_retained_in_decision_candidates_when_shortlist_drops_it(monkeypatch):
     visible = [

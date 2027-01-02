@@ -141,7 +141,8 @@
         "mergeDescription": "同一产品的几个计划并成一批做",
         "resources": "产线与设备",
         "resourcesDescription": "现在哪条线空着、哪台设备停着"
-      }
+      },
+      "aiAnalyzePrompt": "分析当前生产计划列表{{summary}}"
     },
     "title": "生产计划",
     "create": "+ 新建",
@@ -323,6 +324,13 @@
       "enterQuantity": "请输入有效的计划数量",
       "selectPlannedDate": "请选择计划日期",
       "selectDeadline": "请选择交货期限"
+    },
+    "customer": {
+      "title": "客户 *",
+      "linked": "已关联",
+      "unboundInline": "该产品未绑定客户，请在Web管理端设置",
+      "unboundAlert": "该产品未绑定客户，请在Web管理端产品设置中关联客户",
+      "selectProductFirst": "请先选择产品"
     }
   },
   "ai": {
@@ -434,6 +442,96 @@
     "workerOptimize": {
       "title": "人员优化",
       "description": "LinUCB 智能推荐"
+    },
+    "completionProbUi": {
+      "title": "完成概率分析",
+      "loading": "正在分析完成概率...",
+      "reload": "重新加载",
+      "loadPlansFailed": "获取调度计划失败",
+      "loadFailedRetry": "加载失败，请稍后重试",
+      "defaultScheduleName": "排程 {{id}}",
+      "onTimeProbability": "按时完成概率",
+      "simulationDescPrefix": "基于 ",
+      "simulationDescHighlight": "Monte Carlo 模拟 10,000 次",
+      "simulationDescSuffix": "考虑效率波动、人员变动、设备状态等因素",
+      "simulationsLabel": "模拟次数",
+      "simulationsValue": "10,000 次",
+      "confidenceIntervalLabel": "置信区间",
+      "lowerBoundLabel": "概率下限",
+      "upperBoundLabel": "概率上限",
+      "stats": {
+        "high": "高概率(>80%)",
+        "medium": "中等(60-80%)",
+        "low": "需关注(<60%)"
+      },
+      "risk": {
+        "countTitle": "{{count}} 个批次存在风险",
+        "description": "{{names}} 完成概率偏低，建议增派人员或调整优先级。",
+        "listSeparator": "、",
+        "viewSuggestions": "查看优化建议"
+      },
+      "batchesTitle": "各批次完成概率",
+      "emptySchedules": "暂无排程数据",
+      "batchMeta": "交期: {{deadline}} | 剩余 {{remaining}}",
+      "factorsTitle": "影响因素分析",
+      "factors": {
+        "workerEfficiency": "人员效率",
+        "equipmentStatus": "设备可用率",
+        "materialAvailability": "原料匹配度",
+        "timeBuffer": "时间缓冲"
+      },
+      "ratings": {
+        "excellent": "优秀",
+        "good": "良好",
+        "normal": "正常",
+        "insufficient": "不足",
+        "low": "偏低",
+        "ample": "充足",
+        "moderate": "适中",
+        "tight": "紧张"
+      },
+      "insights": {
+        "title": "AI 分析洞察",
+        "noTodayPlans": "暂无今日排程计划，无法进行概率分析",
+        "noScheduleData": "暂无排程数据，无法进行概率分析",
+        "riskBatchWarning": "⚠️ {{count}} 个批次存在风险，建议优先关注",
+        "onTrack": "当前排程运行正常，预计可按时完成"
+      },
+      "simulationParamsTitle": "模拟参数说明"
+    },
+    "probabilityDetail": {
+      "title": "完成概率详情",
+      "subtitle": "Monte Carlo 模拟 + 多因素分析",
+      "loadFailed": "加载失败",
+      "loadingData": "正在加载数据...",
+      "calculating": "正在计算概率...",
+      "reload": "重新加载",
+      "selectPlan": "选择计划",
+      "scheduleProbabilities": "排程概率",
+      "countBadge": "{{count}} 个",
+      "defaultScheduleName": "排程 {{id}}",
+      "riskLabel": "风险: {{level}}",
+      "risk": {
+        "low": "低风险",
+        "medium": "中等风险",
+        "high": "高风险",
+        "unknown": "未知"
+      },
+      "completionProbability": "完成概率",
+      "confidenceInterval": "置信区间",
+      "confidenceInterval95": "95% 置信区间",
+      "simulationInfo": "基于 10,000 次 Monte Carlo 模拟，置信水平 95%",
+      "influencingFactors": "影响因素",
+      "factors": {
+        "workerEfficiency": "人员效率",
+        "equipmentStatus": "设备状态",
+        "materialAvailability": "物料可用性",
+        "timeBuffer": "时间缓冲"
+      },
+      "optimizationSuggestions": "优化建议",
+      "llmAnalysisTitle": "AI 深度分析",
+      "emptyTitle": "暂无概率数据",
+      "emptySubtitle": "请选择一个有排程的计划"
     }
   },
   "personnel": {
@@ -633,7 +731,14 @@
       },
       "emptySlot": "空缺",
       "noTasks": "暂无任务",
-      "warning": "警告信息"
+      "warning": "警告信息",
+      "unassignedWorkshop": "未分配车间",
+      "defaultLineName": "产线{{index}}",
+      "sessionExpiredTitle": "登录已过期",
+      "sessionExpiredMessage": "请重新登录",
+      "loadFailedTitle": "加载失败",
+      "networkError": "网络错误",
+      "workerCount": "{{count}}人"
     }
   },
   "planDetail": {
@@ -942,13 +1047,23 @@
       "forceInsertReason": "强制插单原因:",
       "submitTime": "提交时间:",
       "deadline": "交期:",
-      "pendingApproval": "待审批"
+      "pendingApproval": "待审批",
+      "workflowProcessing": "审批流程处理中"
     },
     "priority": {
       "normal": "普通",
       "urgent": "紧急",
       "critical": "加急"
-    }
+    },
+    "loadNetworkFailed": "加载失败，请检查网络连接",
+    "notYourNode": "这张插单当前不在你的审批节点上",
+    "approveFailed": "审批失败",
+    "approveRetry": "审批失败，请重试",
+    "rejectFailed": "拒绝失败",
+    "rejectRetry": "拒绝失败，请重试",
+    "ok": "确定",
+    "workflowAlertTitle": "这张插单走审批流程",
+    "workflowAlertMessage": "它由审批流程里指定的审批人处理，当前还没轮到你（或你不是审批人）。轮到你时会出现在「我的待办」里。"
   },
   "batchWorkers": {
     "title": "人员分配",
@@ -1138,7 +1253,27 @@
     "performanceMetrics": "绩效指标",
     "recentTasks": "近期任务",
     "transfer": "调动",
-    "disable": "停用"
+    "disable": "停用",
+    "unknown": "未知",
+    "unknownSkill": "未知技能",
+    "unassigned": "未分配",
+    "defaultPosition": "员工",
+    "notSet": "未设置",
+    "tenureYearsMonths": "{{years}}年{{months}}个月",
+    "tenureMonths": "{{months}}个月",
+    "metrics": {
+      "efficiency": "工作效率",
+      "attendance": "出勤率",
+      "quality": "质量评分",
+      "collaboration": "协作评分"
+    },
+    "errors": {
+      "loadFailed": "读取员工信息失败",
+      "invalidId": "员工编号无效",
+      "notFound": "未找到该员工信息",
+      "noPerformancePermission": "无权读取员工绩效",
+      "loadPerformanceFailed": "读取员工绩效失败"
+    }
   },
   "personnelTransferScreen": {
     "title": "人员调动",
@@ -1191,7 +1326,11 @@
       "selectWorkers": "请选择要调动的员工",
       "selectReason": "请选择调动原因",
       "enterCustomReason": "请填写具体原因"
-    }
+    },
+    "defaultAvatar": "员",
+    "submitFailed": "提交调动申请失败",
+    "submitNetworkError": "提交调动申请失败，请检查网络后重试",
+    "workshopCapacity": "{{current}}/{{max}}人 · {{percent}}%"
   },
   "schedulingSettings": {
     "title": "排产设置",
@@ -1274,7 +1413,10 @@
     "moreMembers": "更多成员",
     "more": "更多",
     "idlePersonnel": "空闲人员",
-    "transferable": "可调动"
+    "transferable": "可调动",
+    "unknown": "未知",
+    "defaultPosition": "员工",
+    "unassigned": "未分配"
   },
   "error": {
     "loadFailed": "加载失败，请检查网络",
@@ -1309,6 +1451,94 @@
     },
     "copyLastWeekTitle": "复制上周排班",
     "copyLastWeekMessage": "确定要将上周的排班复制到本周吗？",
-    "copyLastWeekSuccess": "已成功复制上周排班"
+    "copyLastWeekSuccess": "已成功复制上周排班",
+    "defaultAvatar": "员",
+    "weekDays": {
+      "monday": "一",
+      "tuesday": "二",
+      "wednesday": "三",
+      "thursday": "四",
+      "friday": "五",
+      "saturday": "六",
+      "sunday": "日"
+    },
+    "weekdaysFull": {
+      "saturday": "周六"
+    },
+    "cellStatus": {
+      "overtime": "加班",
+      "pending": "待审"
+    },
+    "todaySchedule": "今日排班 ({{date}} {{weekday}})",
+    "workshopTitle": "{{workshop}}车间",
+    "workerCount": "{{count}}人",
+    "actions": {
+      "copyLastWeek": "复制上周",
+      "aiSchedule": "AI 智能排班"
+    }
+  },
+  "planGantt": {
+    "title": "甘特图视图",
+    "defaultTaskName": "生产任务",
+    "loadFailedTitle": "加载失败",
+    "loadFailedMessage": "排产数据加载失败，请下拉刷新或稍后重试。",
+    "emptyTitle": "暂无真实排产",
+    "emptyText": "当前日期没有产线排程数据，请确认排产计划后刷新。",
+    "lineColumn": "产线",
+    "viewMode": {
+      "hour": "时",
+      "day": "日"
+    },
+    "legend": {
+      "inProgress": "进行中",
+      "pending": "待开始",
+      "completed": "已完成",
+      "delayed": "延迟"
+    },
+    "footer": {
+      "plannedTasks": "计划任务",
+      "inProgress": "进行中",
+      "delayed": "延迟",
+      "overallProgress": "整体进度"
+    }
+  },
+  "urgentInsertStats": {
+    "title": "插单统计",
+    "loadFailed": "加载统计数据失败",
+    "sessionExpired": "登录已过期，请重新登录",
+    "emptyTitle": "暂无插单统计数据",
+    "emptySubtitle": "下拉刷新重试",
+    "status": {
+      "success": "成功",
+      "failed": "失败",
+      "pending": "待处理"
+    },
+    "overview": {
+      "totalInserts": "总插单次数",
+      "successRate": "成功率",
+      "avgImpactScore": "平均影响评分",
+      "forcedInsertRate": "强制插单比例"
+    },
+    "sections": {
+      "byPeriod": "按时段分布",
+      "byProductType": "按产品类型分布",
+      "recentTrend": "最近7天趋势",
+      "recentRecords": "最近插单记录"
+    },
+    "period": {
+      "dayShift": "早班",
+      "nightShift": "晚班"
+    },
+    "countTimes": "{{count}} 次",
+    "legend": {
+      "total": "总数",
+      "success": "成功"
+    },
+    "forcedBadge": "强制",
+    "summary": {
+      "success": "成功插单",
+      "failed": "失败插单",
+      "forced": "强制插单"
+    }
   }
 }

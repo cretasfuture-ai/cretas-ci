@@ -147,7 +147,8 @@
         "mergeDescription": "Riunisci in un lotto i piani per lo stesso prodotto",
         "resources": "Linee e attrezzature",
         "resourcesDescription": "Vedi quali linee sono libere e quali macchine sono ferme"
-      }
+      },
+      "aiAnalyzePrompt": "Analizza l'elenco attuale dei piani di produzione{{summary}}"
     },
     "title": "Piani di produzione",
     "create": "+ Creare piano",
@@ -335,6 +336,13 @@
       "enterQuantity": "Inserire una quantità pianificata valida",
       "selectPlannedDate": "Selezionare la data del piano",
       "selectDeadline": "Selezionare la scadenza di consegna"
+    },
+    "customer": {
+      "title": "Cliente *",
+      "linked": "Associato",
+      "unboundInline": "Nessun cliente associato a questo prodotto; configuralo in Web Admin",
+      "unboundAlert": "Questo prodotto non è associato a un cliente. Associalo nelle impostazioni prodotto di Web Admin.",
+      "selectProductFirst": "Seleziona prima un prodotto"
     }
   },
   "ai": {
@@ -458,6 +466,96 @@
     "workerOptimize": {
       "title": "Ottimizzazione del personale",
       "description": "Raccomandazioni LinUCB"
+    },
+    "completionProbUi": {
+      "title": "Probabilità di completamento",
+      "loading": "Analisi probabilità di completamento...",
+      "reload": "Ricarica",
+      "loadPlansFailed": "Impossibile caricare i piani di schedulazione",
+      "loadFailedRetry": "Caricamento non riuscito. Riprova più tardi.",
+      "defaultScheduleName": "Pianificazione {{id}}",
+      "onTimeProbability": "Probabilità di completamento puntuale",
+      "simulationDescPrefix": "Basato su ",
+      "simulationDescHighlight": "10.000 simulazioni Monte Carlo",
+      "simulationDescSuffix": "considerando variazioni di efficienza, personale e stato delle attrezzature",
+      "simulationsLabel": "Simulazioni",
+      "simulationsValue": "10.000 esecuzioni",
+      "confidenceIntervalLabel": "Intervallo di confidenza",
+      "lowerBoundLabel": "Limite inferiore",
+      "upperBoundLabel": "Limite superiore",
+      "stats": {
+        "high": "Alta (>80%)",
+        "medium": "Media (60-80%)",
+        "low": "Attenzione (<60%)"
+      },
+      "risk": {
+        "countTitle": "{{count}} lotti a rischio",
+        "description": "{{names}} hanno una bassa probabilità di completamento. Valuta di aggiungere personale o regolare la priorità.",
+        "listSeparator": ", ",
+        "viewSuggestions": "Vedi suggerimenti"
+      },
+      "batchesTitle": "Probabilità per lotto",
+      "emptySchedules": "Nessun dato di pianificazione",
+      "batchMeta": "Scadenza: {{deadline}} | Rimanenti {{remaining}}",
+      "factorsTitle": "Fattori influenti",
+      "factors": {
+        "workerEfficiency": "Efficienza personale",
+        "equipmentStatus": "Disponibilità attrezzature",
+        "materialAvailability": "Disponibilità materiali",
+        "timeBuffer": "Margine temporale"
+      },
+      "ratings": {
+        "excellent": "Eccellente",
+        "good": "Buono",
+        "normal": "Normale",
+        "insufficient": "Insufficiente",
+        "low": "Basso",
+        "ample": "Ampio",
+        "moderate": "Moderato",
+        "tight": "Ridotto"
+      },
+      "insights": {
+        "title": "Analisi AI",
+        "noTodayPlans": "Nessun piano per oggi; analisi di probabilità non disponibile",
+        "noScheduleData": "Nessun dato di pianificazione per l'analisi di probabilità",
+        "riskBatchWarning": "⚠️ {{count}} lotti sono a rischio; dare priorità",
+        "onTrack": "Le pianificazioni attuali procedono regolarmente verso il completamento puntuale"
+      },
+      "simulationParamsTitle": "Parametri di simulazione"
+    },
+    "probabilityDetail": {
+      "title": "Dettagli probabilità",
+      "subtitle": "Simulazione Monte Carlo + Analisi multifattore",
+      "loadFailed": "Caricamento non riuscito",
+      "loadingData": "Caricamento dati...",
+      "calculating": "Calcolo probabilità...",
+      "reload": "Ricarica",
+      "selectPlan": "Seleziona piano",
+      "scheduleProbabilities": "Probabilità pianificazioni",
+      "countBadge": "{{count}}",
+      "defaultScheduleName": "Pianificazione {{id}}",
+      "riskLabel": "Rischio: {{level}}",
+      "risk": {
+        "low": "Rischio basso",
+        "medium": "Rischio medio",
+        "high": "Rischio alto",
+        "unknown": "Sconosciuto"
+      },
+      "completionProbability": "Probabilità di completamento",
+      "confidenceInterval": "Intervallo di confidenza",
+      "confidenceInterval95": "Intervallo di confidenza 95%",
+      "simulationInfo": "Basato su 10.000 simulazioni Monte Carlo con confidenza 95%",
+      "influencingFactors": "Fattori influenti",
+      "factors": {
+        "workerEfficiency": "Efficienza personale",
+        "equipmentStatus": "Stato attrezzature",
+        "materialAvailability": "Disponibilità materiali",
+        "timeBuffer": "Margine temporale"
+      },
+      "optimizationSuggestions": "Suggerimenti di ottimizzazione",
+      "llmAnalysisTitle": "Analisi approfondita AI",
+      "emptyTitle": "Nessun dato di probabilità",
+      "emptySubtitle": "Seleziona un piano con pianificazioni"
     }
   },
   "personnel": {
@@ -659,7 +757,14 @@
       },
       "emptySlot": "Posti vacanti",
       "noTasks": "Nessuna attività",
-      "warning": "Attenzione"
+      "warning": "Attenzione",
+      "unassignedWorkshop": "Reparto non assegnato",
+      "defaultLineName": "Linea {{index}}",
+      "sessionExpiredTitle": "Sessione scaduta",
+      "sessionExpiredMessage": "Accedi nuovamente",
+      "loadFailedTitle": "Caricamento non riuscito",
+      "networkError": "Errore di rete",
+      "workerCount": "{{count}} operatori"
     }
   },
   "planDetail": {
@@ -974,13 +1079,23 @@
       "forceInsertReason": "Motivo dell’inserimento forzato:",
       "submitTime": "Data di invio:",
       "deadline": "Scadenza di consegna:",
-      "pendingApproval": "Da approvare"
+      "pendingApproval": "Da approvare",
+      "workflowProcessing": "In approvazione nel flusso"
     },
     "priority": {
       "normal": "Standard",
       "urgent": "Urgente",
       "critical": "Massima urgenza"
-    }
+    },
+    "loadNetworkFailed": "Caricamento non riuscito. Controlla la connessione di rete.",
+    "notYourNode": "Questo inserimento urgente non è attualmente al tuo nodo di approvazione.",
+    "approveFailed": "Approvazione non riuscita",
+    "approveRetry": "Approvazione non riuscita. Riprova.",
+    "rejectFailed": "Rifiuto non riuscito",
+    "rejectRetry": "Rifiuto non riuscito. Riprova.",
+    "ok": "OK",
+    "workflowAlertTitle": "Flusso di approvazione in corso",
+    "workflowAlertMessage": "Questo inserimento urgente è gestito dagli approvatori del flusso e non è ancora assegnato a te. Comparirà in Le mie attività quando sarà il tuo turno."
   },
   "batchWorkers": {
     "title": "Assegnazione del personale",
@@ -1176,7 +1291,27 @@
     "performanceMetrics": "Indicatori di prestazione",
     "recentTasks": "Attività recenti",
     "transfer": "Trasferire",
-    "disable": "Disattivare"
+    "disable": "Disattivare",
+    "unknown": "Sconosciuto",
+    "unknownSkill": "Competenza sconosciuta",
+    "unassigned": "Non assegnato",
+    "defaultPosition": "Operatore",
+    "notSet": "Non impostato",
+    "tenureYearsMonths": "{{years}} anni {{months}} mesi",
+    "tenureMonths": "{{months}} mesi",
+    "metrics": {
+      "efficiency": "Efficienza lavorativa",
+      "attendance": "Tasso di presenza",
+      "quality": "Punteggio qualità",
+      "collaboration": "Punteggio collaborazione"
+    },
+    "errors": {
+      "loadFailed": "Impossibile leggere i dati del dipendente",
+      "invalidId": "ID dipendente non valido",
+      "notFound": "Dipendente non trovato",
+      "noPerformancePermission": "Permesso negato per le prestazioni del dipendente",
+      "loadPerformanceFailed": "Impossibile leggere le prestazioni del dipendente"
+    }
   },
   "personnelTransferScreen": {
     "title": "Trasferimento del personale",
@@ -1233,7 +1368,11 @@
       "selectWorkers": "Selezionare i lavoratori da trasferire",
       "selectReason": "Selezionare il motivo del trasferimento",
       "enterCustomReason": "Inserire un motivo specifico"
-    }
+    },
+    "defaultAvatar": "O",
+    "submitFailed": "Invio richiesta di trasferimento non riuscito",
+    "submitNetworkError": "Invio richiesta di trasferimento non riuscito. Controlla la rete e riprova.",
+    "workshopCapacity": "{{current}}/{{max}} · {{percent}}%"
   },
   "schedulingSettings": {
     "title": "Impostazioni di pianificazione",
@@ -1318,7 +1457,10 @@
     "moreMembers": "Più membri",
     "more": "Altro",
     "idlePersonnel": "Personale disponibile",
-    "transferable": "Trasferibile"
+    "transferable": "Trasferibile",
+    "unknown": "Sconosciuto",
+    "defaultPosition": "Operatore",
+    "unassigned": "Non assegnato"
   },
   "error": {
     "loadFailed": "Caricamento non riuscito. Controllare la rete.",
@@ -1353,6 +1495,94 @@
     },
     "copyLastWeekTitle": "Copiare i turni",
     "copyLastWeekMessage": "Copiare i turni della settimana scorsa in questa settimana?",
-    "copyLastWeekSuccess": "Turni della settimana scorsa copiati"
+    "copyLastWeekSuccess": "Turni della settimana scorsa copiati",
+    "defaultAvatar": "O",
+    "weekDays": {
+      "monday": "Lun",
+      "tuesday": "Mar",
+      "wednesday": "Mer",
+      "thursday": "Gio",
+      "friday": "Ven",
+      "saturday": "Sab",
+      "sunday": "Dom"
+    },
+    "weekdaysFull": {
+      "saturday": "Sab"
+    },
+    "cellStatus": {
+      "overtime": "Str.",
+      "pending": "In attesa"
+    },
+    "todaySchedule": "Turni di oggi ({{date}} {{weekday}})",
+    "workshopTitle": "Reparto {{workshop}}",
+    "workerCount": "{{count}} operatori",
+    "actions": {
+      "copyLastWeek": "Copia sett. scorsa",
+      "aiSchedule": "Pianificazione AI"
+    }
+  },
+  "planGantt": {
+    "title": "Vista Gantt",
+    "defaultTaskName": "Attività di produzione",
+    "loadFailedTitle": "Caricamento non riuscito",
+    "loadFailedMessage": "Impossibile caricare i dati di pianificazione. Trascina per aggiornare o riprova più tardi.",
+    "emptyTitle": "Nessuna pianificazione disponibile",
+    "emptyText": "Nessuna pianificazione di linea per questa data. Conferma i piani e aggiorna.",
+    "lineColumn": "Linea",
+    "viewMode": {
+      "hour": "Ora",
+      "day": "Giorno"
+    },
+    "legend": {
+      "inProgress": "In corso",
+      "pending": "In attesa",
+      "completed": "Completato",
+      "delayed": "In ritardo"
+    },
+    "footer": {
+      "plannedTasks": "Attività pianificate",
+      "inProgress": "In corso",
+      "delayed": "In ritardo",
+      "overallProgress": "Avanzamento totale"
+    }
+  },
+  "urgentInsertStats": {
+    "title": "Statistiche inserimenti urgenti",
+    "loadFailed": "Impossibile caricare le statistiche",
+    "sessionExpired": "Sessione scaduta. Accedi nuovamente.",
+    "emptyTitle": "Nessuna statistica sugli inserimenti urgenti",
+    "emptySubtitle": "Trascina per aggiornare",
+    "status": {
+      "success": "Riuscito",
+      "failed": "Fallito",
+      "pending": "In attesa"
+    },
+    "overview": {
+      "totalInserts": "Inserimenti totali",
+      "successRate": "Tasso di successo",
+      "avgImpactScore": "Impatto medio",
+      "forcedInsertRate": "Quota inserimenti forzati"
+    },
+    "sections": {
+      "byPeriod": "Per turno",
+      "byProductType": "Per tipo di prodotto",
+      "recentTrend": "Andamento ultimi 7 giorni",
+      "recentRecords": "Inserimenti recenti"
+    },
+    "period": {
+      "dayShift": "Turno mattutino",
+      "nightShift": "Turno notturno"
+    },
+    "countTimes": "{{count}}",
+    "legend": {
+      "total": "Totale",
+      "success": "Riusciti"
+    },
+    "forcedBadge": "Forzato",
+    "summary": {
+      "success": "Inserimenti riusciti",
+      "failed": "Inserimenti falliti",
+      "forced": "Inserimenti forzati"
+    }
   }
 }

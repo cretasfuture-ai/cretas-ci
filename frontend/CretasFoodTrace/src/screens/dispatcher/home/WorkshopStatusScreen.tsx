@@ -126,7 +126,7 @@ export default function WorkshopStatusScreen() {
 
         lines.forEach((line: any) => {
           const workshopId = line.workshopId || 'default';
-          const workshopName = line.workshopName || '未分配车间';
+          const workshopName = line.workshopName || t('workshop.status.unassignedWorkshop');
 
           if (!workshopMap.has(workshopId)) {
             // 根据车间名称判断类型
@@ -167,7 +167,7 @@ export default function WorkshopStatusScreen() {
           // 添加设备信息
           workshop.equipment.push({
             id: line.id || String(workshop.equipment.length + 1),
-            name: line.name || `产线${workshop.equipment.length + 1}`,
+            name: line.name || t('workshop.status.defaultLineName', { index: workshop.equipment.length + 1 }),
             status: line.status === 'active' ? 'running' : line.status === 'maintenance' ? 'maintenance' : 'idle',
           });
         });
@@ -178,13 +178,13 @@ export default function WorkshopStatusScreen() {
       console.error('加载车间状态失败:', error);
       if (isAxiosError(error)) {
         if (error.response?.status === 401) {
-          Alert.alert('登录已过期', '请重新登录');
+          Alert.alert(t('workshop.status.sessionExpiredTitle'), t('workshop.status.sessionExpiredMessage'));
         } else {
-          Alert.alert('加载失败', error.response?.data?.message || '网络错误');
+          Alert.alert(t('workshop.status.loadFailedTitle'), error.response?.data?.message || t('workshop.status.networkError'));
         }
       }
     }
-  }, []);
+  }, [t]);
 
   // 初始加载
   useEffect(() => {
@@ -292,7 +292,7 @@ export default function WorkshopStatusScreen() {
         </Text>
       </View>
       <View style={styles.taskGroupBottom}>
-        <Text style={styles.taskGroupWorkers}>{group.workerCount}人</Text>
+        <Text style={styles.taskGroupWorkers}>{t('workshop.status.workerCount', { count: group.workerCount })}</Text>
         <View style={styles.progressBarSmall}>
           <View
             style={[
@@ -478,7 +478,7 @@ export default function WorkshopStatusScreen() {
         {/* 人员在岗 */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>
-            {t('workshop.status.sections.personnelOnDuty')} ({workshop.workers.length}人 / {t('workshop.status.personnel.capacity')}{workshop.capacity}人)
+            {t('workshop.status.sections.personnelOnDuty')} ({t('workshop.status.workerCount', { count: workshop.workers.length })} / {t('workshop.status.personnel.capacity')}{t('workshop.status.workerCount', { count: workshop.capacity })})
             {workshop.temporaryCount > 0 && (
               <Text style={{ color: DISPATCHER_THEME.warning, fontSize: 11 }}>
                 {' '}{t('workshop.status.personnel.temporaryWorkers', { count: workshop.temporaryCount })}

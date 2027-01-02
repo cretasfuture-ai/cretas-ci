@@ -38,8 +38,9 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: { personnelId: '42' } }),
   CommonActions: { navigate: jest.fn() },
 }));
+const stableT = (key: string) => key;
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: stableT }),
 }));
 
 describe('PersonnelDetailScreenPerformance', () => {
@@ -75,7 +76,7 @@ describe('PersonnelDetailScreenPerformance', () => {
     await waitFor(() => expect(hrApiClient.getEmployeePerformance).toHaveBeenCalledWith(42, { factoryId: 'F006' }));
 
     expect(view.getByText('真实员工')).toBeTruthy();
-    expect(view.getAllByText('未知').length).toBeGreaterThan(0);
+    expect(view.getAllByText('personnelDetailScreen.unknown').length).toBeGreaterThan(0);
     expect(view.queryByText('95%')).toBeNull();
     expect(view.queryByText('90%')).toBeNull();
     expect(view.queryByText('85%')).toBeNull();
@@ -91,7 +92,7 @@ describe('PersonnelDetailScreenPerformance', () => {
     const view = render(<PersonnelDetailScreen />);
     await waitFor(() => expect(view.getByText('真实员工')).toBeTruthy());
     expect(view.getByText('performance unavailable')).toBeTruthy();
-    expect(view.getAllByText('未知').length).toBeGreaterThan(0);
+    expect(view.getAllByText('personnelDetailScreen.unknown').length).toBeGreaterThan(0);
   });
 
   it('does not issue an HR performance GET without canonical HR read and keeps the detail profile', async () => {
@@ -104,14 +105,14 @@ describe('PersonnelDetailScreenPerformance', () => {
     const view = render(<PersonnelDetailScreen />);
     await waitFor(() => expect(view.getByText('真实员工')).toBeTruthy());
     expect(hrApiClient.getEmployeePerformance).not.toHaveBeenCalled();
-    expect(view.getByText('无权读取员工绩效')).toBeTruthy();
-    expect(view.getAllByText('未知').length).toBeGreaterThan(0);
+    expect(view.getByText('personnelDetailScreen.errors.noPerformancePermission')).toBeTruthy();
+    expect(view.getAllByText('personnelDetailScreen.unknown').length).toBeGreaterThan(0);
   });
 
   it('does not fabricate a profile when the personnel detail read fails', async () => {
     (schedulingApiClient.getEmployeeDetail as jest.Mock).mockResolvedValue({ success: false, message: '404 denied' });
     const view = render(<PersonnelDetailScreen />);
-    await waitFor(() => expect(view.getByText('未找到该员工信息')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('personnelDetailScreen.errors.notFound')).toBeTruthy());
     expect(view.queryByText('王五行')).toBeNull();
     expect(hrApiClient.getEmployeePerformance).not.toHaveBeenCalled();
   });

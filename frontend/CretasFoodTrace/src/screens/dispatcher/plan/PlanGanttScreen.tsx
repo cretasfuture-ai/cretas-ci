@@ -26,6 +26,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { DISPATCHER_THEME, LineSchedule } from '../../../types/dispatcher';
 import { schedulingApiClient, ProductionLine } from '../../../services/api/schedulingApiClient';
 import { isAxiosError } from 'axios';
@@ -64,15 +65,6 @@ const transformToGanttLine = (line: ProductionLine): GanttProductionLine => {
   };
 };
 
-// Fallback data when API fails or returns empty results
-const fallbackProductionLines: GanttProductionLine[] = [
-  { id: 'L1', name: '切片A线', status: 'running', capacity: 100, workshopId: 'W1', workshopName: '切片车间' },
-  { id: 'L2', name: '切片B线', status: 'running', capacity: 80, workshopId: 'W1', workshopName: '切片车间' },
-  { id: 'L3', name: '包装A线', status: 'running', capacity: 120, workshopId: 'W2', workshopName: '包装车间' },
-  { id: 'L4', name: '包装B线', status: 'idle', capacity: 100, workshopId: 'W2', workshopName: '包装车间' },
-  { id: 'L5', name: '速冻线', status: 'maintenance', capacity: 200, workshopId: 'W3', workshopName: '速冻车间' },
-];
-
 interface GanttTask {
   id: string;
   lineId: string;
@@ -84,20 +76,11 @@ interface GanttTask {
   color: string;
 }
 
-// Fallback tasks when API fails or returns empty results
-const fallbackTasks: GanttTask[] = [
-  { id: '1', lineId: 'L1', name: '带鱼片 100kg', startHour: 8, duration: 4, progress: 75, status: 'in_progress', color: '#722ed1' },
-  { id: '2', lineId: 'L1', name: '黄鱼片 80kg', startHour: 13, duration: 3, progress: 0, status: 'pending', color: '#1890ff' },
-  { id: '3', lineId: 'L2', name: '鱿鱼圈 60kg', startHour: 9, duration: 5, progress: 40, status: 'in_progress', color: '#52c41a' },
-  { id: '4', lineId: 'L3', name: '虾仁包装 120kg', startHour: 7, duration: 6, progress: 100, status: 'completed', color: '#13c2c2' },
-  { id: '5', lineId: 'L3', name: '带鱼片包装', startHour: 14, duration: 4, progress: 20, status: 'delayed', color: '#ff4d4f' },
-  { id: '6', lineId: 'L4', name: '黄鱼片包装', startHour: 10, duration: 3, progress: 0, status: 'pending', color: '#fa8c16' },
-];
-
 // 颜色列表用于任务显示
 const taskColors = ['#722ed1', '#1890ff', '#52c41a', '#13c2c2', '#fa8c16', '#eb2f96'];
 
 export default function PlanGanttScreen() {
+  const { t } = useTranslation('dispatcher');
   const navigation = useNavigation<any>();
   const scrollViewRef = useRef<ScrollView>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -196,7 +179,7 @@ export default function PlanGanttScreen() {
               ganttTasks.push({
                 id: taskId,
                 lineId: schedule.productionLineId || 'L1',
-                name: `${schedule.productTypeName ?? plan.productTypeName ?? '生产任务'} ${schedule.plannedQuantity ?? 0}kg`,
+                name: `${schedule.productTypeName ?? plan.productTypeName ?? t('planGantt.defaultTaskName')} ${schedule.plannedQuantity ?? 0}kg`,
                 startHour: startHour,
                 duration: Math.max(1, durationHours),
                 progress,
@@ -220,7 +203,7 @@ export default function PlanGanttScreen() {
       }
     } catch (error) {
       console.error('Failed to load Gantt data:', error);
-      setErrorMessage('排产数据加载失败，请下拉刷新或稍后重试。');
+      setErrorMessage(t('planGantt.loadFailedMessage'));
       if (isAxiosError(error)) {
         if (error.response?.status === 401) {
           console.error('认证过期，请重新登录');
@@ -232,7 +215,7 @@ export default function PlanGanttScreen() {
     } finally {
       setLoading(false);
     }
-  }, [currentDate]);
+  }, [currentDate, t]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -361,7 +344,7 @@ export default function PlanGanttScreen() {
           <MaterialCommunityIcons name="chevron-left" size={28} color="#fff" />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>甘特图视图</Text>
+        <Text style={styles.headerTitle}>{t('planGantt.title')}</Text>
 
         <TouchableOpacity style={styles.headerAction}>
           <MaterialCommunityIcons name="fullscreen" size={24} color="#fff" />
@@ -387,13 +370,13 @@ export default function PlanGanttScreen() {
             style={[styles.viewModeBtn, viewMode === 'hour' && styles.viewModeBtnActive]}
             onPress={() => setViewMode('hour')}
           >
-            <Text style={[styles.viewModeBtnText, viewMode === 'hour' && styles.viewModeBtnTextActive]}>时</Text>
+            <Text style={[styles.viewModeBtnText, viewMode === 'hour' && styles.viewModeBtnTextActive]}>{t('planGantt.viewMode.hour')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.viewModeBtn, viewMode === 'day' && styles.viewModeBtnActive]}
             onPress={() => setViewMode('day')}
           >
-            <Text style={[styles.viewModeBtnText, viewMode === 'day' && styles.viewModeBtnTextActive]}>日</Text>
+            <Text style={[styles.viewModeBtnText, viewMode === 'day' && styles.viewModeBtnTextActive]}>{t('planGantt.viewMode.day')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -402,26 +385,26 @@ export default function PlanGanttScreen() {
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#52c41a' }]} />
-          <Text style={styles.legendText}>进行中</Text>
+          <Text style={styles.legendText}>{t('planGantt.legend.inProgress')}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#1890ff' }]} />
-          <Text style={styles.legendText}>待开始</Text>
+          <Text style={styles.legendText}>{t('planGantt.legend.pending')}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#13c2c2' }]} />
-          <Text style={styles.legendText}>已完成</Text>
+          <Text style={styles.legendText}>{t('planGantt.legend.completed')}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: '#ff4d4f' }]} />
-          <Text style={styles.legendText}>延迟</Text>
+          <Text style={styles.legendText}>{t('planGantt.legend.delayed')}</Text>
         </View>
       </View>
 
       {errorMessage && (
         <View style={styles.emptyState} testID="plan-gantt-error">
           <MaterialCommunityIcons name="alert-circle-outline" size={28} color="#ff4d4f" />
-          <Text style={styles.emptyStateTitle}>加载失败</Text>
+          <Text style={styles.emptyStateTitle}>{t('planGantt.loadFailedTitle')}</Text>
           <Text style={styles.emptyStateText}>{errorMessage}</Text>
         </View>
       )}
@@ -429,8 +412,8 @@ export default function PlanGanttScreen() {
       {!loading && !errorMessage && productionLines.length === 0 && (
         <View style={styles.emptyState} testID="plan-gantt-empty">
           <MaterialCommunityIcons name="calendar-blank-outline" size={28} color={DISPATCHER_THEME.primary} />
-          <Text style={styles.emptyStateTitle}>暂无真实排产</Text>
-          <Text style={styles.emptyStateText}>当前日期没有产线排程数据，请确认排产计划后刷新。</Text>
+          <Text style={styles.emptyStateTitle}>{t('planGantt.emptyTitle')}</Text>
+          <Text style={styles.emptyStateText}>{t('planGantt.emptyText')}</Text>
         </View>
       )}
 
@@ -439,7 +422,7 @@ export default function PlanGanttScreen() {
         {/* Fixed Line Names Column */}
         <View style={styles.lineNamesColumn}>
           <View style={[styles.cornerCell, { height: HEADER_HEIGHT }]}>
-            <Text style={styles.cornerCellText}>产线</Text>
+            <Text style={styles.cornerCellText}>{t('planGantt.lineColumn')}</Text>
           </View>
           {productionLines.map(line => (
             <View key={line.id} style={[styles.lineNameCellFixed, { height: ROW_HEIGHT }]}>
@@ -492,25 +475,25 @@ export default function PlanGanttScreen() {
       <View style={styles.footer}>
         <View style={styles.footerItem}>
           <Text style={styles.footerValue}>{taskStats.total}</Text>
-          <Text style={styles.footerLabel}>计划任务</Text>
+          <Text style={styles.footerLabel}>{t('planGantt.footer.plannedTasks')}</Text>
         </View>
         <View style={styles.footerItem}>
           <Text style={[styles.footerValue, { color: '#52c41a' }]}>
             {taskStats.inProgress}
           </Text>
-          <Text style={styles.footerLabel}>进行中</Text>
+          <Text style={styles.footerLabel}>{t('planGantt.footer.inProgress')}</Text>
         </View>
         <View style={styles.footerItem}>
           <Text style={[styles.footerValue, { color: '#ff4d4f' }]}>
             {taskStats.delayed}
           </Text>
-          <Text style={styles.footerLabel}>延迟</Text>
+          <Text style={styles.footerLabel}>{t('planGantt.footer.delayed')}</Text>
         </View>
         <View style={styles.footerItem}>
           <Text style={styles.footerValue}>
             {taskStats.avgProgress}%
           </Text>
-          <Text style={styles.footerLabel}>整体进度</Text>
+          <Text style={styles.footerLabel}>{t('planGantt.footer.overallProgress')}</Text>
         </View>
       </View>
     </SafeAreaView>

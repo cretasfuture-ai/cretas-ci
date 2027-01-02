@@ -67,7 +67,6 @@ interface ShiftDetail {
 
 // Static data for week display
 const weekDayKeys = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-const weekDays = ['一', '二', '三', '四', '五', '六', '日'];
 const weekDates = [23, 24, 25, 26, 27, 28, 29];
 const todayIndex = 5; // 周六
 
@@ -126,7 +125,7 @@ const getDefaultShiftTime = (type: ShiftType): string => {
 };
 
 // Transform API today shifts to local interface
-const transformTodayShifts = (apiData: Record<string, unknown>[]): ShiftDetail[] => {
+const transformTodayShifts = (apiData: Record<string, unknown>[], defaultAvatar = ''): ShiftDetail[] => {
   if (!apiData || !Array.isArray(apiData)) return [];
   return apiData.map((shift) => {
     const workerList = (shift.workers || shift.assignedWorkers || []) as Record<string, unknown>[];
@@ -135,7 +134,7 @@ const transformTodayShifts = (apiData: Record<string, unknown>[]): ShiftDetail[]
       return {
         id: String(w.id || w.workerId || w.userId),
         name,
-        avatar: (name || '员').charAt(0),
+        avatar: (name || defaultAvatar).charAt(0),
       };
     });
 
@@ -190,7 +189,7 @@ export default function PersonnelScheduleScreen() {
   const fallbackTodayShifts: ShiftDetail[] = [
     {
       type: 'morning',
-      name: '早班',
+      name: t('personnelScheduleScreen.shifts.morning'),
       timeRange: '08:00-12:00',
       workers: [
         { id: '1', name: '张三', avatar: '张' },
@@ -202,7 +201,7 @@ export default function PersonnelScheduleScreen() {
     },
     {
       type: 'afternoon',
-      name: '中班',
+      name: t('personnelScheduleScreen.shifts.afternoon'),
       timeRange: '12:00-18:00',
       workers: [
         { id: '6', name: '孙八', avatar: '孙' },
@@ -469,15 +468,15 @@ export default function PersonnelScheduleScreen() {
           {/* 表头 */}
           <View style={styles.calendarHeader}>
             <View style={styles.calendarCorner} />
-            {weekDays.map((day, index) => (
+            {weekDayKeys.map((dayKey, index) => (
               <View
-                key={day}
+                key={dayKey}
                 style={[
                   styles.calendarHeaderCell,
                   index === todayIndex && styles.calendarHeaderToday,
                 ]}
               >
-                <Text style={styles.dayName}>{day}</Text>
+                <Text style={styles.dayName}>{t(`personnelScheduleScreen.weekDays.${dayKey}`)}</Text>
                 <View style={[
                   styles.dayNumContainer,
                   index === todayIndex && styles.dayNumToday,
@@ -516,10 +515,10 @@ export default function PersonnelScheduleScreen() {
                       {count === 0 ? '-' : count}
                     </Text>
                     {status === 'overtime' && (
-                      <Text style={styles.cellStatus}>加班</Text>
+                      <Text style={styles.cellStatus}>{t('personnelScheduleScreen.cellStatus.overtime')}</Text>
                     )}
                     {status === 'pending' && (
-                      <Text style={styles.cellStatus}>待审</Text>
+                      <Text style={styles.cellStatus}>{t('personnelScheduleScreen.cellStatus.pending')}</Text>
                     )}
                   </TouchableOpacity>
                 );
@@ -530,8 +529,17 @@ export default function PersonnelScheduleScreen() {
 
         {/* 今日班次详情 */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>今日排班 (12.28 周六)</Text>
-          <Text style={styles.sectionSubtitle}>{t(`personnelScheduleScreen.workshops.${selectedWorkshopKey}`)}车间</Text>
+          <Text style={styles.sectionTitle}>
+            {t('personnelScheduleScreen.todaySchedule', {
+              date: '12.28',
+              weekday: t('personnelScheduleScreen.weekdaysFull.saturday'),
+            })}
+          </Text>
+          <Text style={styles.sectionSubtitle}>
+            {t('personnelScheduleScreen.workshopTitle', {
+              workshop: t(`personnelScheduleScreen.workshops.${selectedWorkshopKey}`),
+            })}
+          </Text>
         </View>
 
         {todayShifts.map((shift) => (
@@ -550,7 +558,7 @@ export default function PersonnelScheduleScreen() {
                 </View>
                 <Text style={styles.shiftTimeLabel}>{shift.timeRange}</Text>
               </View>
-              <Text style={styles.shiftCount}>{shift.workers.length}人</Text>
+              <Text style={styles.shiftCount}>{t('personnelScheduleScreen.workerCount', { count: shift.workers.length })}</Text>
             </View>
             <View style={styles.workerAvatars}>
               {shift.workers.map((worker) => (
@@ -576,7 +584,7 @@ export default function PersonnelScheduleScreen() {
             onPress={handleCopyLastWeek}
           >
             <Ionicons name="copy-outline" size={18} color="#666" />
-            <Text style={styles.quickActionSecondaryText}>复制上周</Text>
+            <Text style={styles.quickActionSecondaryText}>{t('personnelScheduleScreen.actions.copyLastWeek')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.quickActionPrimary}
@@ -589,7 +597,7 @@ export default function PersonnelScheduleScreen() {
               style={styles.quickActionPrimaryGradient}
             >
               <Ionicons name="flash" size={18} color="#fff" />
-              <Text style={styles.quickActionPrimaryText}>AI 智能排班</Text>
+              <Text style={styles.quickActionPrimaryText}>{t('personnelScheduleScreen.actions.aiSchedule')}</Text>
             </LinearGradient>
           </TouchableOpacity>
         </View>

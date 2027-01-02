@@ -104,13 +104,13 @@ const transformWorkshop = (apiWorkshop: Record<string, unknown>): Workshop => ({
 /**
  * Transform API worker data to local TransferableWorker interface
  */
-const transformWorker = (apiWorker: Record<string, unknown>): TransferableWorker => {
+const transformWorker = (apiWorker: Record<string, unknown>, defaultAvatar: string): TransferableWorker => {
   const name = String(apiWorker.name || apiWorker.workerName || apiWorker.realName || '');
   const status = String(apiWorker.status || 'idle').toLowerCase();
   return {
     id: String(apiWorker.id || apiWorker.workerId || apiWorker.userId || ''),
     name,
-    avatar: (name || '员').charAt(0),
+    avatar: (name || defaultAvatar).charAt(0),
     employeeCode: String(apiWorker.employeeCode || apiWorker.code || apiWorker.employeeId || ''),
     status: status === 'working' || status === 'busy' ? 'working' : 'idle',
     currentTask: apiWorker.currentTask ? String(apiWorker.currentTask) : apiWorker.currentBatchNumber ? String(apiWorker.currentBatchNumber) : undefined,
@@ -185,7 +185,7 @@ export default function PersonnelTransferScreen() {
           const wrappedData = responseData as Record<string, unknown>;
           workerList = (wrappedData.workers || wrappedData.content || []) as unknown[];
         }
-        setWorkers(workerList.map(w => transformWorker(w as Record<string, unknown>)));
+        setWorkers(workerList.map(w => transformWorker(w as Record<string, unknown>, t('personnelTransferScreen.defaultAvatar'))));
       }
     } catch (error) {
       if (isAxiosError(error)) {
@@ -323,10 +323,10 @@ export default function PersonnelTransferScreen() {
                 Alert.alert(t('common.success'), t('personnelTransferScreen.submitSuccess'),
                   [{ text: t('common.confirm'), onPress: () => navigation.goBack() }]);
               } else {
-                Alert.alert(t('common.error'), response.message || '提交调动申请失败');
+                Alert.alert(t('common.error'), response.message || t('personnelTransferScreen.submitFailed'));
               }
             } catch (err) {
-              Alert.alert(t('common.error'), '提交调动申请失败，请检查网络后重试');
+              Alert.alert(t('common.error'), t('personnelTransferScreen.submitNetworkError'));
             }
           },
         },
@@ -382,7 +382,11 @@ export default function PersonnelTransferScreen() {
         >
           <Text style={styles.dropdownItemText}>{workshop.name}</Text>
           <Text style={styles.dropdownItemSubtext}>
-            {workshop.currentWorkers}/{workshop.maxCapacity}人 · {workshop.capacityPercent}%
+            {t('personnelTransferScreen.workshopCapacity', {
+              current: workshop.currentWorkers,
+              max: workshop.maxCapacity,
+              percent: workshop.capacityPercent,
+            })}
           </Text>
         </TouchableOpacity>
       ))}

@@ -105,10 +105,10 @@ type PersonnelDetailRouteParams = {
 };
 
 const unknownPerformance: PerformanceMetric[] = [
-  { label: '工作效率', value: null, trend: 'stable', trendValue: '-' },
-  { label: '出勤率', value: null, trend: 'stable', trendValue: '-' },
-  { label: '质量评分', value: null, trend: 'stable', trendValue: '-' },
-  { label: '协作评分', value: null, trend: 'stable', trendValue: '-' },
+  { label: 'personnelDetailScreen.metrics.efficiency', value: null, trend: 'stable', trendValue: '-' },
+  { label: 'personnelDetailScreen.metrics.attendance', value: null, trend: 'stable', trendValue: '-' },
+  { label: 'personnelDetailScreen.metrics.quality', value: null, trend: 'stable', trendValue: '-' },
+  { label: 'personnelDetailScreen.metrics.collaboration', value: null, trend: 'stable', trendValue: '-' },
 ];
 
 interface PersonnelOwner {
@@ -184,9 +184,9 @@ export default function PersonnelDetailScreen() {
     const years = Math.floor((now.getTime() - hire.getTime()) / (365.25 * 24 * 60 * 60 * 1000));
     const months = Math.floor(((now.getTime() - hire.getTime()) % (365.25 * 24 * 60 * 60 * 1000)) / (30 * 24 * 60 * 60 * 1000));
     if (years > 0) {
-      return `${years}年${months}个月`;
+      return translationRef.current('personnelDetailScreen.tenureYearsMonths', { years, months });
     }
-    return `${months}个月`;
+    return translationRef.current('personnelDetailScreen.tenureMonths', { months });
   };
 
   const loadData = useCallback(async (capturedOwner: PersonnelOwner | null, options: LoadOptions = {}) => {
@@ -194,7 +194,7 @@ export default function PersonnelDetailScreen() {
     const liveUser = useAuthStore.getState().user;
     if (!owner || !owner.personnelId || !liveUser || liveUser !== owner.user || !isCurrentContext(owner)) {
       if (!owner) {
-        setReadError('读取员工信息失败');
+        setReadError(translationRef.current('personnelDetailScreen.errors.loadFailed'));
         setErrorOwnerKey('none');
         setEmployee(null);
         setDataOwnerKey('none');
@@ -206,7 +206,7 @@ export default function PersonnelDetailScreen() {
 
     const employeeId = parseInt(owner.personnelId, 10);
     if (!Number.isInteger(employeeId) || employeeId <= 0) {
-      setReadError('员工编号无效');
+      setReadError(translationRef.current('personnelDetailScreen.errors.invalidId'));
       setErrorOwnerKey(String(owner.userId || 'none') + ':' + (owner.factoryId || '') + ':' + (owner.personnelId || '') + ':' + owner.generation);
       setEmployee(null);
       setDataOwnerKey(String(owner.userId || 'none') + ':' + (owner.factoryId || '') + ':' + (owner.personnelId || '') + ':' + owner.generation);
@@ -225,7 +225,7 @@ export default function PersonnelDetailScreen() {
 
       const detailRes = await schedulingApiClient.getEmployeeDetail(employeeId, owner.factoryId);
       if (requestSequence !== requestSeqRef.current || !isCurrentContext(owner)) return;
-      if (!detailRes.success || !detailRes.data) throw new Error('未找到该员工信息');
+      if (!detailRes.success || !detailRes.data) throw new Error(translationRef.current('personnelDetailScreen.errors.notFound'));
 
       const empData = detailRes.data;
       let status: Employee['status'] = 'off_duty';
@@ -244,7 +244,7 @@ export default function PersonnelDetailScreen() {
       if (empData.skillLevels) {
         if (Array.isArray(empData.skillLevels)) {
           skills = (empData.skillLevels as Array<{ skillName?: string; name?: string; level?: number }>).map((skill) => ({
-            name: skill.skillName || skill.name || '未知技能',
+            name: skill.skillName || skill.name || translationRef.current('personnelDetailScreen.unknownSkill'),
             level: typeof skill.level === 'number' ? skill.level : 1,
             maxLevel: 5,
           }));
@@ -259,16 +259,16 @@ export default function PersonnelDetailScreen() {
 
       const employeeDetail: Employee = {
         id: String(empData.id),
-        name: empData.fullName || empData.username || '未知',
-        avatar: (empData.fullName || empData.username || '未知').charAt(0),
+        name: empData.fullName || empData.username || translationRef.current('personnelDetailScreen.unknown'),
+        avatar: (empData.fullName || empData.username || translationRef.current('personnelDetailScreen.unknown')).charAt(0),
         employeeCode: empData.employeeCode || String(empData.id),
         status,
-        workshop: empData.workshopName || empData.departmentName || '未分配',
-        position: empData.position || '员工',
+        workshop: empData.workshopName || empData.departmentName || translationRef.current('personnelDetailScreen.unassigned'),
+        position: empData.position || translationRef.current('personnelDetailScreen.defaultPosition'),
         hireDate: empData.hireDate ?? formatDate(new Date()),
         tenure: calculateTenure(empData.hireDate || new Date().toISOString()),
         contractType,
-        phone: empData.phone ? empData.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '未设置',
+        phone: empData.phone ? empData.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : translationRef.current('personnelDetailScreen.notSet'),
         skills,
         performance: unknownPerformance.map((metric) => ({ ...metric })),
         weeklyHours: empData.todayWorkHours ?? 0,
@@ -289,28 +289,30 @@ export default function PersonnelDetailScreen() {
         const canReadPerformance = Boolean(latestUser && hasModulePermission(latestUser, 'hr', 'read')
           && moduleAccess.some((module) => module.moduleCode === 'hr_employee'
             && module.permissionModule === 'hr' && module.effectiveAllowed));
-        if (!canReadPerformance) throw new Error('无权读取员工绩效');
+        if (!canReadPerformance) throw new Error(translationRef.current('personnelDetailScreen.errors.noPerformancePermission'));
         const perfData = await hrApiClient.getEmployeePerformance(employeeId, { factoryId: owner.factoryId });
         if (requestSequence !== requestSeqRef.current || !isCurrentContext(owner)) return;
         if (perfData) {
           setEmployee({ ...employeeDetail, performance: [
-            { label: '工作效率', value: perfData.efficiency ?? null, trend: 'stable', trendValue: '-' },
-            { label: '出勤率', value: perfData.attendance ?? null, trend: 'stable', trendValue: '-' },
-            { label: '质量评分', value: null, trend: 'stable', trendValue: '-' },
-            { label: '协作评分', value: null, trend: 'stable', trendValue: '-' },
+            { label: 'personnelDetailScreen.metrics.efficiency', value: perfData.efficiency ?? null, trend: 'stable', trendValue: '-' },
+            { label: 'personnelDetailScreen.metrics.attendance', value: perfData.attendance ?? null, trend: 'stable', trendValue: '-' },
+            { label: 'personnelDetailScreen.metrics.quality', value: null, trend: 'stable', trendValue: '-' },
+            { label: 'personnelDetailScreen.metrics.collaboration', value: null, trend: 'stable', trendValue: '-' },
           ] });
         }
       } catch (perfError) {
         if (requestSequence === requestSeqRef.current && isCurrentContext(owner)) {
-          setPerformanceError(perfError instanceof Error ? perfError.message : '读取员工绩效失败');
+          setPerformanceError(perfError instanceof Error ? perfError.message : translationRef.current('personnelDetailScreen.errors.loadPerformanceFailed'));
         }
       }
     } catch (error) {
       if (requestSequence !== requestSeqRef.current || !isCurrentContext(owner)) return;
       console.error('Failed to load employee detail:', error);
-      setReadError(error instanceof Error ? error.message : '读取员工信息失败');
+      setReadError(error instanceof Error ? error.message : translationRef.current('personnelDetailScreen.errors.loadFailed'));
       setErrorOwnerKey(String(owner.userId || 'none') + ':' + (owner.factoryId || '') + ':' + (owner.personnelId || '') + ':' + owner.generation);
-      if (isAxiosError(error) && error.response?.status === 404) Alert.alert('错误', '未找到该员工信息');
+      if (isAxiosError(error) && error.response?.status === 404) {
+        Alert.alert(translationRef.current('common.error'), translationRef.current('personnelDetailScreen.errors.notFound'));
+      }
       setEmployee(null);
       setDataOwnerKey(String(owner.userId || 'none') + ':' + (owner.factoryId || '') + ':' + (owner.personnelId || '') + ':' + owner.generation);
     } finally {
@@ -338,7 +340,7 @@ export default function PersonnelDetailScreen() {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.errorCard}>
-          <Text style={styles.errorText}>{readError && errorOwnerKey === ownerKey ? readError : '读取员工信息失败'}</Text>
+          <Text style={styles.errorText}>{readError && errorOwnerKey === ownerKey ? readError : t('personnelDetailScreen.errors.loadFailed')}</Text>
           <TouchableOpacity onPress={() => { void loadData(currentOwner); }}>
             <Text style={styles.retryText}>{t('common.retry')}</Text>
           </TouchableOpacity>
@@ -444,7 +446,7 @@ export default function PersonnelDetailScreen() {
   const renderPerformanceMetric = (metric: PerformanceMetric) => (
     <View key={metric.label} style={styles.metricItem}>
       <View style={styles.metricHeader}>
-        <Text style={styles.metricLabel}>{metric.label}</Text>
+        <Text style={styles.metricLabel}>{t(metric.label)}</Text>
         <View style={styles.metricTrend}>
           <Ionicons
             name={
@@ -498,7 +500,7 @@ export default function PersonnelDetailScreen() {
           ]}
         />
       </View>
-      <Text style={styles.metricValue}>{metric.value === null ? '未知' : `${metric.value}%`}</Text>
+      <Text style={styles.metricValue}>{metric.value === null ? t('personnelDetailScreen.unknown') : `${metric.value}%`}</Text>
     </View>
   );
 

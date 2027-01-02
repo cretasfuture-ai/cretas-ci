@@ -143,7 +143,8 @@
         "mergeDescription": "Combine plans for the same product into one batch",
         "resources": "Lines and equipment",
         "resourcesDescription": "See which lines are free and which machines are stopped"
-      }
+      },
+      "aiAnalyzePrompt": "Analyze current production plan list{{summary}}"
     },
     "title": "Production Plans",
     "create": "+ New",
@@ -295,7 +296,14 @@
       },
       "emptySlot": "Vacant",
       "noTasks": "No tasks",
-      "warning": "Warning"
+      "warning": "Warning",
+      "unassignedWorkshop": "Unassigned Workshop",
+      "defaultLineName": "Line {{index}}",
+      "sessionExpiredTitle": "Session Expired",
+      "sessionExpiredMessage": "Please sign in again",
+      "loadFailedTitle": "Load Failed",
+      "networkError": "Network error",
+      "workerCount": "{{count}} workers"
     }
   },
   "planDetail": {
@@ -568,7 +576,27 @@
     "performanceMetrics": "Performance Metrics",
     "recentTasks": "Recent Tasks",
     "transfer": "Transfer",
-    "disable": "Disable"
+    "disable": "Disable",
+    "unknown": "Unknown",
+    "unknownSkill": "Unknown Skill",
+    "unassigned": "Unassigned",
+    "defaultPosition": "Staff",
+    "notSet": "Not set",
+    "tenureYearsMonths": "{{years}} yr {{months}} mo",
+    "tenureMonths": "{{months}} mo",
+    "metrics": {
+      "efficiency": "Work Efficiency",
+      "attendance": "Attendance Rate",
+      "quality": "Quality Score",
+      "collaboration": "Collaboration Score"
+    },
+    "errors": {
+      "loadFailed": "Failed to load employee information",
+      "invalidId": "Invalid employee ID",
+      "notFound": "Employee not found",
+      "noPerformancePermission": "No permission to view employee performance",
+      "loadPerformanceFailed": "Failed to load employee performance"
+    }
   },
   "personnelTransferScreen": {
     "title": "Personnel Transfer",
@@ -621,7 +649,11 @@
       "selectWorkers": "Please select workers to transfer",
       "selectReason": "Please select a transfer reason",
       "enterCustomReason": "Please enter a specific reason"
-    }
+    },
+    "defaultAvatar": "W",
+    "submitFailed": "Failed to submit transfer request",
+    "submitNetworkError": "Failed to submit transfer request. Please check your network and try again.",
+    "workshopCapacity": "{{current}}/{{max}} · {{percent}}%"
   },
   "schedulingSettings": {
     "title": "Scheduling Settings",
@@ -785,7 +817,10 @@
     "moreMembers": "more members",
     "more": "more",
     "idlePersonnel": "Idle Personnel",
-    "transferable": "Transferable"
+    "transferable": "Transferable",
+    "unknown": "Unknown",
+    "defaultPosition": "Staff",
+    "unassigned": "Unassigned"
   },
   "error": {
     "loadFailed": "Failed to load. Please check network.",
@@ -820,7 +855,31 @@
     },
     "copyLastWeekTitle": "Copy Last Week",
     "copyLastWeekMessage": "Copy last week's schedule to this week?",
-    "copyLastWeekSuccess": "Successfully copied last week's schedule"
+    "copyLastWeekSuccess": "Successfully copied last week's schedule",
+    "defaultAvatar": "W",
+    "weekDays": {
+      "monday": "Mon",
+      "tuesday": "Tue",
+      "wednesday": "Wed",
+      "thursday": "Thu",
+      "friday": "Fri",
+      "saturday": "Sat",
+      "sunday": "Sun"
+    },
+    "weekdaysFull": {
+      "saturday": "Sat"
+    },
+    "cellStatus": {
+      "overtime": "OT",
+      "pending": "Pending"
+    },
+    "todaySchedule": "Today's Schedule ({{date}} {{weekday}})",
+    "workshopTitle": "{{workshop}} Workshop",
+    "workerCount": "{{count}} workers",
+    "actions": {
+      "copyLastWeek": "Copy Last Week",
+      "aiSchedule": "AI Scheduling"
+    }
   },
   "planCreate": {
     "title": "New production plan",
@@ -903,6 +962,13 @@
       "enterQuantity": "Enter a valid planned quantity",
       "selectPlannedDate": "Select the plan date",
       "selectDeadline": "Select the delivery deadline"
+    },
+    "customer": {
+      "title": "Customer *",
+      "linked": "Linked",
+      "unboundInline": "No customer linked to this product; configure it in Web Admin",
+      "unboundAlert": "This product is not linked to a customer. Please link one in Web Admin product settings.",
+      "selectProductFirst": "Select a product first"
     }
   },
   "ai": {
@@ -1026,6 +1092,96 @@
     "workerOptimize": {
       "title": "Staff allocation optimization",
       "description": "LinUCB recommendations"
+    },
+    "completionProbUi": {
+      "title": "Completion Probability",
+      "loading": "Analyzing completion probability...",
+      "reload": "Reload",
+      "loadPlansFailed": "Failed to load scheduling plans",
+      "loadFailedRetry": "Load failed. Please try again later.",
+      "defaultScheduleName": "Schedule {{id}}",
+      "onTimeProbability": "On-Time Completion Probability",
+      "simulationDescPrefix": "Based on ",
+      "simulationDescHighlight": "10,000 Monte Carlo simulations",
+      "simulationDescSuffix": "accounting for efficiency variance, staffing changes, and equipment status",
+      "simulationsLabel": "Simulations",
+      "simulationsValue": "10,000 runs",
+      "confidenceIntervalLabel": "Confidence Interval",
+      "lowerBoundLabel": "Lower Bound",
+      "upperBoundLabel": "Upper Bound",
+      "stats": {
+        "high": "High (>80%)",
+        "medium": "Medium (60-80%)",
+        "low": "Watch (<60%)"
+      },
+      "risk": {
+        "countTitle": "{{count}} batches at risk",
+        "description": "{{names}} have low completion probability. Consider adding staff or adjusting priority.",
+        "listSeparator": ", ",
+        "viewSuggestions": "View Suggestions"
+      },
+      "batchesTitle": "Batch Completion Probabilities",
+      "emptySchedules": "No schedule data available",
+      "batchMeta": "Due: {{deadline}} | Remaining {{remaining}}",
+      "factorsTitle": "Influencing Factors",
+      "factors": {
+        "workerEfficiency": "Worker Efficiency",
+        "equipmentStatus": "Equipment Availability",
+        "materialAvailability": "Material Readiness",
+        "timeBuffer": "Time Buffer"
+      },
+      "ratings": {
+        "excellent": "Excellent",
+        "good": "Good",
+        "normal": "Normal",
+        "insufficient": "Low",
+        "low": "Below Avg",
+        "ample": "Ample",
+        "moderate": "Moderate",
+        "tight": "Tight"
+      },
+      "insights": {
+        "title": "AI Insights",
+        "noTodayPlans": "No scheduling plans for today; probability analysis unavailable",
+        "noScheduleData": "No schedule data available for probability analysis",
+        "riskBatchWarning": "⚠️ {{count}} batches are at risk; prioritize attention",
+        "onTrack": "Current schedules are on track for on-time completion"
+      },
+      "simulationParamsTitle": "Simulation Parameters"
+    },
+    "probabilityDetail": {
+      "title": "Probability Details",
+      "subtitle": "Monte Carlo Simulation + Multi-Factor Analysis",
+      "loadFailed": "Load failed",
+      "loadingData": "Loading data...",
+      "calculating": "Calculating probability...",
+      "reload": "Reload",
+      "selectPlan": "Select Plan",
+      "scheduleProbabilities": "Schedule Probabilities",
+      "countBadge": "{{count}}",
+      "defaultScheduleName": "Schedule {{id}}",
+      "riskLabel": "Risk: {{level}}",
+      "risk": {
+        "low": "Low Risk",
+        "medium": "Medium Risk",
+        "high": "High Risk",
+        "unknown": "Unknown"
+      },
+      "completionProbability": "Completion Probability",
+      "confidenceInterval": "Confidence Interval",
+      "confidenceInterval95": "95% Confidence Interval",
+      "simulationInfo": "Based on 10,000 Monte Carlo simulations at 95% confidence",
+      "influencingFactors": "Influencing Factors",
+      "factors": {
+        "workerEfficiency": "Worker Efficiency",
+        "equipmentStatus": "Equipment Status",
+        "materialAvailability": "Material Availability",
+        "timeBuffer": "Time Buffer"
+      },
+      "optimizationSuggestions": "Optimization Suggestions",
+      "llmAnalysisTitle": "AI Deep Analysis",
+      "emptyTitle": "No probability data",
+      "emptySubtitle": "Please select a plan with schedules"
     }
   },
   "personnel": {
@@ -1191,13 +1347,23 @@
       "forceInsertReason": "Reason for forced order insertion:",
       "submitTime": "Submitted at:",
       "deadline": "Delivery deadline:",
-      "pendingApproval": "Pending approval"
+      "pendingApproval": "Pending approval",
+      "workflowProcessing": "In Approval Workflow"
     },
     "priority": {
       "normal": "Standard",
       "urgent": "Urgent",
       "critical": "Expedited"
-    }
+    },
+    "loadNetworkFailed": "Failed to load. Please check your network connection.",
+    "notYourNode": "This urgent insert is not currently at your approval node.",
+    "approveFailed": "Approval failed",
+    "approveRetry": "Approval failed. Please try again.",
+    "rejectFailed": "Rejection failed",
+    "rejectRetry": "Rejection failed. Please try again.",
+    "ok": "OK",
+    "workflowAlertTitle": "Approval Workflow in Progress",
+    "workflowAlertMessage": "This urgent insert is handled by the workflow approvers and is not currently assigned to you. It will appear in My To-Do when it is your turn."
   },
   "batchWorkers": {
     "title": "Staff assignments",
@@ -1329,6 +1495,70 @@
     "empty": {
       "title": "No combined-batch suggestions",
       "subtitle": "Clusters orders by similarity"
+    }
+  },
+  "planGantt": {
+    "title": "Gantt View",
+    "defaultTaskName": "Production Task",
+    "loadFailedTitle": "Load Failed",
+    "loadFailedMessage": "Failed to load schedule data. Pull down to refresh or try again later.",
+    "emptyTitle": "No Schedules Available",
+    "emptyText": "No production line schedules for this date. Confirm scheduling plans and refresh.",
+    "lineColumn": "Line",
+    "viewMode": {
+      "hour": "H",
+      "day": "D"
+    },
+    "legend": {
+      "inProgress": "In Progress",
+      "pending": "Pending",
+      "completed": "Completed",
+      "delayed": "Delayed"
+    },
+    "footer": {
+      "plannedTasks": "Planned Tasks",
+      "inProgress": "In Progress",
+      "delayed": "Delayed",
+      "overallProgress": "Overall Progress"
+    }
+  },
+  "urgentInsertStats": {
+    "title": "Urgent Insert Stats",
+    "loadFailed": "Failed to load statistics",
+    "sessionExpired": "Session expired. Please sign in again.",
+    "emptyTitle": "No urgent insert statistics available",
+    "emptySubtitle": "Pull down to refresh",
+    "status": {
+      "success": "Success",
+      "failed": "Failed",
+      "pending": "Pending"
+    },
+    "overview": {
+      "totalInserts": "Total Inserts",
+      "successRate": "Success Rate",
+      "avgImpactScore": "Avg Impact Score",
+      "forcedInsertRate": "Forced Insert Rate"
+    },
+    "sections": {
+      "byPeriod": "By Shift",
+      "byProductType": "By Product Type",
+      "recentTrend": "Last 7 Days Trend",
+      "recentRecords": "Recent Insert Records"
+    },
+    "period": {
+      "dayShift": "Day Shift",
+      "nightShift": "Night Shift"
+    },
+    "countTimes": "{{count}}",
+    "legend": {
+      "total": "Total",
+      "success": "Success"
+    },
+    "forcedBadge": "Forced",
+    "summary": {
+      "success": "Successful Inserts",
+      "failed": "Failed Inserts",
+      "forced": "Forced Inserts"
     }
   }
 }

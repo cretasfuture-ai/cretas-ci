@@ -342,17 +342,17 @@ export default function PersonnelListScreen() {
 
           return {
             id: String(worker.id),
-            name: worker.fullName || worker.username || '未知',
+            name: worker.fullName || worker.username || t('personnelListScreen.unknown'),
             employeeCode: worker.employeeCode || String(worker.id),
-            position: worker.position || '员工',
+            position: worker.position || t('personnelListScreen.defaultPosition'),
             workshopId: worker.workshopId || 'W1',
-            workshopName: worker.workshopName || worker.departmentName || '未分配',
+            workshopName: worker.workshopName || worker.departmentName || t('personnelListScreen.unassigned'),
             status,
             hireType,
             skills: worker.skillLevels
               ? (Array.isArray(worker.skillLevels)
                   ? (worker.skillLevels as any[]).map((s: any) => ({
-                      name: s.skillName || s.name || '未知',
+                      name: s.skillName || s.name || t('personnelListScreen.unknown'),
                       level: typeof s.level === 'number' ? s.level : 1,
                       isPrimary: false,
                     }))
@@ -393,7 +393,7 @@ export default function PersonnelListScreen() {
     } finally {
       setLoading(false);
     }
-  }, [user?.factoryId]);
+  }, [user?.factoryId, t]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

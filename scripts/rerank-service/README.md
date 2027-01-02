@@ -21,7 +21,7 @@ CUDA FP16 的 XLM-R 单分数分类器在 Sentence Transformers 5.2 和 6.1 下�
 比较 Top-10 时保留原序解决同分。分数偏差或排序超限返回 1，缺少可测批次返回 2。
 
 ```powershell
-python -m pytest -q scripts/rerank-service/test_packed_xlmr.py
+python -m pytest -q backend/python/tests/test_stage_packed_xlmr.py
 pwsh -NoProfile -File scripts/stage/test-local-models.ps1
 python scripts/rerank-service/benchmark_packed.py "$ModelDirectory" "$PoolsJson"
 ```

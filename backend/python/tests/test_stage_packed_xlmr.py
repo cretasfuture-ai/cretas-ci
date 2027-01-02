@@ -1,4 +1,6 @@
 """No downloads, accounts, or CUDA required. Run with pytest in the reranker env."""
+import importlib.util
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -6,7 +8,11 @@ import pytest
 import torch
 from transformers import XLMRobertaConfig, XLMRobertaForSequenceClassification
 
-import packed_xlmr as packed
+# The backend Python Gate already has CPU Torch and Transformers.
+source = Path(__file__).resolve().parents[3] / "scripts" / "rerank-service" / "packed_xlmr.py"
+spec = importlib.util.spec_from_file_location("packed_xlmr", source)
+packed = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(packed)
 
 
 @pytest.fixture(scope="module")

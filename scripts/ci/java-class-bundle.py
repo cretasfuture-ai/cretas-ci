@@ -5,11 +5,47 @@ import stat
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import zipfile
 
 ROOTS = ('classes', 'test-classes')
+
+
+def compile_inputs(producer=False):
+    """Hash modes, object IDs and paths. Only omit files absent from the compile checkout."""
+    entries = subprocess.check_output([
+        'git', 'ls-files', '--full-name', '--stage', '-t', '-z', '--', ':/',
+    ]).split(b'\0')
+    result = hashlib.sha256()
+    for entry in entries[:-1]:
+        state, record = entry.split(b' ', 1)
+        header, path = record.split(b'\t', 1)
+        mode, _, stage = header.split()
+        if stage != b'0' or state not in (b'H', b'S'):
+            raise ValueError('unexpected index entry')
+        omitted = path.startswith(b'web-admin/src/') or (
+            path.startswith(b'backend/python/') and path.endswith(b'.py')
+            and not path.startswith(b'backend/python/common/'))
+        if (state == b'S') != (producer and omitted):
+            raise ValueError('unexpected sparse checkout')
+        if omitted:
+            if mode not in (b'100644', b'100755'):
+                raise ValueError('unexpected non-regular file')
+            continue
+        result.update(record + b'\0')
+    return result.hexdigest()
+
+
+def verify_tree(tree, expected):
+    actual = subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], text=True).strip()
+    if not tree or not expected:
+        raise ValueError('missing compile metadata')
+    if tree != actual:
+        if compile_inputs() != expected:
+            raise ValueError('compile inputs changed')
+        print(f'JAVA_INPUTS_MATCH compiled={tree} current={actual}')
 
 
 def digest(path):
@@ -78,7 +114,11 @@ def restore(path, expected):
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == 'pack':
+    if sys.argv[1] == 'compile-inputs':
+        print(compile_inputs(producer=True))
+    elif sys.argv[1] == 'verify-tree':
+        verify_tree(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == 'pack':
         pack(Path(sys.argv[2]))
     elif sys.argv[1] == 'restore':
         restore(Path(sys.argv[2]), sys.argv[3])

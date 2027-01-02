@@ -125,6 +125,7 @@ jobs:
     continue-on-error: true
     outputs:
       tree: ${{ steps.bundle.outputs.tree }}
+      inputs: ${{ steps.bundle.outputs.inputs }}
       checksum: ${{ steps.bundle.outputs.checksum }}
       jdk: ${{ steps.bundle.outputs.jdk }}
       artifact: ${{ steps.publish.outputs.artifact-id }}
@@ -134,6 +135,13 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          # Only this compiler checkout is sparse. Tests run on the full latest merge.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/web-admin/src/
+            !/backend/python/**/*.py
+            /backend/python/common/**
       - name: Merge PR base into head (pull_request only)
         if: ${{ github.event_name == 'pull_request' }}
         shell: bash
@@ -218,6 +226,8 @@ jobs:
         run: |
           set -euo pipefail
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          inputs=$(python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" compile-inputs)
+          echo "inputs=$inputs" >> "$GITHUB_OUTPUT"
           echo "jdk=$(javac -version)" >> "$GITHUB_OUTPUT"
           MVN=$(bash "$GITHUB_WORKSPACE/scripts/ci/resolve-maven.sh")
           "$MVN" -B test-compile -Dspring.profiles.active=test
@@ -386,11 +396,13 @@ jobs:
         working-directory: backend/java/cretas-api
         env:
           COMPILED_TREE: ${{ needs.shared-bytecode.outputs.tree }}
+          COMPILED_INPUTS: ${{ needs.shared-bytecode.outputs.inputs }}
           COMPILED_JDK: ${{ needs.shared-bytecode.outputs.jdk }}
           BYTECODE_DIGEST: ${{ needs.shared-bytecode.outputs.checksum }}
         run: |
           set -euo pipefail
-          if [[ "$COMPILED_TREE" == "$(git rev-parse 'HEAD^{tree}')" && "$COMPILED_JDK" == "$(javac -version)" ]] &&
+          if python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" verify-tree "$COMPILED_TREE" "$COMPILED_INPUTS" &&
+             [[ "$COMPILED_JDK" == "$(javac -version)" ]] &&
              python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" restore "$RUNNER_TEMP/java-classes/classes.zip" "$BYTECODE_DIGEST"; then
             echo "CI_VERIFIED_CLASSES=1" >> "$GITHUB_ENV"
             echo "JAVA_REUSE_HIT run=$GITHUB_RUN_ID tree=$COMPILED_TREE jdk=$COMPILED_JDK"
@@ -608,11 +620,13 @@ jobs:
         working-directory: backend/java/cretas-api
         env:
           COMPILED_TREE: ${{ needs.shared-bytecode.outputs.tree }}
+          COMPILED_INPUTS: ${{ needs.shared-bytecode.outputs.inputs }}
           COMPILED_JDK: ${{ needs.shared-bytecode.outputs.jdk }}
           BYTECODE_DIGEST: ${{ needs.shared-bytecode.outputs.checksum }}
         run: |
           set -euo pipefail
-          if [[ "$COMPILED_TREE" == "$(git rev-parse 'HEAD^{tree}')" && "$COMPILED_JDK" == "$(javac -version)" ]] &&
+          if python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" verify-tree "$COMPILED_TREE" "$COMPILED_INPUTS" &&
+             [[ "$COMPILED_JDK" == "$(javac -version)" ]] &&
              python3 "$GITHUB_WORKSPACE/scripts/ci/java-class-bundle.py" restore "$RUNNER_TEMP/java-classes/classes.zip" "$BYTECODE_DIGEST"; then
             echo "CI_VERIFIED_CLASSES=1" >> "$GITHUB_ENV"
             echo "JAVA_REUSE_HIT run=$GITHUB_RUN_ID tree=$COMPILED_TREE jdk=$COMPILED_JDK"

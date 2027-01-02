@@ -3,6 +3,7 @@ import { View, StyleSheet, FlatList, Alert, RefreshControl } from 'react-native'
 import { Text, Appbar, Card, Chip, Button, ActivityIndicator, SegmentedButtons } from 'react-native-paper';
 import { useNavigation, CommonActions } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { FAManagementStackParamList } from '../../../types/navigation';
 import { transferApiClient, InternalTransfer } from '../../../services/api/transferApiClient';
 import { useAuthStore } from '../../../store/authStore';
@@ -33,36 +34,37 @@ type Nav = NativeStackNavigationProp<FAManagementStackParamList>;
 const TRANSFER_STATUS_TABS = [
   // 顺序按「看的人最常找什么」排（Steve 2026-08-20 指定）：
   // 已完成最常查 → 在途次之 → 已取消偶尔 → 草稿最后（自己刚建的，本来就知道）。
-  { value: 'all', label: '全部' },
-  { value: 'CONFIRMED', label: '已完成' },
-  { value: 'REQUESTED,APPROVED,SHIPPED,RECEIVED', label: '在途' },
-  { value: 'CANCELLED,REJECTED,REVERSED', label: '已取消' },
-  { value: 'DRAFT', label: '草稿' },
+  { value: 'all', labelKey: 'transferList.tabs.all' },
+  { value: 'CONFIRMED', labelKey: 'transferList.tabs.confirmed' },
+  { value: 'REQUESTED,APPROVED,SHIPPED,RECEIVED', labelKey: 'transferList.tabs.inTransit' },
+  { value: 'CANCELLED,REJECTED,REVERSED', labelKey: 'transferList.tabs.cancelled' },
+  { value: 'DRAFT', labelKey: 'transferList.tabs.draft' },
 ] as const;
 
-const STATUS_MAP: Record<string, { label: string; color: string }> = {
-  DRAFT: { label: '草稿', color: '#909399' },
-  REQUESTED: { label: '已申请', color: '#e6a23c' },
-  APPROVED: { label: '已批准', color: '#409eff' },
-  REJECTED: { label: '已驳回', color: '#f56c6c' },
-  SHIPPED: { label: '已发运', color: '#e6a23c' },
-  RECEIVED: { label: '已签收', color: '#409eff' },
-  CONFIRMED: { label: '已确认', color: '#67c23a' },
-  CANCELLED: { label: '已取消', color: '#909399' },
+const STATUS_MAP: Record<string, { labelKey: string; color: string }> = {
+  DRAFT: { labelKey: 'transferList.status.DRAFT', color: '#909399' },
+  REQUESTED: { labelKey: 'transferList.status.REQUESTED', color: '#e6a23c' },
+  APPROVED: { labelKey: 'transferList.status.APPROVED', color: '#409eff' },
+  REJECTED: { labelKey: 'transferList.status.REJECTED', color: '#f56c6c' },
+  SHIPPED: { labelKey: 'transferList.status.SHIPPED', color: '#e6a23c' },
+  RECEIVED: { labelKey: 'transferList.status.RECEIVED', color: '#409eff' },
+  CONFIRMED: { labelKey: 'transferList.status.CONFIRMED', color: '#67c23a' },
+  CANCELLED: { labelKey: 'transferList.status.CANCELLED', color: '#909399' },
   // 2026-08-20: 后端 TransferStatus 有 9 个值, 这里原来只映了 8 个 —— 漏 REVERSED,
   // 界面上就会直接显示英文码。已加跨语言闸(transferEnumLabels.contract.test.ts)钉住。
-  REVERSED: { label: '已冲正', color: '#909399' },
+  REVERSED: { labelKey: 'transferList.status.REVERSED', color: '#909399' },
 };
 
 const TYPE_MAP: Record<string, string> = {
-  HQ_TO_BRANCH: '总部→分部',
-  BRANCH_TO_BRANCH: '分部→分部',
-  BRANCH_TO_HQ: '分部→总部',
+  HQ_TO_BRANCH: 'transferList.type.HQ_TO_BRANCH',
+  BRANCH_TO_BRANCH: 'transferList.type.BRANCH_TO_BRANCH',
+  BRANCH_TO_HQ: 'transferList.type.BRANCH_TO_HQ',
   // 🔴 漏的就是它: F006 的厂内仓间调拨全是这个类型, 截图上显示成 WAREHOUSE_TO_WAREHOUSE。
-  WAREHOUSE_TO_WAREHOUSE: '仓库→仓库',
+  WAREHOUSE_TO_WAREHOUSE: 'transferList.type.WAREHOUSE_TO_WAREHOUSE',
 };
 
 export default function TransferListScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<Nav>();
   const { user } = useAuthStore();
   const factoryId = user?.factoryId || user?.factoryUser?.factoryId || '';
@@ -81,9 +83,9 @@ export default function TransferListScreen() {
       if (res.success && res.data) {
         setTransfers(res.data.content || []);
       }
-    } catch { Alert.alert('错误', '加载调拨单失败'); }
+    } catch { Alert.alert(t('transferList.errorTitle'), t('transferList.loadError')); }
     finally { setLoading(false); setRefreshing(false); }
-  }, [statusFilter]);
+  }, [statusFilter, t]);
 
   useEffect(() => { loadData(); }, [loadData]);
   const onRefresh = () => { setRefreshing(true); loadData(); };
@@ -111,14 +113,18 @@ export default function TransferListScreen() {
   useEffect(() => { refreshSummary(); }, [refreshSummary, refreshing]);
 
   const renderTransfer = ({ item }: { item: InternalTransfer }) => {
-    const status = STATUS_MAP[item.status] || { label: item.status, color: '#909399' };
+    const statusCfg = STATUS_MAP[item.status];
+    const status = statusCfg
+      ? { label: t(statusCfg.labelKey), color: statusCfg.color }
+      : { label: item.status, color: '#909399' };
+    const typeKey = TYPE_MAP[item.transferType];
     const isIntraFactory = item.sourceFactoryId === item.targetFactoryId;
     const isOutbound = item.sourceFactoryId === factoryId;
     const dir = isIntraFactory
-      ? { label: '厂内调拨', bg: '#67c23a20', fg: '#67c23a' }
+      ? { label: t('transferList.direction.intra'), bg: '#67c23a20', fg: '#67c23a' }
       : isOutbound
-        ? { label: '调出', bg: '#e6a23c20', fg: '#e6a23c' }
-        : { label: '调入', bg: '#409eff20', fg: '#409eff' };
+        ? { label: t('transferList.direction.out'), bg: '#e6a23c20', fg: '#e6a23c' }
+        : { label: t('transferList.direction.in'), bg: '#409eff20', fg: '#409eff' };
 
     return (
       <Card style={styles.card}
@@ -140,27 +146,27 @@ export default function TransferListScreen() {
                 <Text style={[styles.dirBadgeText, { color: dir.fg }]}>{dir.label}</Text>
               </View>
             </View>
-            <Chip style={{ backgroundColor: status.color + '20' }} textStyle={{ color: status.color, fontSize: 12 }}>{status.label}</Chip>
+            <Chip style={{ backgroundColor: status.color + '20' }} textStyle={{ color: status.color, fontSize: 12 }}>{String(status.label)}</Chip>
           </View>
 
           <View style={styles.cardRow}>
-            <Text style={styles.label}>类型</Text>
-            <Text style={styles.value}>{TYPE_MAP[item.transferType] || item.transferType}</Text>
+            <Text style={styles.label}>{t('transferList.labelType')}</Text>
+            <Text style={styles.value}>{typeKey ? t(typeKey) : item.transferType}</Text>
           </View>
           <View style={styles.cardRow}>
-            <Text style={styles.label}>调出方</Text>
+            <Text style={styles.label}>{t('transferList.labelSource')}</Text>
             <Text style={styles.value}>{item.sourceFactory?.name || item.sourceFactoryId}</Text>
           </View>
           <View style={styles.cardRow}>
-            <Text style={styles.label}>调入方</Text>
+            <Text style={styles.label}>{t('transferList.labelTarget')}</Text>
             <Text style={styles.value}>{item.targetFactory?.name || item.targetFactoryId}</Text>
           </View>
           <View style={styles.cardRow}>
-            <Text style={styles.label}>金额</Text>
+            <Text style={styles.label}>{t('transferList.labelAmount')}</Text>
             <Text style={[styles.value, styles.amount]}>¥{formatNumberWithCommas(item.totalAmount)}</Text>
           </View>
           <View style={styles.cardRow}>
-            <Text style={styles.label}>日期</Text>
+            <Text style={styles.label}>{t('transferList.labelDate')}</Text>
             <Text style={styles.value}>{item.transferDate}</Text>
           </View>
         </Card.Content>
@@ -172,7 +178,7 @@ export default function TransferListScreen() {
     <View style={styles.container}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="调拨管理" />
+        <Appbar.Content title={t('transferList.title')} />
         <Appbar.Action icon="refresh" onPress={onRefresh} />
       </Appbar.Header>
 
@@ -180,7 +186,7 @@ export default function TransferListScreen() {
         <SegmentedButtons
           value={statusFilter}
           onValueChange={setStatusFilter}
-          buttons={TRANSFER_STATUS_TABS.map((t) => ({ value: t.value, label: t.label }))}
+          buttons={TRANSFER_STATUS_TABS.map((tab) => ({ value: tab.value, label: t(tab.labelKey) }))}
         />
       </View>
 
@@ -194,7 +200,7 @@ export default function TransferListScreen() {
             renderItem={renderTransfer}
             contentContainerStyle={styles.list}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-            ListEmptyComponent={<Text style={styles.empty}>暂无调拨单</Text>}
+            ListEmptyComponent={<Text style={styles.empty}>{t('transferList.empty')}</Text>}
           />
         )}
       </View>
@@ -207,7 +213,9 @@ export default function TransferListScreen() {
             screen: 'AIChat',
             params: {
               entityType: 'INTERNAL_TRANSFER',
-              initialMessage: `分析当前调拨列表${formatSummaryForAI(summary, { filter: { status: statusFilter } })}`,
+              initialMessage: t('transferList.aiAnalyzePrompt', {
+                summary: formatSummaryForAI(summary, { filter: { status: statusFilter } }),
+              }),
             },
           }))
         }
@@ -217,7 +225,7 @@ export default function TransferListScreen() {
         visible={actionSheetVisible}
         onClose={() => setActionSheetVisible(false)}
         actions={rowActions}
-        title={selectedTransfer ? `调拨单 ${selectedTransfer.transferNumber}` : ''}
+        title={selectedTransfer ? t('transferList.sheetTitle', { transferNumber: selectedTransfer.transferNumber }) : ''}
         aiTriggerEnabled
         onAITrigger={() => {
           if (!selectedTransfer) return;

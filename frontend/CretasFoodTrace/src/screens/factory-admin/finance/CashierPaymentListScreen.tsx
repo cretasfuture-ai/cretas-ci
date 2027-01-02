@@ -36,6 +36,7 @@ import {
 } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 
 import { apiClient } from '../../../services/api/apiClient';
 import { getFactoryId, FactoryIdStrategy } from '../../../utils/factoryIdHelper';
@@ -98,18 +99,19 @@ function formatDate(s: string | null | undefined): string {
   return s.slice(0, 10);
 }
 
-const SETTLEMENT_LABEL: Record<string, string> = {
-  PREPAID: '预付款',
-  CREDIT_FIRST: '先货后款',
-  NO_INVOICE: '无票结算',
-  MONTHLY: '月结',
-  CREDIT_PERIOD: '信用期',
-  IMMEDIATE: '即时付款',
+const SETTLEMENT_LABEL_KEYS: Record<string, string> = {
+  PREPAID: 'cashierPaymentList.settlement.PREPAID',
+  CREDIT_FIRST: 'cashierPaymentList.settlement.CREDIT_FIRST',
+  NO_INVOICE: 'cashierPaymentList.settlement.NO_INVOICE',
+  MONTHLY: 'cashierPaymentList.settlement.MONTHLY',
+  CREDIT_PERIOD: 'cashierPaymentList.settlement.CREDIT_PERIOD',
+  IMMEDIATE: 'cashierPaymentList.settlement.IMMEDIATE',
 };
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function CashierPaymentListScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation();
   const factoryId = getFactoryId(undefined, FactoryIdStrategy.REQUIRED);
 
@@ -126,15 +128,15 @@ export default function CashierPaymentListScreen() {
       if (res.success) {
         setItems(res.data ?? []);
       } else {
-        Alert.alert('加载失败', res.message || '请重试');
+        Alert.alert(t('cashierPaymentList.loadFailedTitle'), res.message || t('cashierPaymentList.retry'));
       }
     } catch (err) {
-      handleError(err, { title: '加载出纳付款列表失败' });
+      handleError(err, { title: t('cashierPaymentList.loadFailedTitleFull') });
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [factoryId]);
+  }, [factoryId, t]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -147,12 +149,16 @@ export default function CashierPaymentListScreen() {
 
   function confirmMarkPaid(item: PaymentRequestApprovedDTO) {
     Alert.alert(
-      `确认付款 — ${item.requestNumber}`,
-      `供应商: ${item.supplierName}\n采购单: ${item.purchaseOrderNumber}\n金额: ${formatAmount(item.amount)}\n\n确认已完成付款？`,
+      t('cashierPaymentList.confirmTitle', { requestNumber: item.requestNumber }),
+      t('cashierPaymentList.confirmMessage', {
+        supplierName: item.supplierName,
+        purchaseOrderNumber: item.purchaseOrderNumber,
+        amount: formatAmount(item.amount),
+      }),
       [
-        { text: '取消', style: 'cancel' },
+        { text: t('cashierPaymentList.cancel'), style: 'cancel' },
         {
-          text: '确认付款',
+          text: t('cashierPaymentList.confirmPay'),
           style: 'default',
           onPress: () => doMarkPaid(item),
         },
@@ -168,19 +174,19 @@ export default function CashierPaymentListScreen() {
         {},
       );
       if (res.success) {
-        Alert.alert('成功', '付款已确认，账款已更新');
+        Alert.alert(t('cashierPaymentList.successTitle'), t('cashierPaymentList.paySuccess'));
         fetchData();
       } else {
-        Alert.alert('操作失败', res.message || '请重试');
+        Alert.alert(t('cashierPaymentList.actionFailedTitle'), res.message || t('cashierPaymentList.retry'));
       }
     } catch (err: unknown) {
       const status = (err as { response?: { status?: number; data?: { message?: string } } })?.response?.status;
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       if (status === 409) {
-        Alert.alert('重复操作', msg || '该付款申请已付款，请刷新列表');
+        Alert.alert(t('cashierPaymentList.duplicateTitle'), msg || t('cashierPaymentList.duplicateMessage'));
         fetchData();
       } else {
-        handleError(err, { title: '付款确认失败' });
+        handleError(err, { title: t('cashierPaymentList.payFailedTitle') });
       }
     } finally {
       setPaying(null);
@@ -191,6 +197,11 @@ export default function CashierPaymentListScreen() {
 
   function renderItem({ item }: { item: PaymentRequestApprovedDTO }) {
     const isPaying = paying === item.id;
+    const settlementLabel =
+      item.settlementTypeDisplayName ||
+      (item.settlementType && SETTLEMENT_LABEL_KEYS[item.settlementType]
+        ? t(SETTLEMENT_LABEL_KEYS[item.settlementType]!)
+        : null);
     return (
       <Card style={styles.card} elevation={1}>
         <Card.Content>
@@ -199,9 +210,9 @@ export default function CashierPaymentListScreen() {
             <Text variant="labelMedium" style={styles.requestNumber}>
               {item.requestNumber}
             </Text>
-            {item.settlementTypeDisplayName ? (
+            {settlementLabel ? (
               <Chip compact style={styles.chip}>
-                {item.settlementTypeDisplayName}
+                {String(settlementLabel)}
               </Chip>
             ) : null}
           </View>
@@ -211,7 +222,7 @@ export default function CashierPaymentListScreen() {
             {item.supplierName}
           </Text>
           <Text variant="bodySmall" style={styles.poNumber}>
-            采购单: {item.purchaseOrderNumber}
+            {t('cashierPaymentList.poLabel', { number: item.purchaseOrderNumber })}
           </Text>
 
           {/* 原料明细（防呆：让出纳核实明细与金额匹配） */}
@@ -232,7 +243,7 @@ export default function CashierPaymentListScreen() {
               ))}
               {item.items.length > 3 && (
                 <Text variant="bodySmall" style={styles.moreItems}>
-                  +{item.items.length - 3} 项原料
+                  {t('cashierPaymentList.moreItems', { count: item.items.length - 3 })}
                 </Text>
               )}
             </View>
@@ -243,12 +254,12 @@ export default function CashierPaymentListScreen() {
           {/* 金额 + 操作按钮 */}
           <View style={styles.footer}>
             <View>
-              <Text variant="bodySmall" style={styles.amountLabel}>待付金额</Text>
+              <Text variant="bodySmall" style={styles.amountLabel}>{t('cashierPaymentList.amountLabel')}</Text>
               <Text variant="titleLarge" style={styles.amount}>
                 {formatAmount(item.amount)}
               </Text>
               <Text variant="bodySmall" style={styles.dateText}>
-                批准时间: {formatDate(item.approvedAt)}
+                {t('cashierPaymentList.approvedAt', { date: formatDate(item.approvedAt) })}
               </Text>
             </View>
             <Button
@@ -259,7 +270,7 @@ export default function CashierPaymentListScreen() {
               style={styles.payButton}
               testID={`cashier-payment-mark-paid-${item.id}`}
             >
-              确认付款
+              {t('cashierPaymentList.confirmPay')}
             </Button>
           </View>
         </Card.Content>
@@ -272,11 +283,11 @@ export default function CashierPaymentListScreen() {
       <SafeAreaView style={styles.container} edges={['top']}>
         <Appbar.Header>
           <Appbar.BackAction onPress={() => navigation.goBack()} />
-          <Appbar.Content title="出纳付款" />
+          <Appbar.Content title={t('cashierPaymentList.title')} />
         </Appbar.Header>
         <View style={styles.center}>
           <ActivityIndicator size="large" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('cashierPaymentList.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -286,7 +297,10 @@ export default function CashierPaymentListScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="出纳付款" subtitle={`${items.length} 笔待付款`} />
+        <Appbar.Content
+          title={t('cashierPaymentList.title')}
+          subtitle={t('cashierPaymentList.subtitlePending', { count: items.length })}
+        />
         <Appbar.Action icon="refresh" onPress={onRefresh} />
       </Appbar.Header>
 
@@ -302,9 +316,9 @@ export default function CashierPaymentListScreen() {
         }
         ListEmptyComponent={
           <View style={styles.emptyCenter}>
-            <Text variant="bodyLarge" style={styles.emptyTitle}>暂无待付款申请</Text>
+            <Text variant="bodyLarge" style={styles.emptyTitle}>{t('cashierPaymentList.emptyTitle')}</Text>
             <Text variant="bodySmall" style={styles.emptySubtitle}>
-              所有已审批的付款申请将显示在这里
+              {t('cashierPaymentList.emptySubtitle')}
             </Text>
           </View>
         }

@@ -30,20 +30,20 @@ import {
 type NavigationProp = NativeStackNavigationProp<FAManagementStackParamList, 'FormTemplateList'>;
 
 // 实体类型显示名称映射
-const ENTITY_TYPE_LABELS: Record<EntityType, { zh: string; en: string; icon: string; color: string }> = {
-  QUALITY_CHECK: { zh: '质检表单', en: 'Quality Check', icon: 'clipboard-check', color: '#52c41a' },
-  MATERIAL_BATCH: { zh: '原料批次', en: 'Material Batch', icon: 'package-variant', color: '#1890ff' },
-  PROCESSING_BATCH: { zh: '生产批次', en: 'Processing Batch', icon: 'cog', color: '#722ed1' },
-  SHIPMENT: { zh: '出货记录', en: 'Shipment', icon: 'truck-delivery', color: '#fa8c16' },
-  EQUIPMENT: { zh: '设备信息', en: 'Equipment', icon: 'tools', color: '#13c2c2' },
-  DISPOSAL_RECORD: { zh: '报废记录', en: 'Disposal Record', icon: 'delete', color: '#f5222d' },
-  PRODUCT_TYPE: { zh: '产品类型', en: 'Product Type', icon: 'barcode', color: '#2196f3' },
-  PRODUCTION_PLAN: { zh: '生产计划', en: 'Production Plan', icon: 'calendar-clock', color: '#ff9800' },
-  SCALE_DEVICE: { zh: '电子秤设备', en: 'Scale Device', icon: 'scale', color: '#607d8b' },
-  SCALE_PROTOCOL: { zh: '电子秤协议', en: 'Scale Protocol', icon: 'file-document-outline', color: '#795548' },
-  ISAPI_DEVICE: { zh: 'ISAPI设备', en: 'ISAPI Device', icon: 'video', color: '#9c27b0' },
-  RAW_MATERIAL_TYPE: { zh: '原料类型', en: 'Raw Material Type', icon: 'package-variant-closed', color: '#00897b' },
-  PURCHASE_ORDER: { zh: '采购订单', en: 'Purchase Order', icon: 'file-document-edit', color: '#5c6bc0' },
+const ENTITY_TYPE_LABELS: Record<EntityType, { labelKey: string; icon: string; color: string }> = {
+  QUALITY_CHECK: { labelKey: 'formTemplate.entityTypes.QUALITY_CHECK', icon: 'clipboard-check', color: '#52c41a' },
+  MATERIAL_BATCH: { labelKey: 'formTemplate.entityTypes.MATERIAL_BATCH', icon: 'package-variant', color: '#1890ff' },
+  PROCESSING_BATCH: { labelKey: 'formTemplate.entityTypes.PROCESSING_BATCH', icon: 'cog', color: '#722ed1' },
+  SHIPMENT: { labelKey: 'formTemplate.entityTypes.SHIPMENT', icon: 'truck-delivery', color: '#fa8c16' },
+  EQUIPMENT: { labelKey: 'formTemplate.entityTypes.EQUIPMENT', icon: 'tools', color: '#13c2c2' },
+  DISPOSAL_RECORD: { labelKey: 'formTemplate.entityTypes.DISPOSAL_RECORD', icon: 'delete', color: '#f5222d' },
+  PRODUCT_TYPE: { labelKey: 'formTemplate.entityTypes.PRODUCT_TYPE', icon: 'barcode', color: '#2196f3' },
+  PRODUCTION_PLAN: { labelKey: 'formTemplate.entityTypes.PRODUCTION_PLAN', icon: 'calendar-clock', color: '#ff9800' },
+  SCALE_DEVICE: { labelKey: 'formTemplate.entityTypes.SCALE_DEVICE', icon: 'scale', color: '#607d8b' },
+  SCALE_PROTOCOL: { labelKey: 'formTemplate.entityTypes.SCALE_PROTOCOL', icon: 'file-document-outline', color: '#795548' },
+  ISAPI_DEVICE: { labelKey: 'formTemplate.entityTypes.ISAPI_DEVICE', icon: 'video', color: '#9c27b0' },
+  RAW_MATERIAL_TYPE: { labelKey: 'formTemplate.entityTypes.RAW_MATERIAL_TYPE', icon: 'package-variant-closed', color: '#00897b' },
+  PURCHASE_ORDER: { labelKey: 'formTemplate.entityTypes.PURCHASE_ORDER', icon: 'file-document-edit', color: '#5c6bc0' },
 };
 
 // 所有支持的实体类型
@@ -70,8 +70,7 @@ interface EntityCardProps {
 }
 
 function EntityCard({ entityType, template, onPress }: EntityCardProps) {
-  const { i18n } = useTranslation();
-  const isZh = i18n.language.startsWith('zh');
+  const { t } = useTranslation('home');
   const config = ENTITY_TYPE_LABELS[entityType];
 
   const hasCustom = template !== null;
@@ -91,20 +90,20 @@ function EntityCard({ entityType, template, onPress }: EntityCardProps) {
         <Icon source={config.icon} size={28} color={config.color} />
       </View>
       <View style={styles.entityContent}>
-        <Text style={styles.entityTitle}>{isZh ? config.zh : config.en}</Text>
+        <Text style={styles.entityTitle}>{t(config.labelKey)}</Text>
         {hasCustom ? (
           <View style={styles.entityMeta}>
             <Chip
               style={[styles.statusChip, { backgroundColor: '#e6f7ff' }]}
               textStyle={{ fontSize: 11, color: '#1890ff' }}
             >
-              {isZh ? `${fieldCount} 个自定义字段` : `${fieldCount} custom fields`}
+              {String(t('formTemplate.customFieldsCount', { count: fieldCount }))}
             </Chip>
             <Text style={styles.versionText}>v{template.version}</Text>
           </View>
         ) : (
           <Text style={styles.entitySubtitle}>
-            {isZh ? '使用默认配置' : 'Using default config'}
+            {t('formTemplate.usingDefault')}
           </Text>
         )}
       </View>
@@ -119,8 +118,7 @@ interface StatisticsCardProps {
 }
 
 function StatisticsCard({ stats, loading }: StatisticsCardProps) {
-  const { t, i18n } = useTranslation('home');
-  const isZh = i18n.language.startsWith('zh');
+  const { t } = useTranslation('home');
 
   if (loading) {
     return (
@@ -137,17 +135,17 @@ function StatisticsCard({ stats, loading }: StatisticsCardProps) {
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
           <Text style={styles.statValue}>{stats.totalCount}</Text>
-          <Text style={styles.statLabel}>{isZh ? '自定义模版' : 'Custom Templates'}</Text>
+          <Text style={styles.statLabel}>{t('formTemplate.statsCard.customTemplates')}</Text>
         </View>
         <View style={[styles.statItem, styles.statItemBorder]}>
           <Text style={styles.statValue}>{stats.aiGeneratedCount}</Text>
-          <Text style={styles.statLabel}>{isZh ? 'AI 生成' : 'AI Generated'}</Text>
+          <Text style={styles.statLabel}>{t('formTemplate.statsCard.aiGenerated')}</Text>
         </View>
         <View style={styles.statItem}>
           <Text style={[styles.statValue, { color: '#52c41a' }]}>
             {Math.round(stats.coverageRate * 100)}%
           </Text>
-          <Text style={styles.statLabel}>{isZh ? '配置覆盖率' : 'Coverage'}</Text>
+          <Text style={styles.statLabel}>{t('formTemplate.statsCard.coverage')}</Text>
         </View>
       </View>
     </View>
@@ -156,8 +154,7 @@ function StatisticsCard({ stats, loading }: StatisticsCardProps) {
 
 export function FormTemplateListScreen() {
   const navigation = useNavigation<NavigationProp>();
-  const { t, i18n } = useTranslation('home');
-  const isZh = i18n.language.startsWith('zh');
+  const { t } = useTranslation('home');
 
   const [templates, setTemplates] = useState<FormTemplate[]>([]);
   const [statistics, setStatistics] = useState<TemplateStatistics | null>(null);
@@ -193,15 +190,15 @@ export function FormTemplateListScreen() {
     } catch (error) {
       console.error('[FormTemplateListScreen] Load error:', error);
       Alert.alert(
-        isZh ? '加载失败' : 'Load Failed',
-        isZh ? '无法加载模版列表，请稍后重试' : 'Failed to load templates, please try again'
+        t('formTemplate.loadFailedTitle'),
+        t('formTemplate.loadFailedMessage')
       );
     } finally {
       setLoading(false);
       setRefreshing(false);
       setStatsLoading(false);
     }
-  }, [isZh]);
+  }, [t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -223,7 +220,7 @@ export function FormTemplateListScreen() {
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#667eea" />
           <Text style={styles.loadingText}>
-            {isZh ? '加载中...' : 'Loading...'}
+            {t('formTemplate.loading')}
           </Text>
         </View>
       </SafeAreaView>
@@ -239,10 +236,10 @@ export function FormTemplateListScreen() {
         </TouchableOpacity>
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>
-            {t('formTemplate.title', isZh ? '表单模版管理' : 'Form Templates')}
+            {t('formTemplate.title')}
           </Text>
           <Text style={styles.headerSubtitle}>
-            {t('formTemplate.subtitle', isZh ? '管理各业务表单的自定义字段' : 'Manage custom fields for business forms')}
+            {t('formTemplate.subtitle')}
           </Text>
         </View>
       </View>
@@ -260,16 +257,14 @@ export function FormTemplateListScreen() {
         <View style={styles.hintContainer}>
           <Icon source="information-outline" size={16} color="#666" />
           <Text style={styles.hintText}>
-            {isZh
-              ? '点击任意表单类型可查看详情、版本历史和回滚操作'
-              : 'Tap any form type to view details, version history and rollback options'}
+            {t('formTemplate.hint')}
           </Text>
         </View>
 
         {/* 实体类型列表 */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            {isZh ? '业务表单' : 'Business Forms'}
+            {t('formTemplate.businessForms')}
           </Text>
           <View style={styles.entityList}>
             {ALL_ENTITY_TYPES.map((entityType) => (
@@ -286,9 +281,7 @@ export function FormTemplateListScreen() {
         {/* 底部说明 */}
         <View style={styles.footerNote}>
           <Text style={styles.footerNoteText}>
-            {isZh
-              ? '自定义字段会与系统默认字段合并显示在表单中'
-              : 'Custom fields will be merged with default fields in forms'}
+            {t('formTemplate.footerNote')}
           </Text>
         </View>
       </ScrollView>

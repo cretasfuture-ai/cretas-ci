@@ -232,7 +232,7 @@ async function focusChart(key: string) {
 
         <CompatTabs data-tour="business.tabs" v-model="activeTab" class="hub-tabs" @tab-change="(name: string | number) => syncQuery(String(name))">
           <CompatTabPane :label="t('common.bizHub.tabFinance')" name="finance" lazy>
-            <FinancialDashboardPBI />
+            <FinancialDashboardPBI :key="authStore.factoryId" merged-mode />
           </CompatTabPane>
           <CompatTabPane :label="t('common.bizHub.tabSales')" name="sales" lazy>
             <SalesAnalysis />

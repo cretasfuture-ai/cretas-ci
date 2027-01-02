@@ -9,9 +9,11 @@ import ElementPlus from 'element-plus';
 import { describe, expect, it, vi } from 'vitest';
 import { i18n } from '@/i18n';
 import FinancialDashboardPBI from '@/views/smart-bi/FinancialDashboardPBI.vue';
+import * as uploads from '@/api/smartbi/upload';
 
 const h = vi.hoisted(() => ({
   canViewPrice: true,
+  factoryType: 'FACTORY',
   analyzeChart: vi.fn().mockResolvedValue({ success: true, analysis: '' }),
   get: vi.fn(), batchGenerate: vi.fn(), exportPDF: vi.fn(), exportPPT: vi.fn(), exportExcel: vi.fn(), render: vi.fn(),
 }));
@@ -32,6 +34,16 @@ vi.mock('@/views/production/productionFeedback', () => ({
   }),
 }));
 vi.mock('@/api/request', async original => ({ ...(await original<typeof import('@/api/request')>()), get: h.get }));
+vi.mock('../SalesAnalysis.vue', () => ({ default: {} }));
+vi.mock('@/views/analytics/trends/index.vue', () => ({ default: {} }));
+vi.mock('@/views/indicator-center/IndicatorCenterDashboard.vue', () => ({ default: {} }));
+vi.mock('../components/analysis/AnalysisChatPanel.vue', () => ({ default: {} }));
+vi.mock('../components/analysis/ChartInsights.vue', () => ({ default: {} }));
+vi.mock('@/views/smart-bi/smartBiAFeedback', () => ({ useSmartBiAFeedback: () => ({ notify: {} }) }));
+vi.mock('@/api/smartbi/factoryOverview', () => ({
+  getFactorySalesSummary: async () => ({}), getFactoryFinance: async () => ({}),
+  getFactoryTrend: async () => ({}), getFactoryProductionByProduct: async () => [], getFactoryKpi: async () => ({}),
+}));
 vi.mock('@/api/smartbi/financial-dashboard', async original => ({
   ...(await original<typeof import('@/api/smartbi/financial-dashboard')>()),
   batchGenerate: h.batchGenerate,
@@ -42,7 +54,7 @@ vi.mock('@/api/smartbi/financial-dashboard', async original => ({
 }));
 vi.mock('@/store/modules/auth', async () => {
   const { reactive } = await import('vue');
-  return { useAuthStore: () => reactive({ factoryId: 'F006', factoryType: 'FACTORY' }) };
+  return { useAuthStore: () => reactive({ factoryId: 'F006', factoryType: h.factoryType }) };
 });
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => ({ canViewPrice: h.canViewPrice, canWrite: () => false }) }));
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: { upload_id: '7' } }), useRouter: () => ({}) }));
@@ -111,6 +123,84 @@ const testStubs = {
 };
 
 describe('FinancialDashboardPBI', () => {
+  it('B485: hub ignores upload bookmarks and refreshes merged metrics only for the applied period', async ({ onTestFinished }) => {
+    const { default: BusinessAnalysisHub } = await import('../BusinessAnalysisHub.vue');
+    const history = vi.spyOn(uploads, 'getUploadHistory');
+    const response = (amount: number, amountsHidden = false) => ({ success: true, data: {
+      amountsHidden, overview: { kpiCards: [{ key: 'SALES_AMOUNT', rawValue: amount }, { key: 'ORDER_COUNT', rawValue: 2 }] },
+    } });
+    h.get.mockReset().mockResolvedValue(response(120.015));
+    const hub = mount(BusinessAnalysisHub, { global: { plugins: [ElementPlus], stubs: {
+      ...testStubs, ChartInsights: true, AnalysisChatPanel: true, FactoryCostAnalysis: true, FinanceAnalysis: true,
+      CompatPopover: { template: '<div><slot name="reference"/><slot/></div>' }, PeriodSelector: true,
+    } } });
+    onTestFinished(() => { hub.unmount(); history.mockRestore(); });
+    await flushPromises();
+    const view = hub.getComponent(FinancialDashboardPBI);
+    const summary = () => view.get('[data-testid="merged-finance"]').text();
+    expect(summary()).toContain('120.015');
+    expect(summary()).toContain('暂不支持跨文件汇总');
+    expect(view.find('[data-testid="financial-upload-select"]').exists()).toBe(false);
+    expect(view.find('input[placeholder*="上传记录"]').exists()).toBe(false);
+    expect(view.text()).not.toContain('请选择数据源');
+    expect(h.get).toHaveBeenCalledTimes(1);
+    const apply = async (value: string) => {
+      await view.get('[data-testid="period-trigger"]').trigger('click');
+      view.getComponent({ name: 'PeriodSelector' }).vm.$emit('update:modelValue', {
+        type: 'month', year: 2024, value, allHistory: false,
+      });
+      await view.get('[data-testid="period-apply"]').trigger('click');
+      await flushPromises();
+    };
+    let finishJanuary!: (value: unknown) => void;
+    h.get.mockImplementationOnce(() => new Promise(resolve => { finishJanuary = resolve; }));
+    await apply('2024-01');
+    expect(summary()).not.toContain('120.015');
+    h.get.mockResolvedValueOnce(response(0));
+    await apply('2024-02');
+    expect(h.get.mock.calls[1][1].signal.aborted).toBe(true);
+    expect(h.get.mock.calls[2][1].params).toEqual({ startDate: '2024-02-01', endDate: '2024-02-29' });
+    finishJanuary(response(999));
+    await flushPromises();
+    expect(view.get('[data-testid="merged-finance"] strong').text()).toBe('0');
+    expect(summary()).not.toContain('999');
+    h.get.mockResolvedValueOnce(response(888, true));
+    await apply('2024-03');
+    expect(summary()).toContain('当前权限下不显示金额');
+    expect(summary()).not.toContain('888');
+    h.get.mockResolvedValueOnce({ success: true, data: { overview: { kpiCards: [] } } });
+    await apply('2024-04');
+    expect(view.get('[data-testid="merged-finance"] strong').text()).toBe('—');
+    h.get.mockRejectedValueOnce(new Error('Summary unavailable'));
+    await apply('2024-05');
+    expect(summary()).toContain('Summary unavailable');
+    expect(h.get).toHaveBeenCalledTimes(6);
+    for (const [url, config] of h.get.mock.calls) {
+      expect(url).toBe('/F006/smart-bi/analysis/sales');
+      expect(Object.keys(config.params).sort()).toEqual(['endDate', 'startDate']);
+    }
+    expect(history).not.toHaveBeenCalled();
+    expect(h.batchGenerate).not.toHaveBeenCalled();
+  });
+
+  it('B485: restaurant hub keeps the analysis fallback and never requests factory sales or uploads', async ({ onTestFinished }) => {
+    h.factoryType = 'RESTAURANT';
+    h.get.mockClear();
+    const history = vi.spyOn(uploads, 'getUploadHistory');
+    onTestFinished(() => { h.factoryType = 'FACTORY'; history.mockRestore(); });
+    const view = mount(FinancialDashboardPBI, { props: { mergedMode: true }, global: {
+      plugins: [ElementPlus], stubs: { ...testStubs, FinanceAnalysis: true },
+    } });
+    onTestFinished(() => view.unmount());
+    await flushPromises();
+    expect(view.get('[role="tab"][data-value="analysis"]').attributes('aria-selected')).toBe('true');
+    await view.get('[role="tab"][data-value="dashboard"]').trigger('click');
+    await flushPromises();
+    expect(view.find('[data-testid="financial-upload-select"]').exists()).toBe(false);
+    expect(history).not.toHaveBeenCalled();
+    expect(h.get).not.toHaveBeenCalled();
+  });
+
   it('B486 localizes net cash flow without counting the balance or changing the source scale', async () => {
     h.get.mockResolvedValue({ success: true, data: [] });
     const view = mount(FinancialDashboardPBI, { global: { plugins: [ElementPlus], stubs: testStubs } });

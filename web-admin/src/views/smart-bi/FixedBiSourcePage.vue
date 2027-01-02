@@ -98,7 +98,7 @@ function selectKpi(sub: string | number | boolean) {
       </CompatTabs>
       <!-- AI 存档报告按本系统的销售、财务、库存生成；黑湖厂在黑湖页签看黑湖报告板，存档留在「本系统」。 -->
       <p v-if="page === 'report'" class="bi-report-archive-note" data-testid="report-archive-note">{{ t('common.blacklakeFixed.source.reportArchiveNative') }}</p>
-      <BlacklakeFixedBoard :factory-id="factoryId" :module="selectedModule" :default-period="period" :overview="overview" />
+      <BlacklakeFixedBoard :factory-id="factoryId" :module="selectedModule" :default-period="period" :overview="overview" :can-view-price="permission.canViewPrice" />
     </template>
     <!-- 本系统数据页统一挂「问 AI」抽屉 (B525)；黑湖固定看板自带对话分析，不重复挂 -->
     <component :is="nativeHost" v-else><slot :hasExternalSource="true" /></component>

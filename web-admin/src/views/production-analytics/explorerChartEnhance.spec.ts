@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import type { FactoryChartSpec } from '@/api/smartbi/factoryExplorer';
+import { deriveExplorerTable, enhanceExplorerOption, formatExplorerCell, matchesPresetSpec } from './explorerChartEnhance';
+
+const spec: FactoryChartSpec = {
+  version: 1, dataset: 'native_production', chartType: 'bar', seriesBy: 'none',
+  x: { dimension: 'product', timeGrain: 'day' },
+  y: [{ metric: 'actual_qty', axis: 'auto', seriesType: 'auto' }],
+  filters: { productTypeIds: [], processNames: [], onlyCosted: false },
+  sort: { by: 'x', order: 'asc' }, topN: 10,
+};
+const category = (count: number) => ({
+  type: 'category', data: Array.from({ length: count }, (_, i) => 'Item ' + i), axisLabel: { margin: 12 },
+});
+const formatted = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(12345.678);
+
+describe('chart presentation', () => {
+  it.each([
+    [5, false, 0, 0], [8, true, 0, 24], [10, false, 0, 24],
+    [16, true, 0, 24], [17, true, 'auto', 24], [17, false, 0, 24],
+  ] as const)('sets label density for %i categories (narrow %s)', (count, narrow, interval, rotate) => {
+    const option = enhanceExplorerOption({ xAxis: category(count) }, { ...spec, chartType: 'auto' }, narrow);
+    expect(option).toMatchObject({
+      xAxis: { axisLabel: { interval, rotate, width: narrow ? 72 : 112, margin: 12, overflow: 'truncate', ellipsis: '…' } },
+      grid: { containLabel: true, top: 28, bottom: count > 5 ? 92 : 64, right: narrow ? 20 : 48 },
+      tooltip: { confine: true, axisPointer: { type: 'shadow' } },
+    });
+  });
+
+  it('clones nested metadata and preserves stack colors and backend tooltip settings', () => {
+    const point = { value: 25, xValue: 'a', seriesValue: 'b' };
+    const original = {
+      xAxis: category(8), tooltip: { renderMode: 'richText' },
+      series: [{ type: 'bar', seriesValue: 'b', itemStyle: { color: 'red' }, data: [point] }],
+    };
+    const snapshot = structuredClone(original);
+    const result = enhanceExplorerOption(original, { ...spec, chartType: 'stacked_bar' }, false);
+    expect(result).toMatchObject({
+      tooltip: { confine: true, renderMode: 'richText', axisPointer: { type: 'shadow' } },
+      series: [{ ...original.series[0], cursor: 'pointer', barMaxWidth: 44, emphasis: { focus: 'series' },
+        itemStyle: { color: 'red', borderRadius: [0, 0, 0, 0] } }],
+    });
+    expect((result.series as typeof original.series)[0].data[0]).not.toBe(point);
+    expect(original).toEqual(snapshot);
+  });
+
+  it('formats dual axes and individual series without bridging missing samples', () => {
+    const result = enhanceExplorerOption({
+      xAxis: [category(10)], yAxis: [{ type: 'value' }, { type: 'value', position: 'right' }],
+      series: [{ type: 'bar' }, { type: 'line', yAxisIndex: 1, connectNulls: true, lineStyle: { color: 'green' } }],
+    }, { ...spec, chartType: 'combo' }, false);
+    expect(result).toMatchObject({
+      grid: { top: 46 }, legend: { type: 'scroll', top: 6, itemGap: 14 }, tooltip: { axisPointer: { type: 'cross' } },
+      series: [{ itemStyle: { borderRadius: [4, 4, 0, 0] } },
+        { connectNulls: false, symbolSize: 7, lineStyle: { color: 'green', width: 2.5 } }],
+    });
+    const axes = result.yAxis as Array<{ axisLabel: { formatter: (v: number) => string } }>;
+    const series = result.series as Array<{ tooltip: { valueFormatter: (v: unknown) => string } }>;
+    expect(axes[0].axisLabel.formatter(12345.678)).toBe(formatted);
+    expect(axes[1].axisLabel.formatter(25)).toBe('25%');
+    expect(series[0].tooltip.valueFormatter(12345.678)).toBe(formatted);
+    expect(series[1].tooltip.valueFormatter(25)).toBe('25%');
+    expect(series[1].tooltip.valueFormatter(null)).toBe('—');
+  });
+
+  it('recognizes a rate on the left axis', () => {
+    const result = enhanceExplorerOption({ yAxis: { type: 'value', name: 'Rate' }, series: [{ type: 'line' }] },
+      { ...spec, chartType: 'line', y: [{ ...spec.y[0], metric: 'defect_rate' }] }, false);
+    expect(result.yAxis).toMatchObject({ nameGap: 10, nameLocation: 'end', nameTextStyle: { align: 'left' } });
+    const axis = result.yAxis as { axisLabel: { formatter: (v: number) => string } };
+    expect(axis.axisLabel.formatter(0)).toBe('0%');
+  });
+
+  it.each(['heatmap', 'scatter'])('keeps %s axes and coordinates intact', chartType => {
+    const original = { xAxis: category(8), series: [{ type: chartType, data: [[0, 0, 15]] }] };
+    expect(enhanceExplorerOption(original, { ...spec, chartType }, true)).toMatchObject({
+      xAxis: original.xAxis, grid: { containLabel: true }, tooltip: { confine: true },
+      series: [{ ...original.series[0], cursor: 'pointer' }],
+    });
+  });
+});
+
+describe('table and drill keys', () => {
+  it('prefers a supplied table, even when explicitly empty, and skips unavailable charts', () => {
+    const columns = [{ key: 'total', label: 'Total' }];
+    const rows: Record<string, unknown>[] = [];
+    const echartsOption = { xAxis: category(2), series: [{ type: 'bar', data: [0, 1] }] };
+    const table = deriveExplorerTable({ status: 'ok', columns, rows, echartsOption });
+    expect(table.rows).toBe(rows);
+    expect(table.columns).toBe(columns);
+    expect(deriveExplorerTable({ status: 'forbidden', echartsOption })).toEqual({ columns: [], rows: [] });
+  });
+
+  it('pairs category rows with raw keys, including zero and null values', () => {
+    expect(deriveExplorerTable({ status: 'ok', resolvedSpec: spec, xKeys: ['raw'], echartsOption: {
+      xAxis: category(2), series: [{ name: 'Qty', data: [{ value: 0 }, 2] }, { data: [null, 12] }],
+    } }, { product: 'Product' })).toEqual({
+      columns: [{ key: 'label', label: 'Product' }, { key: 's0', label: 'Qty' }, { key: 's1', label: 'S2' }],
+      rows: [{ label: 'Item 0', _xValue: 'raw', s0: 0, s1: null }, { label: 'Item 1', _xValue: 'Item 1', s0: 2, s1: 12 }],
+    });
+  });
+
+  it('flattens grouped scatter points including bubble size', () => {
+    const table = deriveExplorerTable({ status: 'ok', echartsOption: {
+      xAxis: { name: 'Qty' }, yAxis: { name: 'Cost' },
+      series: [
+        { type: 'scatter', data: [{ name: 'A', xValue: 'x', seriesValue: 's', value: [2, 3, 4] }] },
+        { type: 'scatter', data: [{ name: 'B', value: [0, 7, null] }] },
+      ],
+    } });
+    expect(table.columns.map(c => c.label)).toEqual(['X', 'Qty', 'Cost', 'D3']);
+    expect(table.rows).toEqual([
+      { name: 'A', _xValue: 'x', _seriesValue: 's', d0: 2, d1: 3, d2: 4 },
+      { name: 'B', _xValue: 'B', _seriesValue: null, d0: 0, d1: 7, d2: null },
+    ]);
+  });
+
+  it('uses sparse heatmap coordinates instead of point order', () => {
+    const table = deriveExplorerTable({ status: 'ok', xKeys: ['a', 'b'], seriesKeys: ['s'], echartsOption: {
+      xAxis: category(2), yAxis: { data: ['Group'] }, series: [{ type: 'heatmap', data: [[1, 0, 0]] }],
+    } });
+    expect(table.rows).toEqual([{ x: 'Item 1', series: 'Group', value: 0, _xValue: 'b', _seriesValue: 's' }]);
+  });
+});
+
+it('formats cells without coercing identifiers or hiding zero', () => {
+  expect([undefined, null, '', true, false, 0, 12345.678, '0001', Infinity].map(formatExplorerCell))
+    .toEqual(['—', '—', '—', '✓', '—', '0', formatted, '0001', 'Infinity']);
+});
+
+it('matches resolved presets despite filters, but rejects changes to chart identity', () => {
+  expect(matchesPresetSpec({ ...spec, chartType: 'auto', filters: { ...spec.filters, unit: 'KG', startDate: '2026-01-01' },
+    topN: 5 }, spec)).toBe(true);
+  for (const patch of [{ dataset: 'other' }, { x: { ...spec.x, dimension: 'date' } }, { seriesBy: 'unit' },
+    { chartType: 'line' }, { y: [{ ...spec.y[0], metric: 'defect_rate' }] }, { y: [] }]) {
+    expect(matchesPresetSpec({ ...spec, ...patch }, spec)).toBe(false);
+  }
+});

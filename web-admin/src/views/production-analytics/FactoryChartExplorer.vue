@@ -14,6 +14,7 @@ import echarts from '@/utils/echarts';
 import {
   applySpecPatch, diffChangedControls, pushSpecHistory, sanitizeSpecForCatalog, type ExplorerControl,
 } from './factoryChartExplorerState';
+import { deriveExplorerTable, enhanceExplorerOption, formatExplorerCell, matchesPresetSpec } from './explorerChartEnhance';
 
 const props = defineProps<{
   factoryId: string;
@@ -30,6 +31,18 @@ const loading = ref(false);
 const retryDataset = ref<string>();
 const failure = ref('');
 const showTable = ref(false);
+const tableEl = ref<HTMLElement>();
+watch(showTable, visible => {
+  if (visible) tableEl.value?.scrollIntoView({ block: 'nearest' });
+}, { flush: 'post' });
+const isFullscreen = ref(false);
+const derivedTable = computed(() => {
+  const data = queryData.value;
+  const c = catalog.value;
+  if (data?.status !== 'ok' || !c) return { columns: [], rows: [] };
+  const labels = Object.fromEntries([...c.dimensions, ...c.seriesBy, ...c.metrics].map(o => [o.id, o.label]));
+  return deriveExplorerTable(data, labels);
+});
 const instruction = ref('');
 const editing = ref(false);
 const banner = ref('');
@@ -208,7 +221,18 @@ async function edit() {
   }
 }
 
+function onTableRowClick(row: Record<string, unknown>) {
+  if (typeof row._xValue !== 'string') return;
+  void drill({
+    xValue: row._xValue, seriesValue: typeof row._seriesValue === 'string' ? row._seriesValue : undefined,
+    name: String(row.label ?? row.x ?? row.name ?? row._xValue),
+    seriesName: typeof row.series === 'string' ? row.series : undefined,
+  });
+}
+
 async function drill(params: {
+  xValue?: string;
+  seriesValue?: string;
   dataIndex?: number;
   seriesIndex?: number;
   name?: string;
@@ -216,13 +240,17 @@ async function drill(params: {
   data?: unknown;
 }) {
   const data = queryData.value;
-  if (data?.status !== 'ok' || !data.resolvedSpec) return;
+  const current = data?.resolvedSpec ?? spec.value;
+  if (data?.status !== 'ok' || !current) return;
   const xKeys = data.xKeys ?? [];
   const seriesKeys = data.seriesKeys ?? [];
   let xValue = params.dataIndex != null ? xKeys[params.dataIndex] : undefined;
   let seriesValue: string | null | undefined;
-  const chart = data.resolvedSpec.chartType;
-  if (chart === 'heatmap' && Array.isArray(params.data)) {
+  const chart = current.chartType;
+  if (params.xValue != null) {
+    xValue = params.xValue;
+    seriesValue = params.seriesValue;
+  } else if (chart === 'heatmap' && Array.isArray(params.data)) {
     const [xi, si] = params.data as [number, number];
     xValue = xKeys[xi];
     seriesValue = seriesKeys[si] ?? undefined;
@@ -230,7 +258,7 @@ async function drill(params: {
     const point = params.data as { xValue?: string; seriesValue?: string | null };
     xValue = point.xValue ?? xValue;
     seriesValue = point.seriesValue ?? undefined;
-  } else if (data.resolvedSpec.seriesBy !== 'none') {
+  } else if (current.seriesBy !== 'none') {
     const series = (data.echartsOption?.series as Array<{ seriesValue?: string | null }> | undefined) ?? [];
     const rawSeries = params.seriesIndex != null ? series[params.seriesIndex]?.seriesValue : undefined;
     seriesValue = rawSeries ?? undefined;
@@ -244,7 +272,7 @@ async function drill(params: {
   drawer.value = true;
   try {
     const rows = unwrap(await drilldownFactoryExplorer({
-      factoryId: props.factoryId, spec: data.resolvedSpec, xValue, seriesValue,
+      factoryId: props.factoryId, spec: current, xValue, seriesValue,
     }));
     if (id === detailRevision) detail.value = rows;
   } catch (error) {
@@ -255,15 +283,35 @@ async function drill(params: {
 watch([chartEl, queryData], ([el, data], _, cleanup) => {
   if (!el || data?.status !== 'ok' || !data.echartsOption) return;
   const chart = echarts.init(el, 'cretas');
-  chart.setOption(data.echartsOption, true);
+  const current = data.resolvedSpec ?? spec.value!;
+  const option = data.echartsOption;
+  let narrow = el.clientWidth <= 768;
+  chart.setOption(enhanceExplorerOption(option, current, narrow), true);
   chart.on('click', params => { void drill(params); });
-  const observer = new ResizeObserver(() => chart.resize());
+  const observer = new ResizeObserver(() => {
+    const next = el.clientWidth <= 768;
+    if (narrow !== next) {
+      narrow = next;
+      chart.setOption(enhanceExplorerOption(option, current, narrow), true);
+    }
+    chart.resize();
+  });
   observer.observe(el);
   cleanup(() => {
     observer.disconnect();
     chart.dispose();
   });
 }, { flush: 'post' });
+
+function exitOnEscape(event: KeyboardEvent) {
+  if (event.key === 'Escape' && !event.defaultPrevented && !drawer.value) isFullscreen.value = false;
+}
+
+watch(isFullscreen, (open, _, cleanup) => {
+  if (!open) return;
+  window.addEventListener('keydown', exitOnEscape);
+  cleanup(() => window.removeEventListener('keydown', exitOnEscape));
+});
 
 onBeforeUnmount(() => {
   revision++;
@@ -273,7 +321,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="explorer" :aria-busy="loading">
+  <Teleport to="body" :disabled="!isFullscreen">
+  <section class="explorer" :class="{ 'explorer--fullscreen': isFullscreen }" :aria-busy="loading">
     <div v-if="failure" class="row">
       <CompatAlert type="error" :closable="false" :title="failure" />
       <CompatButton @click="spec ? runQuery(spec) : loadCatalog(retryDataset)">{{ t('retry') }}</CompatButton>
@@ -281,87 +330,108 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="!catalog && loading" role="status">{{ t('loading') }}</div>
     <template v-if="catalog && spec">
-      <div class="row">
+      <div class="row toolbar">
         <div v-if="catalog.datasets.length > 1" class="row" :class="{ pulse: highlightedControls.includes('dataset') }">
           <CompatButton v-for="d in catalog.datasets" :key="d.id" round
             :type="spec.dataset === d.id ? 'primary' : 'default'" :aria-pressed="spec.dataset === d.id"
             @click="switchDataset(d.id)">{{ d.label }}</CompatButton>
         </div>
         <div class="row actions">
+          <CompatButton v-if="derivedTable.rows.length" :aria-expanded="showTable" @click="showTable = !showTable">
+            {{ t(showTable ? 'hideTable' : 'showTable') }}
+          </CompatButton>
+          <CompatButton :aria-pressed="isFullscreen" @click="isFullscreen = !isFullscreen">
+            {{ t(isFullscreen ? 'exitFullscreen' : 'fullscreen') }}
+          </CompatButton>
           <CompatButton :disabled="!history.length" @click="undo">↶ {{ t('undo') }}</CompatButton>
           <CompatButton @click="replaceSpec(sanitizeSpecForCatalog(catalog.defaultSpec, catalog))">{{ t('reset') }}</CompatButton>
         </div>
       </div>
-      <div v-if="catalog.presets.length" class="row">
+      <div v-if="catalog.presets.length" class="row presets">
         <CompatButton v-for="p in catalog.presets" :key="p.id" size="small" round
-          @click="replaceSpec(p.spec)">{{ p.label }}</CompatButton>
+          :type="matchesPresetSpec(spec, p.spec) ? 'primary' : 'default'" :plain="matchesPresetSpec(spec, p.spec)"
+          :aria-pressed="matchesPresetSpec(spec, p.spec)" @click="replaceSpec(p.spec)">{{ p.label }}</CompatButton>
       </div>
-      <div class="controls">
-        <label :class="{ pulse: highlightedControls.includes('x') }">{{ t('x') }}
-          <CompatSelect :model-value="spec.x.dimension" @update:model-value="change({ x: { dimension: $event } })">
-            <CompatOption v-for="o in catalog.dimensions" :key="o.id" :label="o.label" :value="o.id" />
-          </CompatSelect>
-        </label>
-        <label v-if="spec.x.dimension === 'date'" :class="{ pulse: highlightedControls.includes('timeGrain') }">{{ t('timeGrain') }}
-          <CompatSelect :model-value="spec.x.timeGrain" @update:model-value="change({ x: { timeGrain: $event } })">
-            <CompatOption v-for="o in catalog.timeGrains" :key="o.id" :label="o.label" :value="o.id" />
-          </CompatSelect>
-        </label>
-        <label :class="{ pulse: highlightedControls.includes('y') }">{{ t('y') }}
-          <CompatSelect :model-value="metricIds" multiple collapse-tags collapse-tags-tooltip @update:model-value="changeMetrics">
-            <CompatOption v-for="o in catalog.metrics" :key="o.id" :label="o.label" :value="o.id"
-              :disabled="metricIds.includes(o.id) ? metricIds.length === 1 : metricIds.length >= 3" />
-          </CompatSelect>
-        </label>
-        <label :class="{ pulse: highlightedControls.includes('seriesBy') }">{{ t('seriesBy') }}
-          <CompatSelect :model-value="spec.seriesBy" @update:model-value="change({ seriesBy: $event })">
-            <CompatOption v-for="o in catalog.seriesBy" :key="o.id" :label="o.label" :value="o.id" />
-          </CompatSelect>
-        </label>
-        <label :class="{ pulse: highlightedControls.includes('chartType') }">{{ t('chartType') }}
-          <CompatSelect :model-value="spec.chartType" @update:model-value="change({ chartType: $event })">
-            <CompatOption v-for="o in catalog.chartTypes" :key="o.id" :label="o.label" :value="o.id" />
-          </CompatSelect>
-        </label>
-        <label :class="{ pulse: highlightedControls.includes('unit') }">{{ t('unit') }}
-          <CompatSelect :model-value="spec.filters.unit" clearable :placeholder="t('all')"
-            @update:model-value="change({ filters: { unit: $event ?? null } })">
-            <CompatOption v-for="o in catalog.units" :key="o.unit" :label="(o.unit || t('unknownUnit')) + ' (' + o.rowCount + ')'" :value="o.unit" />
-          </CompatSelect>
-        </label>
-        <label v-if="catalog.products.length" :class="{ pulse: highlightedControls.includes('productTypeIds') }">{{ t('products') }}
-          <CompatSelect :model-value="spec.filters.productTypeIds ?? []" multiple filterable collapse-tags clearable
-            :placeholder="t('all')" @update:model-value="change({ filters: { productTypeIds: $event } })">
-            <CompatOption v-for="o in catalog.products" :key="o.code" :label="o.name" :value="o.code" />
-          </CompatSelect>
-        </label>
-        <label v-if="catalog.processes.length" :class="{ pulse: highlightedControls.includes('processNames') }">{{ t('processes') }}
-          <CompatSelect :model-value="spec.filters.processNames ?? []" multiple filterable collapse-tags clearable
-            :placeholder="t('all')" @update:model-value="change({ filters: { processNames: $event } })">
-            <CompatOption v-for="name in catalog.processes" :key="name" :label="name" :value="name" />
-          </CompatSelect>
-        </label>
-        <label :class="{ pulse: highlightedControls.includes('sort') }">{{ t('sort') }}
-          <CompatSelect :model-value="(spec.sort.by === 'x' ? 'x' : 'metric') + '-' + spec.sort.order"
-            @update:model-value="change({ sort: { by: $event.startsWith('x-') ? 'x' : 'y', order: $event.endsWith('asc') ? 'asc' : 'desc' } })">
-            <CompatOption v-for="key in ['x-asc', 'x-desc', 'metric-desc', 'metric-asc']" :key="key" :value="key" :label="t(key)" />
-          </CompatSelect>
-        </label>
-        <label :class="{ pulse: highlightedControls.includes('topN') }">{{ t('topN') }}
-          <CompatSelect :model-value="spec.topN ?? 0" @update:model-value="change({ topN: $event || null })">
-            <CompatOption v-for="n in [5, 10, 15, 20, 0]" :key="n" :value="n" :label="n ? String(n) : t('all')" />
-          </CompatSelect>
-        </label>
-        <label v-if="kind === 'cost'" class="costed" :class="{ pulse: highlightedControls.includes('onlyCosted') }">
-          <input type="checkbox" :checked="spec.filters.onlyCosted" @change="change({ filters: { onlyCosted: !spec.filters.onlyCosted } })">
-          {{ t('onlyCosted') }}
-        </label>
+      <div class="control-panel">
+        <div role="group" :aria-label="t('axisGroup')" class="band">
+          <h3>{{ t('axisGroup') }}</h3>
+          <div class="controls">
+            <label :class="{ pulse: highlightedControls.includes('x') }">{{ t('x') }}
+              <CompatSelect :teleported="!isFullscreen" :model-value="spec.x.dimension" @update:model-value="change({ x: { dimension: $event } })">
+                <CompatOption v-for="o in catalog.dimensions" :key="o.id" :label="o.label" :value="o.id" />
+              </CompatSelect>
+            </label>
+            <label v-if="spec.x.dimension === 'date'" :class="{ pulse: highlightedControls.includes('timeGrain') }">{{ t('timeGrain') }}
+              <CompatSelect :teleported="!isFullscreen" :model-value="spec.x.timeGrain" @update:model-value="change({ x: { timeGrain: $event } })">
+                <CompatOption v-for="o in catalog.timeGrains" :key="o.id" :label="o.label" :value="o.id" />
+              </CompatSelect>
+            </label>
+            <label :class="{ pulse: highlightedControls.includes('y') }">{{ t('y') }}
+              <CompatSelect :teleported="!isFullscreen" :model-value="metricIds" multiple collapse-tags collapse-tags-tooltip @update:model-value="changeMetrics">
+                <CompatOption v-for="o in catalog.metrics" :key="o.id" :label="o.label" :value="o.id"
+                  :disabled="metricIds.includes(o.id) ? metricIds.length === 1 : metricIds.length >= 3" />
+              </CompatSelect>
+            </label>
+            <label :class="{ pulse: highlightedControls.includes('seriesBy') }">{{ t('seriesBy') }}
+              <CompatSelect :teleported="!isFullscreen" :model-value="spec.seriesBy" @update:model-value="change({ seriesBy: $event })">
+                <CompatOption v-for="o in catalog.seriesBy" :key="o.id" :label="o.label" :value="o.id" />
+              </CompatSelect>
+            </label>
+            <label :class="{ pulse: highlightedControls.includes('chartType') }">{{ t('chartType') }}
+              <CompatSelect :teleported="!isFullscreen" :model-value="spec.chartType" @update:model-value="change({ chartType: $event })">
+                <CompatOption v-for="o in catalog.chartTypes" :key="o.id" :label="o.label" :value="o.id" />
+              </CompatSelect>
+            </label>
+          </div>
+        </div>
+        <div role="group" :aria-label="t('filterGroup')" class="band">
+          <h3>{{ t('filterGroup') }}</h3>
+          <div class="controls">
+            <label :class="{ pulse: highlightedControls.includes('unit') }">{{ t('unit') }}
+              <CompatSelect :teleported="!isFullscreen" :model-value="spec.filters.unit" clearable :placeholder="t('all')"
+                @update:model-value="change({ filters: { unit: $event ?? null } })">
+                <CompatOption v-for="o in catalog.units" :key="o.unit" :label="(o.unit || t('unknownUnit')) + ' (' + o.rowCount + ')'" :value="o.unit" />
+              </CompatSelect>
+            </label>
+            <label v-if="catalog.products.length" :class="{ pulse: highlightedControls.includes('productTypeIds') }">{{ t('products') }}
+              <CompatSelect :teleported="!isFullscreen" :model-value="spec.filters.productTypeIds ?? []" multiple filterable collapse-tags clearable
+                :placeholder="t('all')" @update:model-value="change({ filters: { productTypeIds: $event } })">
+                <CompatOption v-for="o in catalog.products" :key="o.code" :label="o.name" :value="o.code" />
+              </CompatSelect>
+            </label>
+            <label v-if="catalog.processes.length" :class="{ pulse: highlightedControls.includes('processNames') }">{{ t('processes') }}
+              <CompatSelect :teleported="!isFullscreen" :model-value="spec.filters.processNames ?? []" multiple filterable collapse-tags clearable
+                :placeholder="t('all')" @update:model-value="change({ filters: { processNames: $event } })">
+                <CompatOption v-for="name in catalog.processes" :key="name" :label="name" :value="name" />
+              </CompatSelect>
+            </label>
+            <label :class="{ pulse: highlightedControls.includes('sort') }">{{ t('sort') }}
+              <CompatSelect :teleported="!isFullscreen" :model-value="(spec.sort.by === 'x' ? 'x' : 'metric') + '-' + spec.sort.order"
+                @update:model-value="change({ sort: { by: $event.startsWith('x-') ? 'x' : 'y', order: $event.endsWith('asc') ? 'asc' : 'desc' } })">
+                <CompatOption v-for="key in ['x-asc', 'x-desc', 'metric-desc', 'metric-asc']" :key="key" :value="key" :label="t(key)" />
+              </CompatSelect>
+            </label>
+            <label :class="{ pulse: highlightedControls.includes('topN') }">{{ t('topN') }}
+              <CompatSelect :teleported="!isFullscreen" :model-value="spec.topN ?? 0" @update:model-value="change({ topN: $event || null })">
+                <CompatOption v-for="n in [5, 10, 15, 20, 0]" :key="n" :value="n" :label="n ? String(n) : t('all')" />
+              </CompatSelect>
+            </label>
+            <label v-if="kind === 'cost'" class="costed" :class="{ pulse: highlightedControls.includes('onlyCosted') }">
+              <input type="checkbox" :checked="spec.filters.onlyCosted" @change="change({ filters: { onlyCosted: !spec.filters.onlyCosted } })">
+              {{ t('onlyCosted') }}
+            </label>
+          </div>
+        </div>
       </div>
       <div v-if="loading" class="loading" role="status">{{ t('loading') }}</div>
       <template v-else-if="queryData">
         <template v-if="queryData.status === 'ok' && queryData.echartsOption">
           <div ref="chartEl" class="chart" />
-          <small>{{ t('drillHint') }}</small>
+          <div class="row meta">
+            <span>{{ t('buckets', { n: queryData.xKeys?.length ?? 0 }) }}</span>
+            <span>{{ t('drillHint') }}</span>
+            <span v-if="derivedTable.rows.length">{{ t('clickRowHint') }}</span>
+          </div>
         </template>
         <template v-else-if="queryData.status === 'needs_action'">
           <CompatAlert type="warning" :closable="false" :title="queryData.message" />
@@ -374,17 +444,17 @@ onBeforeUnmount(() => {
         <div class="row footer">
           <span v-if="coverage">{{ coverage }}</span>
           <span v-if="scopeText(queryData.costScope)">{{ scopeText(queryData.costScope) }}</span>
-          <CompatButton v-if="queryData.status === 'ok' && queryData.columns?.length" class="actions" size="small"
-            :aria-expanded="showTable" @click="showTable = !showTable">{{ t(showTable ? 'hideTable' : 'showTable') }}</CompatButton>
         </div>
-        <div v-if="showTable && queryData.status === 'ok' && queryData.columns?.length" class="table-wrap">
-          <CompatTable :data="queryData.rows ?? []" stripe size="small">
-            <CompatTableColumn v-for="col in queryData.columns" :key="col.key" :prop="col.key" :label="col.label" min-width="120" />
+        <div v-if="showTable && derivedTable.rows.length" ref="tableEl" class="table-wrap data-table">
+          <CompatTable :data="derivedTable.rows" stripe size="small" @row-click="onTableRowClick">
+            <CompatTableColumn v-for="col in derivedTable.columns" :key="col.key" :prop="col.key" :label="col.label" min-width="120">
+              <template #default="{ row }">{{ formatExplorerCell(row[col.key]) }}</template>
+            </CompatTableColumn>
           </CompatTable>
         </div>
       </template>
       <div class="ai">
-        <div class="row">
+        <div class="row ai-prompt-row">
           <CompatTag>{{ t('ai') }}</CompatTag>
           <CompatInput v-model="instruction" class="prompt" :disabled="editing" :placeholder="t('placeholder')"
             :aria-label="t('ai')" @keyup.enter="edit" />
@@ -400,7 +470,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </template>
-    <CompatDrawer v-model="drawer" :title="bucket" size="min(760px, 100vw)">
+    <CompatDrawer v-model="drawer" :append-to-body="!isFullscreen" :title="bucket" size="min(760px, 100vw)">
       <CompatAlert v-if="detailError" type="error" :title="detailError" :closable="false" />
       <template v-else-if="detail">
         <p>{{ t('total', { n: detail.totalCount }) }}
@@ -409,13 +479,16 @@ onBeforeUnmount(() => {
         <CompatAlert v-if="scopeText(detail.costScope)" type="warning" :title="scopeText(detail.costScope)" :closable="false" />
         <div class="table-wrap">
           <CompatTable :data="detail.rows" stripe size="small">
-            <CompatTableColumn v-for="col in detail.columns" :key="col.key" :prop="col.key" :label="col.label" min-width="128" />
+            <CompatTableColumn v-for="col in detail.columns" :key="col.key" :prop="col.key" :label="col.label" min-width="128">
+              <template #default="{ row }">{{ formatExplorerCell(row[col.key]) }}</template>
+            </CompatTableColumn>
           </CompatTable>
         </div>
       </template>
       <span v-else>{{ t('loading') }}</span>
     </CompatDrawer>
   </section>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -428,20 +501,80 @@ onBeforeUnmount(() => {
   background: var(--el-bg-color, #fff);
   overflow-wrap: anywhere;
 }
+.explorer--fullscreen {
+  position: fixed;
+  inset: 16px;
+  z-index: 2100;
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  grid-auto-rows: max-content;
+  background: #fff;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, .24);
+  border-radius: 12px;
+}
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .row :deep(button) { max-width: 100%; white-space: normal; }
+.explorer--fullscreen .toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #fff;
+  box-shadow: 0 -12px 0 8px #fff, 0 0 0 8px #fff;
+}
 .actions { margin-inline-start: auto; }
-.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(156px, 100%), 1fr)); gap: 12px; }
-.controls label { display: grid; gap: 4px; min-width: 0; font-size: 13px; border-radius: 6px; align-content: end; }
+.presets :deep(button[aria-pressed="true"]) { background: #e8f2ff; color: #155794; font-weight: 600; }
+.control-panel { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; }
+.band + .band { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
+.band h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: #1e3a5f; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr)); gap: 12px; }
+.controls label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  color: #475569;
+  border-radius: 6px;
+}
+/* CompatSelect renders its clear button as a sibling of the trigger. */
+.controls label > :deep(.inline-flex) {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  padding: 1px;
+}
 .controls :deep(button[aria-haspopup]) { min-width: 0; flex: 1; overflow: hidden; }
-.controls :deep(button[aria-haspopup] span:not([class*="icon"])) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.controls .costed { display: flex; align-items: center; gap: 8px; }
-.chart, .loading { height: clamp(300px, 42vh, 460px); width: 100%; }
+.controls :deep(button[aria-haspopup] > span:not([data-slot="trailing"])) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.controls :deep(button[aria-haspopup]:has(~ button)) { padding-inline-end: 58px; }
+.controls :deep(button[aria-haspopup] ~ button) {
+  position: absolute;
+  inset-inline-end: 30px;
+  padding: 4px;
+}
+.controls .costed { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.chart, .loading { height: clamp(380px, 50vh, 560px); width: 100%; }
+.explorer--fullscreen .chart, .explorer--fullscreen .loading { height: calc(100vh - 300px); min-height: 420px; }
 .loading { display: grid; place-items: center; }
-small, .footer { color: var(--el-text-color-secondary, #64748b); font-size: 13px; }
-.table-wrap { overflow-x: auto; max-height: 55vh; }
-.ai { border-top: 1px solid var(--el-border-color-lighter, #edf2f7); padding-top: 16px; gap: 12px; }
+.meta, .footer { color: #64748b; font-size: 13px; font-variant-numeric: tabular-nums; }
+.meta { margin-top: -8px; }
+.meta span + span::before { content: '·'; margin-inline-end: 8px; }
+.footer:empty { display: none; }
+.table-wrap { overflow: auto; max-height: 55vh; font-variant-numeric: tabular-nums; }
+.data-table :deep(tbody tr) { cursor: pointer; }
+.ai { background: #f4f8fd; border: 1px solid #dbeafe; border-radius: 10px; padding: 14px 16px; gap: 12px; }
 .prompt { flex: 1 1 220px; }
+@media (min-width: 769px) {
+  .explorer:not(.explorer--fullscreen) { padding-bottom: 76px; }
+  .explorer:not(.explorer--fullscreen) .ai-prompt-row { padding-right: 92px; }
+}
 .pulse { outline: 2px solid #1b65a8; outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) {
   .pulse { animation: glow 1s ease-in-out 2; }
@@ -449,7 +582,8 @@ small, .footer { color: var(--el-text-color-secondary, #64748b); font-size: 13px
 }
 @media (max-width: 600px) {
   .explorer { padding: 12px; }
-  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .control-panel, .ai { padding: 12px; }
+  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .prompt { order: -1; flex-basis: 100%; }
   .ai :deep(button[type="button"]) { min-height: 32px; }
 }

@@ -58,7 +58,7 @@ class AsyncClient(Client):
     async def post(self,*args,**kw): return super().post(*args,**kw)
 PY
 export PROBE_LLM_ALERTS="$tmp/alerts" LLM_ROUTER_ALERTS="$tmp/alerts"
-export LLM_ALIYUN_ENABLED=1 PROBE_LLM_PYDIR="$tmp" LLM_ROUTER_PYDIR="$tmp"
+export LLM_ALIYUN_ENABLED=1 LLM_ALIYUN_DECISION_ENABLED=1 PROBE_LLM_PYDIR="$tmp" LLM_ROUTER_PYDIR="$tmp"
 date() {
     if [[ "$1" == +%H%M ]]; then
         [[ "$TZ" == Asia/Shanghai ]] || return 1

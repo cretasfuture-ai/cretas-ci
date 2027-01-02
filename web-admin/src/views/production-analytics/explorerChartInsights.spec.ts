@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ExplorerCatalogData, ExplorerQueryData, FactoryChartSpec } from '@/api/smartbi/factoryExplorer';
-import { buildExplorerAnalysis, describeSpecDiff, formatExecutiveBrief } from './explorerChartInsights';
+import { buildExplorerAnalysis, buildExplorerStoryBeats, describeSpecDiff, formatExecutiveBrief } from './explorerChartInsights';
 
 const catalog: ExplorerCatalogData = {
   dataset: 'external_production',
@@ -203,6 +203,51 @@ describe('explorerChartInsights', () => {
     expect(res.kpis.find(k => k.id === 'low')).toMatchObject({ xIndex: 1, xKey: 'P2', subLabel: '牛腱' });
     expect(res.findings.some(f => f.xIndex === 0 && f.xKey === 'P1')).toBe(true);
     expect(res.findings.some(f => f.xIndex === 1 && f.xKey === 'P2')).toBe(true);
+    const beats = buildExplorerStoryBeats(queryData, res, scatterSpec, catalog, 'zh-CN');
+    expect(beats.length).toBeGreaterThanOrEqual(3);
+    expect(beats[0]).toMatchObject({ id: 'peak', xIndex: 0 });
+    expect(beats[1]).toMatchObject({ id: 'low', xIndex: 1 });
+  });
+
+  it('builds crystal-clear multi-step story beats for category and time-series charts', () => {
+    const queryData: ExplorerQueryData = {
+      status: 'ok',
+      resolvedSpec: baseSpec,
+      xKeys: ['P1', 'P2', 'P3', 'P4'],
+      echartsOption: {
+        xAxis: { type: 'category', data: ['猪蹄', '牛腱', '牛肋', '猪舌'] },
+        series: [{ name: '良品数', type: 'bar', data: [500, 300, 120, 80] }],
+      },
+    };
+    const analysis = buildExplorerAnalysis(queryData, baseSpec, catalog, 'zh-CN');
+    const beats = buildExplorerStoryBeats(queryData, analysis, baseSpec, catalog, 'zh-CN');
+    expect(beats[0].id).toBe('peak');
+    expect(beats[0].xIndex).toBe(0);
+    expect(beats[0].caption).toContain('猪蹄');
+    expect(beats[0].caption).toContain('均值的 2 倍');
+    expect(beats[0].caption).toContain('50%');
+    expect(beats[1].id).toBe('runner-up');
+    expect(beats[1].xIndex).toBe(1);
+    expect(beats[1].caption).toContain('60%');
+    expect(beats[2].id).toBe('low');
+    expect(beats[2].xIndex).toBe(3);
+    expect(beats[2].caption).toContain('猪舌');
+    expect(beats.length).toBeLessThanOrEqual(5);
+
+    const timeSpec: FactoryChartSpec = { ...baseSpec, x: { dimension: 'date', timeGrain: 'day' }, y: [{ metric: 'good_qty', axis: 'auto', seriesType: 'auto' }] };
+    const tData: ExplorerQueryData = {
+      status: 'ok',
+      resolvedSpec: timeSpec,
+      xKeys: ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'],
+      echartsOption: {
+        xAxis: { type: 'category', data: ['12-01', '12-02', '12-03', '12-04'] },
+        series: [{ name: 'Good', type: 'line', data: [100, 200, 120, 80] }],
+      },
+    };
+    const tEn = buildExplorerStoryBeats(tData, buildExplorerAnalysis(tData, timeSpec, catalog, 'en-US'), timeSpec, catalog, 'en-US');
+    expect(tEn[0].caption).toContain('peaked at');
+    const tIt = buildExplorerStoryBeats(tData, buildExplorerAnalysis(tData, timeSpec, catalog, 'it-IT'), timeSpec, catalog, 'it-IT');
+    expect(tIt[0].caption).toContain('Picco il');
   });
 
   it('describes spec diffs as compact change pills', () => {

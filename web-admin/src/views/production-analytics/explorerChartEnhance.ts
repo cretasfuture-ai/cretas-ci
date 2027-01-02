@@ -275,7 +275,11 @@ export function enhanceExplorerOption(
         ...s.itemStyle,
         borderRadius: stacked ? [0, 0, 0, 0] : (horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]),
       };
-      s.emphasis = { ...s.emphasis, focus: 'series' };
+      s.emphasis = {
+        ...s.emphasis,
+        focus: 'series',
+        itemStyle: { shadowBlur: 14, shadowColor: 'rgba(79, 70, 229, 0.28)' },
+      };
       if (extras?.showDataLabels && (!stacked || nonCompSeries.length === 1)) {
         s.label = {
           show: true,
@@ -326,6 +330,11 @@ export function enhanceExplorerOption(
         formatter: '{b}',
       };
       s.labelLayout = { hideOverlap: true };
+      s.emphasis = {
+        ...s.emphasis,
+        scale: 1.45,
+        itemStyle: { shadowBlur: 16, shadowColor: 'rgba(79, 70, 229, 0.35)' },
+      };
       if (scatterMeans && s === nonCompSeries[0]) {
         s.markLine = {
           silent: true,

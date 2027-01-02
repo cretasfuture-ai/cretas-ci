@@ -3710,5 +3710,11 @@
   "common.chartExplorer.promptHorizLabels": "Switch to horizontal bars with labels",
   "common.chartExplorer.promptCostPercent": "Switch to work order costs, top 8 products as 100% stack",
   "common.chartExplorer.canvasHint": "Edit the chart above or ask follow-up questions in plain language",
-  "common.chartExplorer.dragResizeHint": "Drag to resize, double-click to reset"
+  "common.chartExplorer.dragResizeHint": "Drag to resize, double-click to reset",
+  "common.chartExplorer.animateExplain": "Animate explain",
+  "common.chartExplorer.storyPause": "Pause",
+  "common.chartExplorer.storyResume": "Resume",
+  "common.chartExplorer.storyPrev": "Previous",
+  "common.chartExplorer.storyNext": "Next",
+  "common.chartExplorer.storyClose": "Close"
 }

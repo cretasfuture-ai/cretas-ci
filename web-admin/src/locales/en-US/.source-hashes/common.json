@@ -1699,5 +1699,11 @@
   "common.chartExplorer.promptHorizLabels": "fac79e5e3412841f6f50af20a972f98c8eb2a40590527c9d46c73f3bcd7e0771",
   "common.chartExplorer.promptCostPercent": "146f461a3561af81a8a37bf1329c860511c529d151de8149e80840f24a563f6d",
   "common.chartExplorer.canvasHint": "78daba106149f756534ce8fd403cde0e07184f2a7f8d978c48759c4e375b430e",
-  "common.chartExplorer.dragResizeHint": "efafec62af1cf54d709770bfac728a2ab4af39fec93f7261d0efd5d4e371343a"
+  "common.chartExplorer.dragResizeHint": "efafec62af1cf54d709770bfac728a2ab4af39fec93f7261d0efd5d4e371343a",
+  "common.chartExplorer.animateExplain": "df3b37d8dbddca4a502637512b6b0d92fcc9248b76640012ee1bb2c2df43217c",
+  "common.chartExplorer.storyPause": "8d12fc0d4eb26021d93db693a076e474b8fc6e01f8808666744816c8ba72b746",
+  "common.chartExplorer.storyResume": "7c9691192f1b73408bbe4c0cb6d00db94375ca9d8fce0a0d5985e7a5178f083f",
+  "common.chartExplorer.storyPrev": "da336fdc0dbd1818ebecfb5cf365e786663b7de738be738942a0b527db290a30",
+  "common.chartExplorer.storyNext": "acfc4e74a650e7dfce69a54bc74065931f029c9d80e78e3e024f1474c5f2950a",
+  "common.chartExplorer.storyClose": "5c95d644fabece1ac815dacd2809ff8d7833fd25c5b2d1c917ade6e12358edc1"
 }

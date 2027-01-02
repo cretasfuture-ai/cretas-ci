@@ -3710,5 +3710,11 @@
   "common.chartExplorer.promptHorizLabels": "Passa a barre orizzontali con valori",
   "common.chartExplorer.promptCostPercent": "Passa ai costi ordine di produzione, primi 8 prodotti al 100%",
   "common.chartExplorer.canvasHint": "Modifica il grafico sopra o fai domande sui dati attuali",
-  "common.chartExplorer.dragResizeHint": "Trascina per ridimensionare, doppio clic per ripristinare"
+  "common.chartExplorer.dragResizeHint": "Trascina per ridimensionare, doppio clic per ripristinare",
+  "common.chartExplorer.animateExplain": "Spiega con animazione",
+  "common.chartExplorer.storyPause": "Pausa",
+  "common.chartExplorer.storyResume": "Riprendi",
+  "common.chartExplorer.storyPrev": "Precedente",
+  "common.chartExplorer.storyNext": "Successivo",
+  "common.chartExplorer.storyClose": "Chiudi"
 }

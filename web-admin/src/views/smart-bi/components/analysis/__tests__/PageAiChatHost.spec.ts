@@ -249,6 +249,7 @@ describe('B138: compiled CSS keeps .page-ai-fab clear of .config-assistant-launc
     expect(compiled).toMatch(/\.app-layout:has\(\.inline-cs\)\s+\.page-ai-fab\s*\{[^}]*right:\s*88px/);
     expect(compiled).toMatch(/\.app-layout:has\(\.config-assistant-launch\)\s+\.page-ai-fab\s*\{[^}]*right:\s*max\(168px,\s*calc\(var\(--config-assistant-launch-width,\s*0px\)\s*\+\s*36px\)\)/);
     expect(compiled).toMatch(/\.app-layout:has\(\.config-assistant-launch\s*\+\s*\.inline-cs\)\s+\.page-ai-fab\s*\{[^}]*right:\s*max\(168px,\s*calc\(var\(--config-assistant-launch-width,\s*0px\)\s*\+\s*36px\)\)/);
+    expect(compiled).toMatch(/\.page-ai-host:has\(\.fce-studio\)\s*>\s*\.page-ai-fab\s*\{[^}]*display:\s*none/);
     expect(compiled).not.toMatch(/\.app-layout:has\(\.config-assistant-launch\)\s*\{[^}]*right:/);
   });
 });

@@ -51,6 +51,7 @@ const COPY: Record<Lang, {
   findingTrendDown: (pct: string) => string;
   findingTrendFlat: string;
   findingSecondary: (metric: string, low: string, lv: string, high: string, hv: string) => string;
+  findingSecondaryFlat: (metric: string, val: string) => string;
   diffX: string; diffGrain: string; diffY: string; diffSeries: string; diffChart: string;
   diffUnit: string; diffSort: string; diffTop: string; diffFilter: string; diffOnlyCosted: string;
   diffTopN: (n: number) => string; diffAll: string; diffOn: string; diffOff: string;
@@ -78,6 +79,8 @@ const COPY: Record<Lang, {
     findingTrendFlat: '前后半程均值基本持平，整体运行平稳。',
     findingSecondary: (metric, low, lv, high, hv) =>
       `${metric}区间为 ${lv}（${low}）至 ${hv}（${high}）。`,
+    findingSecondaryFlat: (metric, val) =>
+      `${metric}全部保持在 ${val}，无明显波动。`,
     diffX: '横轴', diffGrain: '粒度', diffY: '指标', diffSeries: '分组', diffChart: '图型',
     diffUnit: '单位', diffSort: '排序', diffTop: '条数', diffFilter: '筛选', diffOnlyCosted: '仅已计成本',
     diffTopN: n => `前 ${n}`, diffAll: '全部', diffOn: '开启', diffOff: '关闭',
@@ -105,6 +108,8 @@ const COPY: Record<Lang, {
     findingTrendFlat: 'First-half and second-half averages are essentially flat.',
     findingSecondary: (metric, low, lv, high, hv) =>
       `${metric} spans ${lv} (${low}) to ${hv} (${high}).`,
+    findingSecondaryFlat: (metric, val) =>
+      `${metric} remains steady at ${val} across all visible items.`,
     diffX: 'X', diffGrain: 'Grain', diffY: 'Metrics', diffSeries: 'Group', diffChart: 'Chart',
     diffUnit: 'Unit', diffSort: 'Sort', diffTop: 'Limit', diffFilter: 'Filters', diffOnlyCosted: 'Costed only',
     diffTopN: n => `Top ${n}`, diffAll: 'All', diffOn: 'On', diffOff: 'Off',
@@ -132,6 +137,8 @@ const COPY: Record<Lang, {
     findingTrendFlat: 'Prima e seconda metà risultano sostanzialmente stabili.',
     findingSecondary: (metric, low, lv, high, hv) =>
       `${metric} varia da ${lv} (${low}) a ${hv} (${high}).`,
+    findingSecondaryFlat: (metric, val) =>
+      `${metric} rimane stabile a ${val} su tutti gli elementi visibili.`,
     diffX: 'Asse X', diffGrain: 'Intervallo', diffY: 'Metriche', diffSeries: 'Gruppo', diffChart: 'Grafico',
     diffUnit: 'Unità', diffSort: 'Ordine', diffTop: 'Limite', diffFilter: 'Filtri', diffOnlyCosted: 'Solo con costi',
     diffTopN: n => `Primi ${n}`, diffAll: 'Tutti', diffOn: 'Attivo', diffOff: 'Disattivo',
@@ -372,11 +379,15 @@ export function buildExplorerAnalysis(
       const secSorted = [...secPoints].sort((a, b) => a.value - b.value);
       const secLow = secSorted[0];
       const secHigh = secSorted[secSorted.length - 1];
+      const lowFmt = formatWithUnit(secLow.value, secUnit);
+      const highFmt = formatWithUnit(secHigh.value, secUnit);
       findings.push({
         id: 'secondary',
         kind: 'secondary',
         badge: c.badgeSecondary,
-        text: c.findingSecondary(secLabel, secLow.label, formatWithUnit(secLow.value, secUnit), secHigh.label, formatWithUnit(secHigh.value, secUnit)),
+        text: lowFmt === highFmt
+          ? c.findingSecondaryFlat(secLabel, lowFmt)
+          : c.findingSecondary(secLabel, secLow.label, lowFmt, secHigh.label, highFmt),
         xIndex: secLow.index,
         xKey: secLow.key,
         xLabel: secLow.label,

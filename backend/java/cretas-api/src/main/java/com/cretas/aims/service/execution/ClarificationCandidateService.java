@@ -8,6 +8,9 @@ import com.cretas.aims.ai.tool.WriteGuardService;
 import com.cretas.aims.dto.ai.IntentExecuteResponse;
 import com.cretas.aims.dto.intent.IntentMatchResult;
 import com.cretas.aims.entity.config.AIIntentConfig;
+import com.cretas.aims.i18n.OutputMessages;
+import com.cretas.aims.i18n.RequestLocaleContext;
+import com.cretas.aims.i18n.SupportedLocale;
 import com.cretas.aims.service.intent.FrontlineAiWriteGrantService;
 import com.cretas.aims.service.intent.FrontlineReadAudience;
 import com.cretas.aims.service.intent.IntentAccessModeFilter;
@@ -759,6 +762,12 @@ public class ClarificationCandidateService {
         // 描述里是开发者备注 (Sprint / Loop / 驼峰字段名 …) 也不显示。规则见 ClarificationButtonText。
         // confidence 形参保留是为了不动调用方签名, 不再进入任何用户可见文本。
         String canonicalDescription = ClarificationButtonText.subtitle(description);
+        String language = RequestLocaleContext.currentLanguage();
+        String key = "clarify.intent." + intentCode;
+        if (!SupportedLocale.DEFAULT.equals(language) && OutputMessages.has("chat-read", language, key)) {
+            intentName = OutputMessages.render("chat-read", language, key);
+            canonicalDescription = null; // The database subtitle has no locale metadata.
+        }
         HashMap<String, Object> parameters = new HashMap<>();
         parameters.put("intentCode", intentCode);
         return IntentExecuteResponse.SuggestedAction.builder()

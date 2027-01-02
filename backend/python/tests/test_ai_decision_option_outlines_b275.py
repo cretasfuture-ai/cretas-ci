@@ -5,6 +5,7 @@
 """
 import json
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -112,9 +113,62 @@ def test_confusable_pairs_point_at_each_other():
     assert "对比" in d["EFFICIENCY_COMPARISON"] and "对比" in d["REPORT_EFFICIENCY"]
 
 
-def test_purchase_order_list_keeps_count_semantics_without_outline():
-    # test_ai_decision_layer 钉住它的「单数或列明细」原描述, 本轮不加说明
-    assert "PURCHASE_ORDER_LIST" not in decision._ORDER_OPTION_DESCRIPTIONS
+@pytest.mark.asyncio
+@pytest.mark.parametrize("question,expected,siblings,boundaries", [
+    ("本月原料入库重量", "INVENTORY_INBOUND_PERIOD_SUMMARY",
+     {"MATERIAL_BATCH_QUERY": "不合计"}, ("原料入库重量", "默认合计")),
+    ("帮我看下最近7天采购单，别太多，先看前20条", "PURCHASE_ORDER_LIST",
+     {"ORDER_LIST": "销售订单", "PURCHASE_FINANCE_APPROVE": "财务审核",
+      "PROCUREMENT_ORDER_CREATE": "新建", "PURCHASE_ORDER_APPROVE": "审批"},
+     ("已有采购单", "前几条")),
+    ("How is our factory performing this month?", "REPORT_DASHBOARD_OVERVIEW",
+     {"MONTHLY_FINANCIAL_CLOSE": "财务三表"}, ("全厂经营概况", "整体表现")),
+    ("Come sta andando la fabbrica questo mese?", "REPORT_DASHBOARD_OVERVIEW",
+     {"MONTHLY_FINANCIAL_CLOSE": "财务三表"}, ("全厂经营概况", "整体表现")),
+])
+async def test_reviewed_scopes_survive_shortlist_and_choice_limits(monkeypatch, question, expected, siblings, boundaries):
+    from ai.factory_catalog import project_reclassified_row
+    from ai.matcher import fallback_combo, qwen4_unified
+    from common import llm_router, stage_decision
+
+    codes = [*siblings, expected]
+    rows = [project_reclassified_row(dict(BY_CODE[code], description="旧描述", keywords=["过期关键词"]))
+            for code in codes]
+    monkeypatch.setattr(stage_decision, "requested", lambda: False)
+    monkeypatch.setattr(llm_router, "local_decision_logprobs", lambda: True)
+    matcher = decision.DecisionMatcher()
+    matcher._shortlist_native = AsyncMock(return_value=None)
+    matcher._call = AsyncMock(return_value={"choices": [{"message": {"content": '{"candidates":[1]}'}}]})
+    await matcher.shortlist(question, "factory_super_admin", rows)
+    prompt = matcher._call.await_args.args[0]["messages"]
+    assert question in prompt[1]["content"]
+    compact = prompt[0]["content"].splitlines()
+    fallback = fallback_combo._state_text(question, "factory_super_admin", None, rows)
+    for texts in (
+        [next(line for line in compact if line.startswith(f"{sorted(codes).index(c) + 1} ")) for c in codes],
+        [row["description"] for row in rows],
+        [decision._catalog_line(row) for row in rows],
+        decision._local_labels(rows),
+        [decision.intent_text(row)[:60] for row in rows],
+        qwen4_unified.format_candidate_table(rows).splitlines(),
+        [next(line for line in fallback.splitlines() if line.startswith(c + "：")) for c in codes],
+    ):
+        options = dict(zip(codes, texts))
+        assert all("旧描述" not in text and "过期关键词" not in text for text in texts)
+        for boundary in boundaries:
+            assert [code for code, text in options.items() if boundary in text] == [expected]
+        for sibling, boundary in siblings.items():
+            assert boundary in options[sibling]
+    if expected == "REPORT_DASHBOARD_OVERVIEW":
+        for label in (decision._local_labels(rows)[-1], decision.intent_text(rows[-1])[:60]):
+            assert "Factory performance" in label and "andamento" in label
+
+
+def test_custom_overview_preserves_its_own_description_and_keywords():
+    row = dict(BY_CODE["REPORT_DASHBOARD_OVERVIEW"], factory_id="F006",
+               description="本厂专用面板", keywords=["自定义指标"])
+    for text in (decision.intent_text(row), decision._catalog_line(row)):
+        assert "本厂专用面板" in text and "自定义指标" in text and "Factory performance" not in text
 
 
 def test_existing_order_outlines_unchanged():

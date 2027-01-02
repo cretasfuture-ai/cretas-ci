@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "854d5667dccf01c40e2bcbfa384ab4423b6ae3e9",
- "fingerprint": "58e731edd94a835cb47cf54b744ea096433ee080c01da05a594b9aaa8479d1f0",
+ "source_head": "1d300c429b08df101f816ffb2ec0461cd241d599",
+ "fingerprint": "c04485bac135c5b270132b2f5cb12d69228a4586e2a102f3329342e5b5ae17d3",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -21,7 +21,7 @@
    "label": "NEED_CLARIFY",
    "rule": "候选里有两个以上功能都说得通、含义不同，state 也无法排除其中之一：先问用户要哪一个。",
    "source": [
-    "backend/python/ai/matcher/decision.py:617"
+    "backend/python/ai/matcher/decision.py:640"
    ],
    "brief": "两个以上候选都说得通、含义不同，state 也排除不了 → 问"
   },
@@ -39,7 +39,7 @@
    "label": "NEED_CLARIFY",
    "rule": "功能已经确定，但该功能 intents[*].must_ask 里的参数（必填且无默认值）在当前句和 state 里都拿不到：先问这个参数。只看 must_ask；defaults 和 optional 里的参数缺了不问。",
    "source": [
-    "backend/python/ai/matcher/decision.py:620",
+    "backend/python/ai/matcher/decision.py:643",
     "backend/python/ai/matcher/decision.py:137"
    ],
    "brief": "功能已定，但它的 must_ask 参数在句子和 state 里都没有 → 问；defaults/其余参数缺了不问"
@@ -76,7 +76,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空（系统正在等用户回答这些字段），而当前句没有给出其中任何一个字段的值，只是含糊地催促或重复任务（如“这个先弄一下”“看一下”“帮我处理”），也没有换任务或取消：是 NEED_CLARIFY（继续追问该字段），不是 CHANGE_PARAM——CHANGE_PARAM 要求句子里真的有新参数值。",
    "source": [
-    "backend/python/ai/matcher/decision.py:618",
+    "backend/python/ai/matcher/decision.py:641",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空，句子没给出其中任何字段的值，只是含糊催促/重复任务 → NEED_CLARIFY（不是 CHANGE_PARAM）"
@@ -2949,8 +2949,8 @@
    "must_ask": [
     {
      "param": "name",
-     "description": "员工姓名, 可只给姓加老/小 (如 张三 / 老张)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:82"
+     "description": "原话中的完整员工姓名，保留字母、数字和连接符。也可只给姓加老/小 (如 张三 / 老张)",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:83"
     }
    ],
    "defaults": [],
@@ -2958,14 +2958,14 @@
     {
      "param": "username",
      "description": "账号 (候选里给的, 用来指定是哪一位)",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:84"
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:85"
     }
    ],
    "schema_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:78"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:79"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:92"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/EmployeeWorkLocationQueryTool.java:93"
    ]
   },
   "HR_EXPENSE_REQUEST_QUERY": {

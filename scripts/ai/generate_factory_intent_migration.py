@@ -39,6 +39,12 @@ V51_PURCHASE_ORDER_LIST_DESCRIPTION = '查询采购订单列表 (我们向供应
 
 # V20261127_62 updates the live catalog descriptions independently of V51.
 V51_DESCRIPTIONS = {
+    # Runtime decision scopes for factory overviews and procurement must not change the applied V51 payload.
+    "MONTHLY_FINANCIAL_CLOSE": "Sprint 8 P2 财务主管 Workdesk 入口 — 聚合 8 Tool 输出月度经营摘要 (期间状态 + 三表 + 工资 + 漏斗 + 应付提成 + 应收账龄). 触发 monthly-financial-close Skill (定义于 SkillRegistryImpl.initializeDefaultSkills).",
+    "PROCUREMENT_ORDER_CREATE": "Sprint 10 Loop 3 — 一键采购下单 AI 闭环灵魂 Tool. Preview 显物料/数量 (max=月均×3)/推荐供应商/期望到货. WRITE + Preview — preview 用户确认后才创 PurchaseOrder DRAFT. 防呆 R1+R2+R3+R4: 数量上限 / 物料+供应商身份 / 供应商 dropdown ranked / 5min idempotent. 复用 PurchaseService.createPurchaseOrder.",
+    "PURCHASE_FINANCE_APPROVE": None,
+    "PURCHASE_ORDER_APPROVE": "审批采购订单：提交、审批通过或取消",
+    "REPORT_DASHBOARD_OVERVIEW": "获取工厂仪表盘总览数据",
     # B635 r7 changes only the runtime description; retain the applied V51 snapshot.
     "PRICE_HISTORY_QUERY": "按 materialTypeId 输出最近 N 个月加权 AVG + 同比趋势. read-only. 受 PriceSensitive 影响, 仓管员角色看不到 unitPrice.",
     "PURCHASE_ORDER_LIST": V51_PURCHASE_ORDER_LIST_DESCRIPTION,

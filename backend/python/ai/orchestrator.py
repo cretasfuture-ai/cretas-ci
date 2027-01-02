@@ -59,6 +59,35 @@ from common.locale import DEFAULT_LANGUAGE
 NONE_REPLY = reply_text("none", DEFAULT_LANGUAGE)
 
 
+# Retrieval can surface only an action or a detail report. Offer the corresponding
+# visible read alongside it before the model's option limit, without picking a winner.
+_READ_ALTERNATIVES = {
+    "MONTHLY_FINANCIAL_CLOSE": "REPORT_DASHBOARD_OVERVIEW",
+    "MATERIAL_BATCH_QUERY": "INVENTORY_INBOUND_PERIOD_SUMMARY",
+    "ORDER_LIST": "PURCHASE_ORDER_LIST",
+    "PURCHASE_FINANCE_APPROVE": "PURCHASE_ORDER_LIST",
+    "PURCHASE_ORDER_APPROVE": "PURCHASE_ORDER_LIST",
+    "PROCUREMENT_ORDER_CREATE": "PURCHASE_ORDER_LIST",
+    "PURCHASE_ORDER_PERIOD_SUMMARY": "PURCHASE_ORDER_LIST",
+}
+
+
+def _scope_candidates(codes: List[str], by_code: Dict[str, Any], limit: int,
+                      model_lead: Optional[str]) -> List[str]:
+    # A general overview identified by the model must not acquire a finance
+    # workdesk flow from vector backfill, a lower-ranked option or a phrase hint.
+    if model_lead in ("REPORT_DASHBOARD_OVERVIEW", "REPORT_SALES_MARGIN_SUMMARY") and model_lead in codes:
+        codes = [c for c in codes if c != "MONTHLY_FINANCIAL_CLOSE"]
+    leading = codes[:min(3, max(1, limit - 1))]
+    alternatives = []
+    for code in leading:
+        other = _READ_ALTERNATIVES.get(code)
+        if (other and other in by_code and not by_code[other].get("factory_id")
+                and not _is_write_row(by_code[other])):
+            alternatives.append(other)
+    return list(dict.fromkeys([*leading, *alternatives, *codes]))[:limit]
+
+
 def _mostly_han(query: str) -> bool:
     """Count letters only. A tie or no letters leaves the UI locale in control."""
     han = other = 0
@@ -447,6 +476,7 @@ class Orchestrator:
             self.config.recall_covers("zh-CN") and _mostly_han(query)
         )
         codes = None
+        short = None
         if (getattr(self.config, "decision_candidates", "shortlist") == "rerank" and self.rerank_client is not None
                 and isinstance(retriever, BlendRetriever)):
             if turns:
@@ -508,6 +538,8 @@ class Orchestrator:
             limit = self.config.decision_k
             hint_limit = min(3, max(1, limit - 1))
             codes = list(dict.fromkeys([*phrase_hints[:hint_limit], *(codes or [])]))[:limit]
+        if codes and not timing.get("emptyCandidatesFallback"):
+            codes = _scope_candidates(codes, by_code, self.config.decision_k, short[0] if short else None)
         if upload_row is not None and codes is not None:
             # 粗选 / 召回只认库里的意图: 上传候选由请求带来, 放最前、在截断之内, 决策层才一定看得到 (选不选仍由模型定)
             codes = upload_first(codes, self.config.decision_k)
@@ -1170,6 +1202,7 @@ class Orchestrator:
                 codes.append(c)
             if len(codes) >= self.config.decision_k:
                 break
+        codes = _scope_candidates(codes, by_code, self.config.decision_k, u.target)
         if upload_row is not None and codes:
             codes = upload_first(codes, self.config.decision_k)  # 与分开调用同一保证: 上传候选放最前、在截断之内
         timing["decisionMs"] = timing["understandMs"]

@@ -126,6 +126,46 @@ class ReadTurnParameterEntryContractTest {
 
     @ParameterizedTest
     @EnumSource(Entry.class)
+    void partialEmployeeExtractionCannotSelectAnotherEmployeesShorterName(Entry entry) throws Exception {
+        Harness h = new Harness(entry);
+        String full = "QA1225-B079-测试用户2-4428";
+        String question = "查员工" + full + "在哪个车间";
+        var tool = new com.cretas.aims.ai.tool.impl.hr.EmployeeWorkLocationQueryTool();
+        var directory = mock(com.cretas.aims.repository.FactoryEntityDirectoryRepository.class);
+        when(directory.findActiveEmployeeRows(FACTORY)).thenReturn(List.of(
+                new Object[]{1L, full, null, null, null, null},
+                new Object[]{2L, "测试用户2", null, null, null, null}));
+        ReflectionTestUtils.setField(h.dispatch, "factoryEntityResolver", new com.cretas.aims.service.entity.FactoryEntityResolver(
+                directory, mock(com.cretas.aims.repository.intent.FlywheelMasterDataRepository.class)));
+        var users = mock(com.cretas.aims.repository.UserRepository.class);
+        var employee = new com.cretas.aims.entity.User();
+        employee.setId(1L);
+        employee.setFullName(full);
+        employee.setFactoryId(FACTORY);
+        var other = new com.cretas.aims.entity.User();
+        other.setFullName("测试用户2");
+        other.setId(2L);
+        other.setFactoryId(FACTORY);
+        when(users.findByFactoryIdAndIsActive(FACTORY, true)).thenReturn(List.of(employee, other));
+        ReflectionTestUtils.setField(tool, "objectMapper", h.mapper);
+        ReflectionTestUtils.setField(tool, "userRepository", users);
+        ReflectionTestUtils.setField(tool, "workerAssignmentRepository", mock(com.cretas.aims.repository.WorkerAssignmentRepository.class));
+        ReflectionTestUtils.setField(tool, "lineScheduleRepository", mock(com.cretas.aims.repository.LineScheduleRepository.class));
+        ReflectionTestUtils.setField(tool, "productionLineRepository", mock(com.cretas.aims.repository.ProductionLineRepository.class));
+        h.recognize(question, Harness.intent("HR_EMPLOYEE_WORK_LOCATION_QUERY", "员工车间", tool.getToolName()));
+        when(h.recognizer.hasPermission("HR_EMPLOYEE_WORK_LOCATION_QUERY", ROLE)).thenReturn(true);
+        when(h.recognizer.hasPermission(FACTORY, "HR_EMPLOYEE_WORK_LOCATION_QUERY", ROLE)).thenReturn(true);
+        when(h.registry.getExecutor(tool.getToolName())).thenReturn(Optional.of(tool));
+        org.mockito.Mockito.doReturn(Map.of("name", "测试用户2")).when(h.dispatch)
+                .extractParametersWithLLM(eq(FACTORY), anyString(), eq(tool), anyMap());
+        var response = h.say(question);
+        assertThat(response.getStatus()).as(response.getMessage()).isEqualTo("SUCCESS");
+        assertThat(h.mapper.writeValueAsString(response.getResultData())).contains("FOUND", full);
+        verify(h.dispatch).extractParametersWithLLM(eq(FACTORY), anyString(), eq(tool), anyMap());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Entry.class)
     void periodSuffixKeepsOrderDatesAndInvalidCalendarDaysStillFail(Entry entry) throws Exception {
         Harness h = new Harness(entry);
         for (String text : List.of("查询本月期间的订单", "查询上周期间的订单", "查询2026-02-30的订单")) {

@@ -200,9 +200,9 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "REPORT_EFFICIENCY": "某一时段（昨天、本周）的效率报表；跨时期对比用效率对比。",
     "SHIPMENT_CREATE": "新建发货单：登记客户、产品、数量；按订单确认发货用确认发货。",
     "SHIPMENT_CONFIRM_CREATE": "按销售订单确认发货并建发货单；说确认发货、按订单发货时选它。",
-    "INVENTORY_INBOUND_PERIOD_SUMMARY": "按期间汇总原料入库重量、成品入库总重量或入库批次数，无需批次号。",
+    "INVENTORY_INBOUND_PERIOD_SUMMARY": "期间原料入库重量默认合计，成品入库总重量、入库批次数也按期汇总。无需品名或批号。",
     "ABACA_WEIGHT_SUMMARY": "仅查单个抄码品批次的逐箱称重汇总，需要批次号或批次 ID。",
-    "MATERIAL_BATCH_QUERY": "按品名查原料或批次还剩多少（含包装材料）及库存金额排名。能定位就直接查询即可。",
+    "MATERIAL_BATCH_QUERY": "按品名查原料或批次还剩多少（含包装材料），不合计入库量。能定位就直接查询即可。",
     "REPORT_FINISHED_GOODS_STOCK": "仅汇总全厂已制成产品的库存、可用及冻结数量，不支持按指定品名筛选。",
     # B883: WORK_PROCESS_TASK_COMPLETE 原描述含「报工」「产量」而 REPORT_PRODUCTION 未提及, 易把产量统计误判为写操作。
     "WORK_PROCESS_TASK_COMPLETE": "写入操作：登记、提交或完成工序任务报工；只查报工或产量统计用生产报表。",
@@ -223,7 +223,6 @@ _CHOICE_OPTION_DESCRIPTIONS = {
     "UNSUPPORTED_CAPABILITY": "当前没有可执行功能，包括已退役的业务操作和系统开关。仅说明不支持。",
     "REPORT_PRODUCTION": "只读查看或统计报工产量报表、期间生产批次数、总产量和每日产量。写入用完成工序。batches/kg, lotti/kg",
     "PRODUCTION_PROGRESS_DASHBOARD": "日生产总览，当日全厂生产概况、批次和完工情况。",
-    "REPORT_DASHBOARD_OVERVIEW": "管理层经营面板，多部门综合概览。",
 }
 
 
@@ -241,19 +240,42 @@ _MARGIN_CHOICE_DESCRIPTIONS = {
 }
 
 
+# These distinctions must survive even the name-only shortlist and the unified
+# router's 32-character preview. Never append legacy DB keywords to these scopes:
+# they can describe a sibling report or an action on the same business object.
+_SHORT_SCOPES = {
+    "REPORT_DASHBOARD_OVERVIEW": "全厂经营概况、月度整体表现 Factory performance / andamento della fabbrica",
+    "MONTHLY_FINANCIAL_CLOSE": "仅明确要求财务月结复盘、会计期间及财务三表联查时适用",
+    "PURCHASE_ORDER_LIST": "列出已有采购单，按下单日期查明细或单数，可看最近几天的前几条。单数是筛选后总数。",
+    "PURCHASE_FINANCE_APPROVE": "采购财务审核仅指引到工作台待我审批",
+    "PURCHASE_ORDER_APPROVE": "写操作，提交、审批或取消指定采购单",
+    "PROCUREMENT_ORDER_CREATE": "写操作，新建供应商采购单草稿",
+    "ORDER_LIST": _ORDER_OPTION_DESCRIPTIONS["ORDER_LIST"],
+    "INVENTORY_INBOUND_PERIOD_SUMMARY": _ORDER_OPTION_DESCRIPTIONS["INVENTORY_INBOUND_PERIOD_SUMMARY"],
+    "MATERIAL_BATCH_QUERY": "按批次号或品名查原辅料、包装材料还剩多少，列原料入库批次列表，不合计入库量，库存金额排名仅限全厂",
+}
+
+
+def _short_scope(row: Dict[str, Any]) -> Optional[str]:
+    return _SHORT_SCOPES.get(row.get("intent_code")) if "factory_id" in row and row["factory_id"] is None else None
+
+
 def intent_text(row: Dict[str, Any]) -> str:
     kws = "、".join(_keywords(row)[:8])
     desc = " ".join(str(row.get("description") or "").split())[:80]
     code = row.get("intent_code")
     if code in _MARGIN_CHOICE_DESCRIPTIONS:
         desc = _MARGIN_CHOICE_DESCRIPTIONS[code]
-    elif outline := _ORDER_OPTION_DESCRIPTIONS.get(code) or _CHOICE_OPTION_DESCRIPTIONS.get(code):
-        desc = f"{outline} {desc}".strip()
+    elif outline := _ORDER_OPTION_DESCRIPTIONS.get(code) or _short_scope(row) or _CHOICE_OPTION_DESCRIPTIONS.get(code):
+        if not desc.startswith(outline):
+            desc = f"{outline} {desc}".strip()
     name = row.get("intent_name") or row.get("intent_code")
     return f"{name}：{desc}" + (f" 常见说法：{kws}" if kws else "")
 
 
 def _keywords(row: Dict[str, Any]) -> List[str]:
+    if _short_scope(row):
+        return []
     kw = row.get("keywords")
     if isinstance(kw, str):
         try:
@@ -434,7 +456,8 @@ def _local_labels(opts):
     for row in opts:
         code = row["intent_code"]
         name = row.get("intent_name") or code
-        scope = _LOCAL_SCOPE.get(code) or _ORDER_OPTION_DESCRIPTIONS.get(code) or _CHOICE_OPTION_DESCRIPTIONS.get(code)
+        scope = (_short_scope(row) or _LOCAL_SCOPE.get(code) or _ORDER_OPTION_DESCRIPTIONS.get(code)
+                 or _CHOICE_OPTION_DESCRIPTIONS.get(code))
         if scope:
             labels.append(f"{name}：{scope}")
         else:
@@ -1099,6 +1122,8 @@ class DecisionMatcher:
                 code = str(row["intent_code"])
                 aliases[str(index)] = code
                 name = " ".join(str(row.get("intent_name") or code).split())
+                if scope := _short_scope(row):
+                    name += f"：{scope}"
                 lines.append(f"{index} {name}")
             messages = [
                 {"role": "system", "content": SHORTLIST_CHOICE_INSTRUCTIONS + "\n" + "\n".join(lines)

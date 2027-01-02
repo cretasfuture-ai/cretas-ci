@@ -42,6 +42,29 @@ class ClarificationCandidateServiceContractTest {
     }
 
     @Test
+    void overviewChoicesUseRequestLocaleAndRetainAuthorizedCodes() {
+        String[] codes = {"MONTHLY_FINANCIAL_CLOSE", "REPORT_DASHBOARD_OVERVIEW", "REPORT_SALES_MARGIN_SUMMARY"};
+        whenConfig(config(codes[0], "月度财务复盘", null, "COMMON"),
+                config(codes[1], "仪表盘总览", null, "FACTORY"),
+                config(codes[2], "销售额与毛利汇总", null, "FACTORY"));
+        for (String language : List.of("en-US", "it-IT")) {
+            try (var ignored = com.cretas.aims.i18n.RequestLocaleContext.bind(language)) {
+                var result = service.clarify(candidates(codes), FACTORY, 7L, "manager", "OPERATE");
+                var labels = language.equals("en-US")
+                        ? List.of("Monthly financial review", "Factory overview", "Sales and gross margin")
+                        : List.of("Riepilogo finanziario mensile", "Panoramica dello stabilimento", "Vendite e margine lordo");
+                assertThat(result.message()).contains(language.equals("en-US") ? "Please choose" : "Scegli");
+                for (int i = 0; i < codes.length; i++) {
+                    var action = result.actions().get(i);
+                    assertThat(action.getParameters()).containsEntry("intentCode", codes[i]);
+                    assertThat(action.getActionName()).isEqualTo(labels.get(i));
+                    assertThat(result.message()).contains((i + 1) + ". " + labels.get(i));
+                }
+            }
+        }
+    }
+
+    @Test
     void returnsCanonicalActiveAuthorizedReadChoicesAtMostThree() {
         AIIntentConfig first = config("MATERIAL_BATCH_QUERY", "当前库存名称", "inventory:read", "FACTORY");
         AIIntentConfig second = config("PROCESSING_BATCH_LIST", "当前生产批次名称", null, "FACTORY");

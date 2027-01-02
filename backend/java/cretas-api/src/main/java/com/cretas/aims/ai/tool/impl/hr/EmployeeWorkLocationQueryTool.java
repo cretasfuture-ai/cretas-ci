@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -80,7 +81,7 @@ public class EmployeeWorkLocationQueryTool extends AbstractBusinessTool {
         schema.put("type", "object");
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("name", Map.of("type", "string",
-                "description", "员工姓名, 可只给姓加老/小 (如 张三 / 老张)"));
+                "description", "原话中的完整员工姓名，保留字母、数字和连接符。也可只给姓加老/小 (如 张三 / 老张)"));
         properties.put("username", Map.of("type", "string",
                 "description", "账号 (候选里给的, 用来指定是哪一位)"));
         schema.put("properties", properties);
@@ -101,6 +102,15 @@ public class EmployeeWorkLocationQueryTool extends AbstractBusinessTool {
             return List.of("name");
         }
         return missing;
+    }
+
+    /** Only expand a fragment inside one literal, factory-scoped full name. Keep unrelated selections intact. */
+    public static void groundName(Map<String, Object> params, Optional<String> mentioned) {
+        String name = params.get("name") instanceof String value ? value.strip() : "";
+        boolean missing = isPlaceholderName(name);
+        if (missing) params.remove("name");
+        mentioned.filter(full -> !isPlaceholderName(full) && (missing || full.contains(name)))
+                .ifPresent(full -> params.put("name", full));
     }
 
     private static final List<String> PLACEHOLDER_TOKENS = List.of(

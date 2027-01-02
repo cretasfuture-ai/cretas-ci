@@ -1243,6 +1243,13 @@ public class ToolDispatchService {
                 }
             }
 
+            // Ordinary execution can skip slot filling, and a later extraction can shorten the name again.
+            if (tool instanceof com.cretas.aims.ai.tool.impl.hr.EmployeeWorkLocationQueryTool
+                    && factoryEntityResolver != null && !isFollowUpConfirmation(request)) {
+                com.cretas.aims.ai.tool.impl.hr.EmployeeWorkLocationQueryTool.groundName(params,
+                        factoryEntityResolver.mentionedEmployeeName(factoryId, originalInput));
+            }
+
             // Learned rules, LLM extraction and resolved references are all untrusted inputs.
             // Re-bind the authenticated principal immediately before hashing and Tool execution.
             if (!boundConfirmation) {

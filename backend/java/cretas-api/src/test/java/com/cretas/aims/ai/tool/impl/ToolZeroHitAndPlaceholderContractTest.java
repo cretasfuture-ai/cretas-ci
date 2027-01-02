@@ -30,7 +30,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -192,8 +192,8 @@ class ToolZeroHitAndPlaceholderContractTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"张三", "QA1225-B079-测试用户2-4428", "Jean-Luc42"})
-    void fullNameInQuestionReachesEmployeeLookupEvenWhenModelReturnsNothing(String name) throws Exception {
+    @CsvSource({"张三,张", "QA1225-B079-测试用户2-4428,测试用户2", "Jean-Luc42,Luc42"})
+    void fullNameInQuestionReachesEmployeeLookupDespiteMissingOrPartialExtraction(String name, String fragment) throws Exception {
         var users = mock(UserRepository.class);
         var employee = new User();
         employee.setFactoryId(F);
@@ -223,6 +223,13 @@ class ToolZeroHitAndPlaceholderContractTest {
         var out = execute(tool, mapper.writeValueAsString(request.getContext()));
         assertThat(out.toString()).contains("FOUND", name).doesNotContain("NEED_MORE_INFO");
         verify(users).findByFactoryIdAndIsActive(F, true);
+
+        request.getContext().put("name", fragment);
+        assertThat(slots.checkAndStartSlotFilling(F, 1L, intent, request, null)).isNull();
+        assertThat(request.getContext()).containsEntry("name", name);
+        request.getContext().put("name", "张四");
+        assertThat(slots.checkAndStartSlotFilling(F, 1L, intent, request, null)).isNull();
+        assertThat(request.getContext()).containsEntry("name", "张四");
 
         for (String input : List.of("查员工在哪个车间", "他在哪个车间", name + "和张四在哪个车间")) {
             var unclear = IntentExecuteRequest.builder().userInput(input).build();

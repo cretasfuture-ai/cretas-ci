@@ -1210,6 +1210,8 @@ class DecisionMatcher:
             from common.llm_redactor import utterance_egress
             from common.llm_metrics import llm_caller_context
             if compact:
+                if n_special:
+                    state += " 明确不办选“以上都不是”，仅在仍要办但目标不明时选“需要先问清楚”。"
                 state += " 把全部概率分配给提供的选项，总和必须为1，不能留空。"
             else:
                 from ai.matcher.fallback_combo import _state_text

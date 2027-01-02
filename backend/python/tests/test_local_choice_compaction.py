@@ -54,6 +54,7 @@ def test_local_protocols_keep_roles_history_and_codes(monkeypatch, native, choic
         check_state(state)
         assert "可能相关的功能" not in state
         assert "总和必须为1" in state
+        assert "明确不办" in state
         assert choices == list(zip(d.LETTERS, labels))
         return {key: float(key == letter) for key, _ in choices}
 
@@ -121,3 +122,18 @@ def test_short_preview_preserves_unique_codes_and_safe_exits():
     left, right, none, clarify = d._local_labels(rows + d.SPECIAL_OPTIONS)
     assert left.startswith("LEFT：") and right.startswith("RIGHT：")
     assert [none, clarify] == [d.intent_text(r)[:60] for r in d.SPECIAL_OPTIONS]
+
+
+def test_local_json_without_exits_only_mentions_available_choices(monkeypatch):
+    monkeypatch.setenv("AI_LOCAL_COMPACT_CHOICE", "1")
+    monkeypatch.setattr(router, "decision_cloud_enabled", lambda: False)
+    monkeypatch.setattr(router, "local_decision_logprobs", lambda: False)
+
+    async def capture(state, choices, **kwargs):
+        assert "明确不办" not in state
+        assert "总和必须为1" in state and len(choices) == len(ROWS)
+        return {"A": 1}
+
+    monkeypatch.setattr(router, "local_choice", capture)
+    result = asyncio.run(d.DecisionMatcher().choose_qwen("库存", "viewer", ROWS, [], False))
+    assert set(result) == {r["intent_code"] for r in ROWS}

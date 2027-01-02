@@ -69,13 +69,13 @@ function mountPrompt(extraProps: Record<string, unknown> = {}) {
     global: {
       plugins: [i18n],
       stubs: {
-        'el-dialog': ElDialogStub,
-        'el-input': ElInputStub,
-        'el-button': ElButtonStub,
-        'el-alert': ElAlertStub,
-        'el-form': { template: '<form><slot /></form>' },
-        'el-form-item': { template: '<div><slot /></div>' },
-        'el-icon': { template: '<span><slot /></span>' },
+        CompatDialog: ElDialogStub,
+        CompatInput: ElInputStub,
+        CompatButton: ElButtonStub,
+        CompatAlert: ElAlertStub,
+        CompatForm: { template: '<form><slot /></form>' },
+        CompatFormItem: { template: '<div><slot /></div>' },
+        CompatIcon: { template: '<span><slot /></span>' },
       },
     },
   });

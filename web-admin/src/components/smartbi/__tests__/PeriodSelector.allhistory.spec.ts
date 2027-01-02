@@ -16,22 +16,22 @@ import { mount, flushPromises } from '@vue/test-utils';
 import PeriodSelector, { type PeriodSelection } from '../PeriodSelector.vue';
 
 const globalStubs = {
-  'el-radio-group': {
+  CompatRadioGroup: {
     props: ['modelValue'],
     emits: ['update:modelValue', 'change'],
     template: '<div class="el-radio-group"><slot /></div>',
   },
-  'el-radio-button': { props: ['value'], template: '<button class="el-radio-button"><slot /></button>' },
-  'el-select': {
+  CompatRadioButton: { props: ['value'], template: '<button class="el-radio-button"><slot /></button>' },
+  CompatSelect: {
     props: ['modelValue'],
     emits: ['update:modelValue', 'change'],
     template: '<div class="el-select"><slot /></div>',
   },
-  'el-option': { props: ['value', 'label'], template: '<div class="el-option" />' },
-  'el-button': { emits: ['click'], template: '<button class="el-button" @click="$emit(\'click\')"><slot /></button>' },
-  'el-icon': { template: '<i><slot /></i>' },
-  'el-checkbox': { props: ['modelValue'], emits: ['update:modelValue'], template: '<label class="el-checkbox"><slot /></label>' },
-  'el-tag': { template: '<span class="el-tag"><slot /></span>' },
+  CompatOption: { props: ['value', 'label'], template: '<div class="el-option" />' },
+  CompatButton: { emits: ['click'], template: '<button class="el-button" @click="$emit(\'click\')"><slot /></button>' },
+  CompatIcon: { template: '<i><slot /></i>' },
+  CompatCheckbox: { props: ['modelValue'], emits: ['update:modelValue'], template: '<label class="el-checkbox"><slot /></label>' },
+  CompatTag: { template: '<span class="el-tag"><slot /></span>' },
   Calendar: { template: '<i />' },
   Clock: { template: '<i />' },
 };

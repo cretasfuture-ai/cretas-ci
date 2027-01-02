@@ -19,6 +19,17 @@ import {
 } from '@/utils/documentTraceNavigation';
 import { traceStatusLabel } from '@/utils/enumDisplay';
 import { getErrorMessage } from '@/utils/errorToast';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDescriptions,
+  CompatDescriptionsItem,
+  CompatDrawer,
+  CompatEmpty,
+  CompatTag,
+  CompatTimeline,
+  CompatTimelineItem,
+} from '@/components/compat';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -100,7 +111,7 @@ watch(
 </script>
 
 <template>
-  <el-drawer
+  <CompatDrawer
     :model-value="modelValue"
     :title="title"
     :size="drawerSize"
@@ -108,7 +119,7 @@ watch(
     @update:model-value="emit('update:modelValue', $event)"
   >
     <div v-loading="loading" class="document-trace">
-      <el-alert
+      <CompatAlert
         v-if="loadError"
         :title="loadError"
         type="error"
@@ -116,20 +127,20 @@ watch(
         show-icon
         style="margin-bottom: 12px"
       />
-      <el-button v-if="loadError" type="primary" @click="load">重新加载</el-button>
+      <CompatButton v-if="loadError" type="primary" @click="load">重新加载</CompatButton>
 
       <template v-if="trace && !loadError">
-        <el-descriptions :column="2" border style="margin-bottom: 16px">
-          <el-descriptions-item :label="anchorLabel">
+        <CompatDescriptions :column="2" border style="margin-bottom: 16px">
+          <CompatDescriptionsItem :label="anchorLabel">
             {{ trace.anchorNumber || trace.anchorId }}
-          </el-descriptions-item>
-          <el-descriptions-item label="状态">
+          </CompatDescriptionsItem>
+          <CompatDescriptionsItem label="状态">
             {{ traceStatusLabel(trace.anchorType, trace.anchorStatus) }}
-          </el-descriptions-item>
-        </el-descriptions>
+          </CompatDescriptionsItem>
+        </CompatDescriptions>
 
         <!-- 后端记录了链接但当前解析不出来 (源单被删/跨工厂不可见/超出展示条数) —— 明说, 不静默省略 -->
-        <el-alert
+        <CompatAlert
           v-for="missing in trace.missingLinks"
           :key="missing"
           :title="missing"
@@ -139,17 +150,17 @@ watch(
           style="margin-bottom: 10px"
         />
 
-        <el-empty v-if="trace.documents.length === 0" description="当前单据暂无已关联的上下游单据" />
+        <CompatEmpty v-if="trace.documents.length === 0" description="当前单据暂无已关联的上下游单据" />
         <div v-else class="trace-split" :class="{ 'is-expanded': !!selected }">
-          <el-timeline class="trace-list">
-            <el-timeline-item
+          <CompatTimeline class="trace-list">
+            <CompatTimelineItem
               v-for="document in trace.documents"
               :key="documentKey(document)"
               :timestamp="formatLocalDateTimeMinute(document.occurredAt) || undefined"
               placement="top"
             >
-              <el-card
-                shadow="never"
+              <UCard
+                variant="outline"
                 class="trace-document-card"
                 :class="{ 'is-selected': documentKey(document) === selectedKey }"
                 data-testid="trace-document-card"
@@ -157,54 +168,54 @@ watch(
               >
                 <div class="trace-document-header">
                   <div>
-                    <el-tag size="small" effect="plain">{{ traceDirectionLabel(document.direction) }}</el-tag>
+                    <CompatTag size="small" effect="plain">{{ traceDirectionLabel(document.direction) }}</CompatTag>
                     <strong>{{ traceDocumentLabel(document.documentType) }}</strong>
                   </div>
                   <!-- 不再是「前往单据」跳走 —— 客户 2026-07-31:「最多只是把单据信息放出来, 不会做跳转」 -->
-                  <el-button
+                  <CompatButton
                     type="primary"
                     link
                     data-testid="trace-detail-toggle"
                     :aria-expanded="documentKey(document) === selectedKey"
                     @click.stop="toggleDocument(document)"
-                  >{{ documentKey(document) === selectedKey ? '收起' : '查看详情' }}</el-button>
+                  >{{ documentKey(document) === selectedKey ? '收起' : '查看详情' }}</CompatButton>
                 </div>
                 <div class="trace-document-number">{{ document.documentNumber || document.documentId }}</div>
                 <div class="trace-document-meta">
                   <span>{{ document.relation || '-' }}</span>
                   <!-- 按单据类型选状态表: 同一个码在不同单据含义不同 (REJECTED 采购收货是「已退回」
                        别处是「已驳回」), 全局表必然有一半显示错。 -->
-                  <el-tag v-if="document.status" size="small" type="info">
+                  <CompatTag v-if="document.status" size="small" type="info">
                     {{ traceStatusLabel(document.documentType, document.status) }}
-                  </el-tag>
+                  </CompatTag>
                 </div>
-              </el-card>
-            </el-timeline-item>
-          </el-timeline>
+              </UCard>
+            </CompatTimelineItem>
+          </CompatTimeline>
 
           <aside v-if="selected" class="trace-detail" data-testid="trace-detail-panel">
             <div class="trace-detail-head">
               <strong>{{ traceDocumentLabel(selected.documentType) }}</strong>
               <span class="trace-detail-relation">{{ selected.relation || '' }}</span>
             </div>
-            <el-descriptions :column="1" border size="small">
-              <el-descriptions-item label="单号">
+            <CompatDescriptions :column="1" border size="small">
+              <CompatDescriptionsItem label="单号">
                 {{ selected.documentNumber || selected.documentId }}
-              </el-descriptions-item>
-              <el-descriptions-item v-if="selected.status" label="状态">
+              </CompatDescriptionsItem>
+              <CompatDescriptionsItem v-if="selected.status" label="状态">
                 {{ traceStatusLabel(selected.documentType, selected.status) }}
-              </el-descriptions-item>
-              <el-descriptions-item v-if="selected.occurredAt" label="发生时间">
+              </CompatDescriptionsItem>
+              <CompatDescriptionsItem v-if="selected.occurredAt" label="发生时间">
                 {{ formatLocalDateTimeMinute(selected.occurredAt) }}
-              </el-descriptions-item>
+              </CompatDescriptionsItem>
               <!-- 后端构建链路时本来就把实体读出来了, 关键字段一并带回 —— 零新增接口。
                    拿不到的字段后端**直接不放**, 所以这里不会渲染出空标签。 -->
-              <el-descriptions-item
+              <CompatDescriptionsItem
                 v-for="field in selected.details || []"
                 :key="field.label"
                 :label="field.label"
-              >{{ field.value }}</el-descriptions-item>
-            </el-descriptions>
+              >{{ field.value }}</CompatDescriptionsItem>
+            </CompatDescriptions>
             <p v-if="!(selected.details || []).length" class="trace-detail-thin">
               该单据类型暂未提供更多字段，以上为链路本身记录的信息。
             </p>
@@ -212,7 +223,7 @@ watch(
         </div>
       </template>
     </div>
-  </el-drawer>
+  </CompatDrawer>
 </template>
 
 <style scoped>

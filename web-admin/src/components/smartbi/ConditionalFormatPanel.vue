@@ -8,6 +8,16 @@ import { ref, computed, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { FormatRule, ThresholdCondition } from '@/services/smartbi/ConditionalFormattingService';
 import { ConditionalFormattingService, getConditionalFormattingService } from '@/services/smartbi/ConditionalFormattingService';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatIcon,
+  CompatInput,
+  CompatInputNumber,
+  CompatOption,
+  CompatSelect,
+  CompatTag,
+} from '@/components/compat';
 
 // ==================== Props & Emits ====================
 
@@ -209,23 +219,23 @@ watch(() => props.tableId, () => {
     <!-- Panel Header -->
     <div class="cfp__header">
       <span class="cfp__header-title">条件格式</span>
-      <el-button text @click="emit('close')">
-        <el-icon><Close /></el-icon>
-      </el-button>
+      <CompatButton text @click="emit('close')">
+        <CompatIcon><Close /></CompatIcon>
+      </CompatButton>
     </div>
 
     <!-- Presets -->
     <div class="cfp__presets">
       <div class="cfp__section-label">快速预设</div>
       <div class="cfp__preset-tags">
-        <el-tag
+        <CompatTag
           v-for="p in PRESETS"
           :key="p.label"
           type="info"
           effect="plain"
           class="cfp__preset-tag"
           @click="applyPreset(p)"
-        >{{ p.label }}</el-tag>
+        >{{ p.label }}</CompatTag>
       </div>
     </div>
 
@@ -251,32 +261,32 @@ watch(() => props.tableId, () => {
         @drop="onDrop(idx)"
         @dragend="onDragEnd"
       >
-        <el-icon class="cfp__drag-handle"><Rank /></el-icon>
+        <CompatIcon class="cfp__drag-handle"><Rank /></CompatIcon>
         <div class="cfp__rule-info">
           <span class="cfp__rule-field">{{ rule.field }}</span>
           <span class="cfp__rule-type">{{ TYPE_LABELS[rule.type] }}</span>
         </div>
         <div class="cfp__rule-actions">
-          <el-button text size="small" @click="startEdit(rule)">
-            <el-icon><Edit /></el-icon>
-          </el-button>
-          <el-button text size="small" type="danger" @click="removeRule(rule.id)">
-            <el-icon><Delete /></el-icon>
-          </el-button>
+          <CompatButton text size="small" @click="startEdit(rule)">
+            <CompatIcon><Edit /></CompatIcon>
+          </CompatButton>
+          <CompatButton text size="small" type="danger" @click="removeRule(rule.id)">
+            <CompatIcon><Delete /></CompatIcon>
+          </CompatButton>
         </div>
       </div>
     </div>
 
     <!-- Add Button -->
     <div class="cfp__footer">
-      <el-button type="primary" size="small" @click="startAdd">
-        <el-icon><Plus /></el-icon>
+      <CompatButton type="primary" size="small" @click="startAdd">
+        <CompatIcon><Plus /></CompatIcon>
         添加规则
-      </el-button>
+      </CompatButton>
     </div>
 
     <!-- Add/Edit Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="showAddDialog"
       :title="editingRuleId ? '编辑规则' : '新建规则'"
       width="520px"
@@ -288,23 +298,23 @@ watch(() => props.tableId, () => {
         <div class="cfp__form-row">
           <div class="cfp__form-group">
             <label class="cfp__form-label">字段</label>
-            <el-select v-model="editForm.field" placeholder="选择字段" style="width: 100%">
-              <el-option
+            <CompatSelect v-model="editForm.field" placeholder="选择字段" style="width: 100%">
+              <CompatOption
                 v-for="f in availableFields"
                 :key="f"
                 :label="f"
                 :value="f"
               />
-            </el-select>
+            </CompatSelect>
           </div>
           <div class="cfp__form-group">
             <label class="cfp__form-label">规则类型</label>
-            <el-select v-model="editForm.type" style="width: 100%" @change="onTypeChange">
-              <el-option label="阈值着色" value="threshold" />
-              <el-option label="渐变色阶" value="gradient" />
-              <el-option label="图标集" value="iconSet" />
-              <el-option label="数据条" value="dataBar" />
-            </el-select>
+            <CompatSelect v-model="editForm.type" style="width: 100%" @change="onTypeChange">
+              <CompatOption label="阈值着色" value="threshold" />
+              <CompatOption label="渐变色阶" value="gradient" />
+              <CompatOption label="图标集" value="iconSet" />
+              <CompatOption label="数据条" value="dataBar" />
+            </CompatSelect>
           </div>
         </div>
 
@@ -312,39 +322,39 @@ watch(() => props.tableId, () => {
         <template v-if="editForm.type === 'threshold'">
           <div class="cfp__conditions-header">
             <span>条件列表</span>
-            <el-button text size="small" @click="addCondition">
-              <el-icon><Plus /></el-icon> 添加条件
-            </el-button>
+            <CompatButton text size="small" @click="addCondition">
+              <CompatIcon><Plus /></CompatIcon> 添加条件
+            </CompatButton>
           </div>
           <div
             v-for="(cond, idx) in editForm.conditions ?? []"
             :key="idx"
             class="cfp__condition-row"
           >
-            <el-select v-model="cond.operator" style="width: 100px">
-              <el-option
+            <CompatSelect v-model="cond.operator" style="width: 100px">
+              <CompatOption
                 v-for="(label, op) in OPERATOR_LABELS"
                 :key="op"
                 :label="label"
                 :value="op"
               />
-            </el-select>
+            </CompatSelect>
             <template v-if="cond.operator === 'between'">
-              <el-input-number
+              <CompatInputNumber
                 v-model="(cond.value as [number,number])[0]"
                 :controls="false"
                 style="width: 72px"
                 placeholder="最小"
               />
               <span class="cfp__between-sep">~</span>
-              <el-input-number
+              <CompatInputNumber
                 v-model="(cond.value as [number,number])[1]"
                 :controls="false"
                 style="width: 72px"
                 placeholder="最大"
               />
             </template>
-            <el-input-number
+            <CompatInputNumber
               v-else
               v-model="cond.value as number"
               :controls="false"
@@ -354,9 +364,9 @@ watch(() => props.tableId, () => {
             <input type="color" v-model="cond.style.backgroundColor" class="cfp__color-input" />
             <label class="cfp__color-label">文字</label>
             <input type="color" v-model="cond.style.color" class="cfp__color-input" />
-            <el-button text size="small" type="danger" @click="removeCondition(idx)">
-              <el-icon><Minus /></el-icon>
-            </el-button>
+            <CompatButton text size="small" type="danger" @click="removeCondition(idx)">
+              <CompatIcon><Minus /></CompatIcon>
+            </CompatButton>
           </div>
         </template>
 
@@ -370,7 +380,7 @@ watch(() => props.tableId, () => {
             >
               <template v-if="editForm.gradient![stop]">
                 <label class="cfp__form-label">{{ stop === 'min' ? '最小值' : stop === 'mid' ? '中间值' : '最大值' }}</label>
-                <el-input-number
+                <CompatInputNumber
                   v-model="editForm.gradient![stop]!.value"
                   :controls="false"
                   style="width: 80px"
@@ -386,16 +396,16 @@ watch(() => props.tableId, () => {
           <div class="cfp__form-row">
             <div class="cfp__form-group">
               <label class="cfp__form-label">图标风格</label>
-              <el-select v-model="editForm.iconSet!.type" style="width: 100%">
-                <el-option label="箭头 ↑→↓" value="arrows" />
- <el-option label="红绿灯 " value="traffic" />
-                <el-option label="星级 ⭐" value="stars" />
- <el-option label="旗帜 ️" value="flags" />
-              </el-select>
+              <CompatSelect v-model="editForm.iconSet!.type" style="width: 100%">
+                <CompatOption label="箭头 ↑→↓" value="arrows" />
+ <CompatOption label="红绿灯 " value="traffic" />
+                <CompatOption label="星级 ⭐" value="stars" />
+ <CompatOption label="旗帜 ️" value="flags" />
+              </CompatSelect>
             </div>
             <div class="cfp__form-group">
               <label class="cfp__form-label">阈值 (高→低，逗号分隔)</label>
-              <el-input
+              <CompatInput
                 :model-value="(editForm.iconSet!.thresholds ?? []).join(',')"
                 @update:model-value="(v: string) => { editForm.iconSet!.thresholds = v.split(',').map(Number).filter(n => !isNaN(n)); }"
                 placeholder="如: 66,33"
@@ -409,11 +419,11 @@ watch(() => props.tableId, () => {
           <div class="cfp__form-row">
             <div class="cfp__form-group">
               <label class="cfp__form-label">最小值</label>
-              <el-input-number v-model="editForm.dataBar!.minValue" :controls="false" style="width: 100%" />
+              <CompatInputNumber v-model="editForm.dataBar!.minValue" :controls="false" style="width: 100%" />
             </div>
             <div class="cfp__form-group">
               <label class="cfp__form-label">最大值</label>
-              <el-input-number v-model="editForm.dataBar!.maxValue" :controls="false" style="width: 100%" />
+              <CompatInputNumber v-model="editForm.dataBar!.maxValue" :controls="false" style="width: 100%" />
             </div>
           </div>
           <div class="cfp__form-row">
@@ -445,10 +455,10 @@ watch(() => props.tableId, () => {
       </div>
 
       <template #footer>
-        <el-button @click="cancelEdit">取消</el-button>
-        <el-button type="primary" @click="saveRule">保存</el-button>
+        <CompatButton @click="cancelEdit">取消</CompatButton>
+        <CompatButton type="primary" @click="saveRule">保存</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 

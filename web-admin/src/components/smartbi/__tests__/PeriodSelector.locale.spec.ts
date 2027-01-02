@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import ElementPlus from 'element-plus';
+import { nuxtPilotStubs } from '@/components/compat/testStubs';
 import { loadLocaleModule } from '@/i18n';
 import { explicitLocale, setExplicitLocale } from '@/i18n/preferences';
 import PeriodSelector, { type PeriodSelection } from '../PeriodSelector.vue';
@@ -20,7 +21,7 @@ describe('PeriodSelector locale', () => {
       ({ type, value, year: 2026, compareEnabled: true });
     const wrapper = mount(PeriodSelector, {
       props: { modelValue: period('month_range', ['2026-10', '2026-10']), showAllHistory: true },
-      global: { plugins: [ElementPlus] },
+      global: { plugins: [ElementPlus], stubs: nuxtPilotStubs },
     });
     try {
       await flushPromises();

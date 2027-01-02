@@ -3,6 +3,15 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { Lock } from '@element-plus/icons-vue';
+import {
+  CompatAlert,
+  CompatButton,
+  CompatDialog,
+  CompatForm,
+  CompatFormItem,
+  CompatIcon,
+  CompatInput,
+} from '@/components/compat';
 import { useAuthStore } from '@/store/modules/auth';
 import { changePassword } from '@/api/auth';
 
@@ -125,7 +134,7 @@ async function submitChangePassword() {
 </script>
 
 <template>
-  <el-dialog
+  <CompatDialog
     v-model="isOpen"
     :title="step === 'suggest' ? t('common.defaultPasswordPrompt.title') : t('common.defaultPasswordPrompt.formTitle')"
     width="min(440px, calc(100vw - 32px))"
@@ -138,13 +147,13 @@ async function submitChangePassword() {
   >
     <div v-if="step === 'suggest'" class="prompt-body" data-testid="default-password-suggest-view">
       <div class="prompt-icon-badge" aria-hidden="true">
-        <el-icon :size="22"><Lock /></el-icon>
+        <CompatIcon :size="22"><Lock /></CompatIcon>
       </div>
       <p class="prompt-desc">{{ t('common.defaultPasswordPrompt.description') }}</p>
     </div>
 
-    <el-form v-else label-position="top" class="password-form" data-testid="default-password-form-view" @submit.prevent="submitChangePassword">
-      <el-alert
+    <CompatForm v-else label-position="top" class="password-form" data-testid="default-password-form-view" @submit.prevent="submitChangePassword">
+      <CompatAlert
         v-if="errorText"
         :title="errorText"
         type="error"
@@ -153,8 +162,8 @@ async function submitChangePassword() {
         class="mb-3"
         data-testid="default-password-error"
       />
-      <el-form-item :label="t('common.defaultPasswordPrompt.oldPassword')" required>
-        <el-input
+      <CompatFormItem :label="t('common.defaultPasswordPrompt.oldPassword')" required>
+        <CompatInput
           v-model="form.oldPassword"
           type="password"
           show-password
@@ -162,9 +171,9 @@ async function submitChangePassword() {
           :placeholder="t('common.defaultPasswordPrompt.oldPlaceholder')"
           data-testid="change-password-old"
         />
-      </el-form-item>
-      <el-form-item :label="t('common.defaultPasswordPrompt.newPassword')" required>
-        <el-input
+      </CompatFormItem>
+      <CompatFormItem :label="t('common.defaultPasswordPrompt.newPassword')" required>
+        <CompatInput
           v-model="form.newPassword"
           type="password"
           show-password
@@ -172,9 +181,9 @@ async function submitChangePassword() {
           :placeholder="t('common.defaultPasswordPrompt.newPlaceholder')"
           data-testid="change-password-new"
         />
-      </el-form-item>
-      <el-form-item :label="t('common.defaultPasswordPrompt.confirmPassword')" required>
-        <el-input
+      </CompatFormItem>
+      <CompatFormItem :label="t('common.defaultPasswordPrompt.confirmPassword')" required>
+        <CompatInput
           v-model="form.confirmPassword"
           type="password"
           show-password
@@ -183,28 +192,28 @@ async function submitChangePassword() {
           data-testid="change-password-confirm"
           @keyup.enter="submitChangePassword"
         />
-      </el-form-item>
-    </el-form>
+      </CompatFormItem>
+    </CompatForm>
 
     <template #footer>
       <template v-if="step === 'suggest'">
-        <el-button data-testid="default-password-later" @click="handleDismiss">
+        <CompatButton data-testid="default-password-later" @click="handleDismiss">
           {{ t('common.defaultPasswordPrompt.later') }}
-        </el-button>
-        <el-button type="primary" data-testid="default-password-change-now" @click="goToChangeForm">
+        </CompatButton>
+        <CompatButton type="primary" data-testid="default-password-change-now" @click="goToChangeForm">
           {{ t('common.defaultPasswordPrompt.changeNow') }}
-        </el-button>
+        </CompatButton>
       </template>
       <template v-else>
-        <el-button data-testid="change-password-cancel" @click="handleDismiss">
+        <CompatButton data-testid="change-password-cancel" @click="handleDismiss">
           {{ t('common.action.cancel') }}
-        </el-button>
-        <el-button type="primary" :loading="submitting" data-testid="change-password-submit" @click="submitChangePassword">
+        </CompatButton>
+        <CompatButton type="primary" :loading="submitting" data-testid="change-password-submit" @click="submitChangePassword">
           {{ t('common.defaultPasswordPrompt.submit') }}
-        </el-button>
+        </CompatButton>
       </template>
     </template>
-  </el-dialog>
+  </CompatDialog>
 </template>
 
 <style scoped>

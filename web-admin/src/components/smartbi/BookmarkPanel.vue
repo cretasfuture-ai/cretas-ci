@@ -8,6 +8,14 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { CollectionTag as BookmarkIcon, Close, Plus, Timer, Rank, Edit, Share, Delete } from '@element-plus/icons-vue';
 import type { Bookmark, BookmarkState } from '@/views/smart-bi/composables/useBookmarks';
 import { useBookmarks } from '@/views/smart-bi/composables/useBookmarks';
+import {
+  CompatButton,
+  CompatDialog,
+  CompatIcon,
+  CompatInput,
+  CompatTag,
+  CompatTooltip,
+} from '@/components/compat';
 
 // ==================== Props & Emits ====================
 
@@ -222,36 +230,36 @@ watch(() => props.dashboardId, () => {
     <!-- Panel Header -->
     <div class="bmp__header">
       <div class="bmp__header-left">
-        <el-icon class="bmp__header-icon"><BookmarkIcon /></el-icon>
+        <CompatIcon class="bmp__header-icon"><BookmarkIcon /></CompatIcon>
         <span class="bmp__header-title">书签视图</span>
-        <el-tag size="small" type="info" effect="plain">{{ bookmarks.length }}</el-tag>
+        <CompatTag size="small" type="info" effect="plain">{{ bookmarks.length }}</CompatTag>
       </div>
-      <el-button text size="small" @click="emit('close')">
-        <el-icon><Close /></el-icon>
-      </el-button>
+      <CompatButton text size="small" @click="emit('close')">
+        <CompatIcon><Close /></CompatIcon>
+      </CompatButton>
     </div>
 
     <!-- Save Current View -->
     <div class="bmp__save-bar">
-      <el-button type="primary" size="small" @click="openSaveDialog" :disabled="!currentState">
-        <el-icon><Plus /></el-icon>
+      <CompatButton type="primary" size="small" @click="openSaveDialog" :disabled="!currentState">
+        <CompatIcon><Plus /></CompatIcon>
         保存当前视图
-      </el-button>
+      </CompatButton>
     </div>
 
     <!-- Last State Hint -->
     <div v-if="showLastStateHint && lastState" class="bmp__last-state">
-      <el-icon><Timer /></el-icon>
+      <CompatIcon class="bmp__last-state-icon"><Timer /></CompatIcon>
       <span>检测到上次查看记录</span>
-      <el-button text size="small" @click="handleRestoreLastState">恢复</el-button>
-      <el-button text size="small" @click="showLastStateHint = false">
-        <el-icon><Close /></el-icon>
-      </el-button>
+      <CompatButton text size="small" @click="handleRestoreLastState">恢复</CompatButton>
+      <CompatButton text size="small" @click="showLastStateHint = false">
+        <CompatIcon><Close /></CompatIcon>
+      </CompatButton>
     </div>
 
     <!-- Empty State -->
     <div v-if="sortedBookmarks.length === 0" class="bmp__empty">
-      <el-icon :size="36" class="bmp__empty-icon"><BookmarkIcon /></el-icon>
+      <CompatIcon :size="36" class="bmp__empty-icon"><BookmarkIcon /></CompatIcon>
       <p class="bmp__empty-title">暂无书签</p>
       <p class="bmp__empty-hint">保存常用视图，方便快速切换</p>
     </div>
@@ -279,13 +287,13 @@ watch(() => props.dashboardId, () => {
         <div v-if="activeBookmarkId === bm.id" class="bmp__active-dot" />
 
         <!-- Drag handle -->
-        <el-icon class="bmp__drag-handle"><Rank /></el-icon>
+        <CompatIcon class="bmp__drag-handle"><Rank /></CompatIcon>
 
         <!-- Content area -->
         <div class="bmp__item-body" @click="handleApply(bm)">
           <!-- Inline edit mode -->
           <template v-if="editingId === bm.id">
-            <el-input
+            <CompatInput
               v-model="editingName"
               size="small"
               placeholder="书签名称"
@@ -294,7 +302,7 @@ watch(() => props.dashboardId, () => {
               @keydown.escape="cancelEdit"
               autofocus
             />
-            <el-input
+            <CompatInput
               v-model="editingDesc"
               size="small"
               placeholder="描述（可选）"
@@ -304,8 +312,8 @@ watch(() => props.dashboardId, () => {
               class="bmp__desc-input"
             />
             <div class="bmp__edit-actions" @click.stop>
-              <el-button size="small" type="primary" @click="confirmEdit(bm.id)">保存</el-button>
-              <el-button size="small" @click="cancelEdit">取消</el-button>
+              <CompatButton size="small" type="primary" @click="confirmEdit(bm.id)">保存</CompatButton>
+              <CompatButton size="small" @click="cancelEdit">取消</CompatButton>
             </div>
           </template>
 
@@ -326,27 +334,27 @@ watch(() => props.dashboardId, () => {
           class="bmp__item-actions"
           @click.stop
         >
-          <el-tooltip content="重命名" placement="top" :hide-after="0">
-            <el-button text size="small" @click="startEdit(bm)">
-              <el-icon><Edit /></el-icon>
-            </el-button>
-          </el-tooltip>
-          <el-tooltip content="复制分享链接" placement="top" :hide-after="0">
-            <el-button text size="small" @click="copyShareLink(bm)">
-              <el-icon><Share /></el-icon>
-            </el-button>
-          </el-tooltip>
-          <el-tooltip content="删除" placement="top" :hide-after="0">
-            <el-button text size="small" type="danger" @click="handleDelete(bm)">
-              <el-icon><Delete /></el-icon>
-            </el-button>
-          </el-tooltip>
+          <CompatTooltip content="重命名" placement="top" :hide-after="0">
+            <CompatButton text size="small" @click="startEdit(bm)">
+              <CompatIcon><Edit /></CompatIcon>
+            </CompatButton>
+          </CompatTooltip>
+          <CompatTooltip content="复制分享链接" placement="top" :hide-after="0">
+            <CompatButton text size="small" @click="copyShareLink(bm)">
+              <CompatIcon><Share /></CompatIcon>
+            </CompatButton>
+          </CompatTooltip>
+          <CompatTooltip content="删除" placement="top" :hide-after="0">
+            <CompatButton text size="small" type="danger" @click="handleDelete(bm)">
+              <CompatIcon><Delete /></CompatIcon>
+            </CompatButton>
+          </CompatTooltip>
         </div>
       </div>
     </div>
 
     <!-- Save Dialog -->
-    <el-dialog
+    <CompatDialog
       v-model="saveDialogVisible"
       title="保存当前视图"
       width="400px"
@@ -355,7 +363,7 @@ watch(() => props.dashboardId, () => {
       <div class="bmp__save-form">
         <div class="bmp__save-form-group">
           <label class="bmp__save-label">书签名称 <span class="bmp__required">*</span></label>
-          <el-input
+          <CompatInput
             v-model="newBookmarkName"
             placeholder="为当前视图命名"
             autofocus
@@ -364,7 +372,7 @@ watch(() => props.dashboardId, () => {
         </div>
         <div class="bmp__save-form-group">
           <label class="bmp__save-label">描述（可选）</label>
-          <el-input
+          <CompatInput
             v-model="newBookmarkDesc"
             type="textarea"
             :rows="2"
@@ -377,10 +385,10 @@ watch(() => props.dashboardId, () => {
         </div>
       </div>
       <template #footer>
-        <el-button @click="saveDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingBookmark" @click="confirmSave">保存书签</el-button>
+        <CompatButton @click="saveDialogVisible = false">取消</CompatButton>
+        <CompatButton type="primary" :loading="savingBookmark" @click="confirmSave">保存书签</CompatButton>
       </template>
-    </el-dialog>
+    </CompatDialog>
   </div>
 </template>
 
@@ -445,7 +453,7 @@ watch(() => props.dashboardId, () => {
   color: #7a5500;
 }
 
-.bmp__last-state .el-icon {
+.bmp__last-state .bmp__last-state-icon {
   color: #e6a23c;
 }
 

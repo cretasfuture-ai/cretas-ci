@@ -9,6 +9,16 @@ import { Calendar, Clock } from '@element-plus/icons-vue';
 import { useT } from '@/i18n-pilot/useT';
 import { localeDate } from '@/i18n/format';
 import { defaultLocale, effectiveLocale } from '@/i18n/preferences';
+import {
+  CompatButton,
+  CompatCheckbox,
+  CompatIcon,
+  CompatOption,
+  CompatRadioButton,
+  CompatRadioGroup,
+  CompatSelect,
+  CompatTag,
+} from '@/components/compat';
 
 const { t } = useT();
 
@@ -446,34 +456,34 @@ defineExpose({
   <div class="period-selector" :class="{ 'is-disabled': disabled }">
     <!-- Tab Header -->
     <div v-if="showQuickSelect || showCustomTab" class="selector-tabs">
-      <el-radio-group v-model="activeTab" size="small" :disabled="disabled">
-        <el-radio-button v-if="showQuickSelect" value="quick">
-          <el-icon class="tab-icon"><Clock /></el-icon>
+      <CompatRadioGroup v-model="activeTab" size="small" :disabled="disabled">
+        <CompatRadioButton v-if="showQuickSelect" value="quick">
+          <CompatIcon class="tab-icon"><Clock /></CompatIcon>
           {{ t('smartbi.period.quick') }}
-        </el-radio-button>
-        <el-radio-button v-if="showCustomTab" value="custom">
-          <el-icon class="tab-icon"><Calendar /></el-icon>
+        </CompatRadioButton>
+        <CompatRadioButton v-if="showCustomTab" value="custom">
+          <CompatIcon class="tab-icon"><Calendar /></CompatIcon>
           {{ t('smartbi.period.custom') }}
-        </el-radio-button>
-      </el-radio-group>
+        </CompatRadioButton>
+      </CompatRadioGroup>
     </div>
 
     <!-- Quick Selection -->
     <div v-if="activeTab === 'quick' && showQuickSelect" class="quick-selection">
       <div class="quick-buttons">
-        <el-button
+        <CompatButton
           v-if="showAllHistory"
           size="small"
           :type="allHistoryMode ? 'primary' : 'default'"
           :disabled="disabled"
           @click="selectAllHistory"
-        >{{ t('smartbi.period.history') }}</el-button>
-        <el-button size="small" :disabled="disabled" @click="selectThisMonth">{{ t('smartbi.period.thisMonth') }}</el-button>
-        <el-button size="small" :disabled="disabled" @click="selectLastMonth">{{ t('smartbi.period.lastMonth') }}</el-button>
-        <el-button size="small" :disabled="disabled" @click="selectThisQuarter">{{ t('smartbi.period.thisQuarter') }}</el-button>
-        <el-button size="small" :disabled="disabled" @click="selectLastQuarter">{{ t('smartbi.period.lastQuarter') }}</el-button>
-        <el-button size="small" :disabled="disabled" @click="selectThisYear">{{ t('smartbi.period.thisYear') }}</el-button>
-        <el-button size="small" :disabled="disabled" @click="selectLastYear">{{ t('smartbi.period.lastYear') }}</el-button>
+        >{{ t('smartbi.period.history') }}</CompatButton>
+        <CompatButton size="small" :disabled="disabled" @click="selectThisMonth">{{ t('smartbi.period.thisMonth') }}</CompatButton>
+        <CompatButton size="small" :disabled="disabled" @click="selectLastMonth">{{ t('smartbi.period.lastMonth') }}</CompatButton>
+        <CompatButton size="small" :disabled="disabled" @click="selectThisQuarter">{{ t('smartbi.period.thisQuarter') }}</CompatButton>
+        <CompatButton size="small" :disabled="disabled" @click="selectLastQuarter">{{ t('smartbi.period.lastQuarter') }}</CompatButton>
+        <CompatButton size="small" :disabled="disabled" @click="selectThisYear">{{ t('smartbi.period.thisYear') }}</CompatButton>
+        <CompatButton size="small" :disabled="disabled" @click="selectLastYear">{{ t('smartbi.period.lastYear') }}</CompatButton>
       </div>
     </div>
 
@@ -482,33 +492,33 @@ defineExpose({
       <!-- Year Selector -->
       <div class="selector-row">
         <span class="row-label">{{ t('smartbi.period.yearLabel') }}</span>
-        <el-select
+        <CompatSelect
           v-model="selectedYear"
           :disabled="disabled || selectedType === 'custom'"
           size="small"
           style="width: 120px"
           @change="clearAllHistory"
         >
-          <el-option
+          <CompatOption
             v-for="year in yearOptions"
             :key="year.value"
             :label="year.label"
             :value="year.value"
           />
-        </el-select>
+        </CompatSelect>
       </div>
 
       <!-- Type Selector -->
       <div class="selector-row">
         <span class="row-label">{{ t('smartbi.period.type') }}</span>
-        <el-radio-group v-model="selectedType" size="small" :disabled="disabled" @change="clearAllHistory">
-          <el-radio-button value="month">{{ t('smartbi.period.month') }}</el-radio-button>
-          <el-radio-button value="quarter">{{ t('smartbi.period.quarter') }}</el-radio-button>
-          <el-radio-button value="year">{{ t('smartbi.period.year') }}</el-radio-button>
-          <el-radio-button value="month_range">{{ t('smartbi.period.months') }}</el-radio-button>
-          <el-radio-button value="quarter_range">{{ t('smartbi.period.quarters') }}</el-radio-button>
-          <el-radio-button v-if="showCustomTab" value="custom">{{ t('smartbi.period.range') }}</el-radio-button>
-        </el-radio-group>
+        <CompatRadioGroup v-model="selectedType" size="small" :disabled="disabled" @change="clearAllHistory">
+          <CompatRadioButton value="month">{{ t('smartbi.period.month') }}</CompatRadioButton>
+          <CompatRadioButton value="quarter">{{ t('smartbi.period.quarter') }}</CompatRadioButton>
+          <CompatRadioButton value="year">{{ t('smartbi.period.year') }}</CompatRadioButton>
+          <CompatRadioButton value="month_range">{{ t('smartbi.period.months') }}</CompatRadioButton>
+          <CompatRadioButton value="quarter_range">{{ t('smartbi.period.quarters') }}</CompatRadioButton>
+          <CompatRadioButton v-if="showCustomTab" value="custom">{{ t('smartbi.period.range') }}</CompatRadioButton>
+        </CompatRadioGroup>
       </div>
 
       <!-- Value Selectors based on type -->
@@ -517,36 +527,36 @@ defineExpose({
 
         <!-- Single Month -->
         <template v-if="selectedType === 'month'">
-          <el-select
+          <CompatSelect
             v-model="selectedMonth"
             :disabled="disabled"
             size="small"
             style="width: 100px"
           >
-            <el-option
+            <CompatOption
               v-for="m in months"
               :key="m.value"
               :label="m.label"
               :value="m.value"
             />
-          </el-select>
+          </CompatSelect>
         </template>
 
         <!-- Single Quarter -->
         <template v-else-if="selectedType === 'quarter'">
-          <el-select
+          <CompatSelect
             v-model="selectedQuarter"
             :disabled="disabled"
             size="small"
             style="width: 100px"
           >
-            <el-option
+            <CompatOption
               v-for="q in quarters"
               :key="q.value"
               :label="q.label"
               :value="q.value"
             />
-          </el-select>
+          </CompatSelect>
         </template>
 
         <!-- Single Year - no additional selector needed -->
@@ -556,125 +566,125 @@ defineExpose({
 
         <!-- Month Range -->
         <template v-else-if="selectedType === 'month_range'">
-          <el-select
+          <CompatSelect
             v-model="monthRangeStart"
             :disabled="disabled"
             size="small"
             style="width: 100px"
           >
-            <el-option
+            <CompatOption
               v-for="m in months"
               :key="m.value"
               :label="m.label"
               :value="m.value"
             />
-          </el-select>
+          </CompatSelect>
           <span class="range-separator">{{ t('smartbi.period.to') }}</span>
-          <el-select
+          <CompatSelect
             v-model="monthRangeEnd"
             :disabled="disabled"
             size="small"
             style="width: 100px"
           >
-            <el-option
+            <CompatOption
               v-for="m in monthEndOptions"
               :key="m.value"
               :label="m.label"
               :value="m.value"
             />
-          </el-select>
+          </CompatSelect>
         </template>
 
         <!-- Quarter Range -->
         <template v-else-if="selectedType === 'quarter_range'">
-          <el-select
+          <CompatSelect
             v-model="quarterRangeStart"
             :disabled="disabled"
             size="small"
             style="width: 100px"
           >
-            <el-option
+            <CompatOption
               v-for="q in quarters"
               :key="q.value"
               :label="q.label"
               :value="q.value"
             />
-          </el-select>
+          </CompatSelect>
           <span class="range-separator">{{ t('smartbi.period.to') }}</span>
-          <el-select
+          <CompatSelect
             v-model="quarterRangeEnd"
             :disabled="disabled"
             size="small"
             style="width: 100px"
           >
-            <el-option
+            <CompatOption
               v-for="q in quarterEndOptions"
               :key="q.value"
               :label="q.label"
               :value="q.value"
             />
-          </el-select>
+          </CompatSelect>
         </template>
 
         <!-- Custom Range (Cross-year) -->
         <template v-else-if="selectedType === 'custom'">
           <div class="custom-range">
             <div class="custom-range-item">
-              <el-select
+              <CompatSelect
                 v-model="customStartYear"
                 :disabled="disabled"
                 size="small"
                 style="width: 100px"
               >
-                <el-option
+                <CompatOption
                   v-for="year in yearOptions"
                   :key="year.value"
                   :label="year.label"
                   :value="year.value"
                 />
-              </el-select>
-              <el-select
+              </CompatSelect>
+              <CompatSelect
                 v-model="customStartMonth"
                 :disabled="disabled"
                 size="small"
                 style="width: 90px"
               >
-                <el-option
+                <CompatOption
                   v-for="m in months"
                   :key="m.value"
                   :label="m.label"
                   :value="m.value"
                 />
-              </el-select>
+              </CompatSelect>
             </div>
             <span class="range-separator">{{ t('smartbi.period.to') }}</span>
             <div class="custom-range-item">
-              <el-select
+              <CompatSelect
                 v-model="customEndYear"
                 :disabled="disabled"
                 size="small"
                 style="width: 100px"
               >
-                <el-option
+                <CompatOption
                   v-for="year in yearOptions"
                   :key="year.value"
                   :label="year.label"
                   :value="year.value"
                 />
-              </el-select>
-              <el-select
+              </CompatSelect>
+              <CompatSelect
                 v-model="customEndMonth"
                 :disabled="disabled"
                 size="small"
                 style="width: 90px"
               >
-                <el-option
+                <CompatOption
                   v-for="m in customEndMonthOptions"
                   :key="m.value"
                   :label="m.label"
                   :value="m.value"
                 />
-              </el-select>
+              </CompatSelect>
             </div>
           </div>
         </template>
@@ -682,20 +692,20 @@ defineExpose({
 
       <!-- Compare Toggle (消费方不读 compareValue 时用 show-compare=false 隐藏, 避免一个勾了没用的选项) -->
       <div v-if="showCompare" class="selector-row compare-row">
-        <el-checkbox v-model="compareEnabled" :disabled="disabled">
+        <CompatCheckbox v-model="compareEnabled" :disabled="disabled">
           {{ t('smartbi.period.enableComparison') }}
-        </el-checkbox>
+        </CompatCheckbox>
       </div>
     </div>
 
     <!-- Selection Summary -->
     <div class="selection-summary">
       <div class="summary-main">
-        <el-icon><Calendar /></el-icon>
+        <CompatIcon class="summary-icon"><Calendar /></CompatIcon>
         <span>{{ selectionDisplayText }}</span>
       </div>
       <div v-if="compareEnabled && compareDisplayText" class="summary-compare">
-        <el-tag size="small" type="info">{{ compareDisplayText }}</el-tag>
+        <CompatTag size="small" type="info">{{ compareDisplayText }}</CompatTag>
       </div>
     </div>
   </div>
@@ -740,7 +750,7 @@ defineExpose({
     flex-wrap: wrap;
     gap: 8px;
 
-    .el-button {
+    :deep(button) {
       min-width: 60px;
     }
   }
@@ -819,7 +829,7 @@ defineExpose({
     font-weight: 600;
     color: #303133;
 
-    .el-icon {
+    .summary-icon {
       color: var(--cs-primary);
     }
   }

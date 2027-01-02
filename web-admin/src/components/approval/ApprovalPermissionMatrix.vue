@@ -7,6 +7,14 @@
  */
 import { computed, onMounted, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import {
+  CompatAlert,
+  CompatOption,
+  CompatSelect,
+  CompatTable,
+  CompatTableColumn,
+  CompatTag,
+} from '@/components/compat';
 import { handleCatchError } from '@/utils/errorToast';
 import {
   getApprovalPermissions,
@@ -104,14 +112,14 @@ onMounted(load);
 
 <template>
   <div v-loading="loading" class="approval-permission-matrix" data-testid="approval-permission-matrix">
-    <el-alert
+    <CompatAlert
       type="info"
       :closable="false"
       show-icon
       title="每类审批可以授给哪些岗位。「默认」= 系统原来的名单；改成「授给 / 不授给」只影响本厂。"
       class="approval-permission-matrix__tip"
     />
-    <el-alert
+    <CompatAlert
       type="warning"
       :closable="false"
       show-icon
@@ -119,14 +127,14 @@ onMounted(load);
       data-testid="approval-permission-oa-note"
       title="盘点差异审批走审批流：这里管「能不能批」，审批流模板管「哪个节点由谁处理」。授给新岗位后，还要在「审批流设计」里把该岗位加进盘点审批的审批节点。"
     />
-    <el-table v-if="view" :data="rows" border size="small" max-height="520">
-      <el-table-column label="岗位" prop="label" width="140" fixed />
-      <el-table-column v-for="a in view.approvals" :key="a.code" :label="a.label" min-width="150">
+    <CompatTable v-if="view" :data="rows" border size="small" max-height="520">
+      <CompatTableColumn label="岗位" prop="label" width="140" fixed />
+      <CompatTableColumn v-for="a in view.approvals" :key="a.code" :label="a.label" min-width="150">
         <template #default="{ row }">
           <div class="approval-permission-matrix__cell">
-            <el-tag v-if="cell(a.code, row.code)?.source === 'ALWAYS'" type="success" size="small">超管恒有</el-tag>
+            <CompatTag v-if="cell(a.code, row.code)?.source === 'ALWAYS'" type="success" size="small">超管恒有</CompatTag>
             <template v-else>
-              <el-select
+              <CompatSelect
                 :model-value="selectValue(a.code, row.code)"
                 size="small"
                 style="width: 100px"
@@ -134,20 +142,20 @@ onMounted(load);
                 :data-testid="`approval-grant-${a.code}-${row.code}`"
                 @change="(v: string) => change(a.code, a.label, row.code, row.label, v)"
               >
-                <el-option label="默认" value="default" />
-                <el-option label="授给" value="grant" />
-                <el-option label="不授给" value="deny" />
-              </el-select>
-              <el-tag
+                <CompatOption label="默认" value="default" />
+                <CompatOption label="授给" value="grant" />
+                <CompatOption label="不授给" value="deny" />
+              </CompatSelect>
+              <CompatTag
                 :type="cell(a.code, row.code)?.granted ? 'success' : 'info'"
                 size="small"
                 :title="SOURCE_TEXT[cell(a.code, row.code)?.source || 'DEFAULT']"
-              >{{ cell(a.code, row.code)?.granted ? '可审批' : '不可' }}</el-tag>
+              >{{ cell(a.code, row.code)?.granted ? '可审批' : '不可' }}</CompatTag>
             </template>
           </div>
         </template>
-      </el-table-column>
-    </el-table>
+      </CompatTableColumn>
+    </CompatTable>
   </div>
 </template>
 

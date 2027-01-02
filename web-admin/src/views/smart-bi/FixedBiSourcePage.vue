@@ -68,7 +68,7 @@ function selectKpi(sub: string | number | boolean) {
   <!-- Keep the controls and board inside a single workspace content root. -->
   <component :is="blacklakeAiHost" v-else-if="state === 'blacklake'">
     <div class="bi-source-control" data-testid="fixed-bi-source">
-      <CompatRadioGroup v-model="nativeSelected" :aria-label="t('common.blacklakeFixed.source.label')">
+      <CompatRadioGroup v-model="nativeSelected" size="small" :aria-label="t('common.blacklakeFixed.source.label')">
         <CompatRadioButton :value="false">{{ t('common.blacklakeFixed.source.blacklake') }}</CompatRadioButton>
         <CompatRadioButton :value="true">{{ t('common.blacklakeFixed.source.native') }}</CompatRadioButton>
       </CompatRadioGroup>
@@ -107,7 +107,33 @@ function selectKpi(sub: string | number | boolean) {
 </template>
 
 <style scoped>
-.bi-source-control { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; }
-.bi-source-control span { color: var(--el-text-color-secondary); font-size: 13px; }
+.bi-source-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 6px 12px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+.bi-source-control span {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  font-size: 12.5px;
+}
+.bi-source-control span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #10b981;
+  flex-shrink: 0;
+}
 .bi-report-archive-note { margin: 0 0 12px; color: var(--el-text-color-secondary); font-size: 13px; }
 </style>

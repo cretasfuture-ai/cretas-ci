@@ -689,23 +689,16 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="fca-root">
-    <CompatTabs v-model="costTab" class="cost-tabs">
-      <CompatTabPane name="summary" :label="costTabLabel('production.costLaborReview.summaryTab')" />
-      <CompatTabPane name="labor" :label="costTabLabel('production.costLaborReview.title')" />
-      <CompatTabPane name="rules" :label="costTabLabel('production.costLaborRules.title')" />
-      <CompatTabPane name="explorer" :label="tx('common.chartExplorer.tabLabel')" />
-    </CompatTabs>
-    <template v-if="costTab === 'labor' && factoryId">
-      <BlacklakeCostAnalysis v-if="external.data.value" :data="external.data.value" :factory-id="factoryId"
-        :can-view-price="canViewPrice" :labor-review-dates="dateRange" />
-      <CostLaborReview v-else :factory-id="factoryId" :dates="dateRange" />
-    </template>
-    <CostLaborRateRules v-if="costTab === 'rules' && factoryId" :key="factoryId" :factory-id="factoryId" />
-    <div v-show="costTab === 'summary' || costTab === 'explorer'" :aria-busy="loading ? 'true' : undefined">
-    <!-- ── 顶部工具栏 ─────────────────────────────────────── -->
-    <div class="fca-toolbar">
+    <!-- ── 统一顶部栏: 标题 + 页签 + 筛选 ───────────────────── -->
+    <div class="fca-toolbar fca-head-bar">
       <h2 class="fca-title">{{ tx('common.bizHub.cost.title') }}</h2>
-      <div class="fca-toolbar-actions">
+      <CompatTabs v-model="costTab" class="cost-tabs">
+        <CompatTabPane name="summary" :label="costTabLabel('production.costLaborReview.summaryTab')" />
+        <CompatTabPane name="labor" :label="costTabLabel('production.costLaborReview.title')" />
+        <CompatTabPane name="rules" :label="costTabLabel('production.costLaborRules.title')" />
+        <CompatTabPane name="explorer" :label="tx('common.chartExplorer.tabLabel')" />
+      </CompatTabs>
+      <div v-show="costTab === 'summary' || costTab === 'explorer'" class="fca-toolbar-actions">
         <CompatDatePicker
           v-model="dateRange"
           type="daterange"
@@ -716,7 +709,7 @@ onBeforeUnmount(() => {
           :clearable="false"
           value-format="YYYY-MM-DD"
           @change="onDateChange"
-          style="width: 320px; max-width: 100%"
+          style="width: 300px; max-width: 100%"
         />
         <CompatSelect v-if="costTab === 'summary' && !external.data.value && !configuredSource && productOptions.size"
           v-model="selectedProducts" multiple filterable collapse-tags clearable
@@ -727,6 +720,13 @@ onBeforeUnmount(() => {
         <CompatButton v-if="costTab === 'summary'" icon="i-lucide-refresh-cw" circle @click="loadData" />
       </div>
     </div>
+    <template v-if="costTab === 'labor' && factoryId">
+      <BlacklakeCostAnalysis v-if="external.data.value" :data="external.data.value" :factory-id="factoryId"
+        :can-view-price="canViewPrice" :labor-review-dates="dateRange" />
+      <CostLaborReview v-else :factory-id="factoryId" :dates="dateRange" />
+    </template>
+    <CostLaborRateRules v-if="costTab === 'rules' && factoryId" :key="factoryId" :factory-id="factoryId" />
+    <div v-show="costTab === 'summary' || costTab === 'explorer'" :aria-busy="loading ? 'true' : undefined">
     <FactoryChartExplorer v-if="costTab === 'explorer' && factoryId" :factory-id="factoryId"
       :date-range="dateRange" default-dataset-kind="cost" :can-view-price="canViewPrice" />
     <div v-show="costTab === 'summary'">
@@ -1040,7 +1040,7 @@ onBeforeUnmount(() => {
 }
 
 .fca-root {
-  padding: 20px;
+  padding: 12px 0;
   min-height: calc(100vh - 64px);
   background: var(--cs-surface-subtle);
 }
@@ -1048,24 +1048,36 @@ onBeforeUnmount(() => {
 /* ── Toolbar ─────────────────────────────────── */
 .fca-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
+  gap: 8px 18px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
 }
 
 .fca-title {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   color: #1d2129;
   margin: 0;
+  white-space: nowrap;
 }
+
+.cost-tabs { margin: 0; min-width: 0; }
+.cost-tabs :deep(.el-tabs__header) { margin: 0; }
+.cost-tabs :deep(.el-tabs__nav-wrap::after) { display: none; }
+.cost-tabs :deep([role="tablist"]) { border-bottom: 0; }
 
 .fca-toolbar-actions {
   flex-wrap: wrap;
   max-width: 100%;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .fca-error {

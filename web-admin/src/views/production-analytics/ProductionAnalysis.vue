@@ -497,13 +497,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="production-analysis" :aria-busy="loading ? 'true' : undefined">
-    <CompatTabs v-model="activeTab">
-      <CompatTabPane name="overview" :label="t('common.chartExplorer.overview')" />
-      <CompatTabPane name="explorer" :label="t('common.chartExplorer.tabLabel')" />
-    </CompatTabs>
-    <!-- 顶部控件 -->
-    <div class="toolbar">
+    <!-- 统一顶部栏: 标题 + 页签 + 筛选 -->
+    <div class="toolbar pa-head-bar">
       <h2 class="page-title">{{ t('common.chartExplorer.productionTitle') }} <span v-if="activeTab === 'overview' && !external.data.value && gold.hasAnyData.value" class="data-badge">· gold 数据源</span></h2>
+      <CompatTabs v-model="activeTab" class="pa-tabs">
+        <CompatTabPane name="overview" :label="t('common.chartExplorer.overview')" />
+        <CompatTabPane name="explorer" :label="t('common.chartExplorer.tabLabel')" />
+      </CompatTabs>
       <div class="toolbar-actions">
         <CompatDatePicker
           v-model="dateRange"
@@ -628,31 +628,43 @@ onBeforeUnmount(() => {
 .product-filter-note { margin: -8px 0 12px; font-size: 13px; color: var(--el-text-color-secondary); }
 .chart-unit-note { margin-left: 8px; font-size: 12px; font-weight: normal; color: var(--el-text-color-secondary); }
 .production-analysis {
-  padding: 20px;
+  padding: 12px 0;
   min-height: calc(100vh - 64px);
   background: var(--cs-surface-subtle);
 }
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
+  gap: 8px 18px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
 }
 
 .page-title {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   color: #1d2129;
   margin: 0;
+  white-space: nowrap;
 }
+
+.pa-tabs { margin: 0; min-width: 0; }
+.pa-tabs :deep(.el-tabs__header) { margin: 0; }
+.pa-tabs :deep(.el-tabs__nav-wrap::after) { display: none; }
+.pa-tabs :deep([role="tablist"]) { border-bottom: 0; }
 
 .toolbar-actions {
   flex-wrap: wrap;
   max-width: 100%;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .kpi-grid {

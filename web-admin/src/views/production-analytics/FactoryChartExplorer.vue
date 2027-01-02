@@ -605,6 +605,7 @@ const draftStageLabel = computed(() =>
                 :aria-pressed="spec.dataset === d.id" @click="switchDataset(d.id)"
               >{{ d.label }}</button>
             </div>
+            <span v-if="catalog.datasets.length > 1 && catalog.presets.length" class="header-divider" aria-hidden="true" />
             <div v-if="catalog.presets.length" class="preset-strip">
               <button
                 v-for="p in catalog.presets" :key="p.id" type="button"
@@ -614,11 +615,6 @@ const draftStageLabel = computed(() =>
             </div>
           </div>
           <div class="header-actions">
-            <CompatButton size="small" :type="showFilters || activeFilterCount ? 'primary' : 'default'"
-              :plain="showFilters || activeFilterCount > 0" :aria-expanded="showFilters"
-              @click="showFilters = !showFilters">
-              {{ t('filters') }}<template v-if="activeFilterCount"> ({{ activeFilterCount }})</template>
-            </CompatButton>
             <CompatButton v-if="derivedTable.rows.length" size="small" :aria-expanded="showTable"
               @click="showTable = !showTable">
               {{ t(showTable ? 'hideTable' : 'showTable') }}
@@ -638,53 +634,69 @@ const draftStageLabel = computed(() =>
             <!-- Compact Axis Ribbon + Chart-Type Pills -->
             <div class="ribbon build-step" style="--build-delay: 55ms">
               <div class="ribbon-fields">
-                <label :class="{ pulse: highlightedControls.includes('x') }">{{ t('x') }}
+                <label class="field-dim" :class="{ pulse: highlightedControls.includes('x') }">{{ t('x') }}
                   <CompatSelect :teleported="!isFullscreen" :model-value="spec.x.dimension" @update:model-value="change({ x: { dimension: $event } })">
                     <CompatOption v-for="o in catalog.dimensions" :key="o.id" :label="o.label" :value="o.id" />
                   </CompatSelect>
                 </label>
-                <label v-if="spec.x.dimension === 'date'" :class="{ pulse: highlightedControls.includes('timeGrain') }">{{ t('timeGrain') }}
+                <label v-if="spec.x.dimension === 'date'" class="field-compact" :class="{ pulse: highlightedControls.includes('timeGrain') }">{{ t('timeGrain') }}
                   <CompatSelect :teleported="!isFullscreen" :model-value="spec.x.timeGrain" @update:model-value="change({ x: { timeGrain: $event } })">
                     <CompatOption v-for="o in catalog.timeGrains" :key="o.id" :label="o.label" :value="o.id" />
                   </CompatSelect>
                 </label>
-                <label :class="{ pulse: highlightedControls.includes('y') }">{{ t('y') }}
+                <label class="field-metric" :class="{ pulse: highlightedControls.includes('y') }">{{ t('y') }}
                   <CompatSelect :teleported="!isFullscreen" :model-value="metricIds" multiple collapse-tags collapse-tags-tooltip @update:model-value="changeMetrics">
                     <CompatOption v-for="o in catalog.metrics" :key="o.id" :label="o.label" :value="o.id"
                       :disabled="metricIds.includes(o.id) ? metricIds.length === 1 : metricIds.length >= 3" />
                   </CompatSelect>
                 </label>
-                <label :class="{ pulse: highlightedControls.includes('seriesBy') }">{{ t('seriesBy') }}
+                <label class="field-dim" :class="{ pulse: highlightedControls.includes('seriesBy') }">{{ t('seriesBy') }}
                   <CompatSelect :teleported="!isFullscreen" :model-value="spec.seriesBy" @update:model-value="change({ seriesBy: $event })">
                     <CompatOption v-for="o in catalog.seriesBy" :key="o.id" :label="o.label" :value="o.id" />
                   </CompatSelect>
                 </label>
-                <label :class="{ pulse: highlightedControls.includes('unit') }">{{ t('unit') }}
+                <label class="field-std" :class="{ pulse: highlightedControls.includes('unit') }">{{ t('unit') }}
                   <CompatSelect :teleported="!isFullscreen" :model-value="spec.filters.unit" clearable :placeholder="t('all')"
                     @update:model-value="change({ filters: { unit: $event ?? null } })">
                     <CompatOption v-for="o in catalog.units" :key="o.unit" :label="(o.unit || t('unknownUnit')) + ' (' + o.rowCount + ')'" :value="o.unit" />
                   </CompatSelect>
                 </label>
-                <label :class="{ pulse: highlightedControls.includes('sort') }">{{ t('sort') }}
+                <label class="field-std" :class="{ pulse: highlightedControls.includes('sort') }">{{ t('sort') }}
                   <CompatSelect :teleported="!isFullscreen" :model-value="(spec.sort.by === 'x' ? 'x' : 'metric') + '-' + spec.sort.order"
                     @update:model-value="change({ sort: { by: $event.startsWith('x-') ? 'x' : 'y', order: $event.endsWith('asc') ? 'asc' : 'desc' } })">
                     <CompatOption v-for="key in ['x-asc', 'x-desc', 'metric-desc', 'metric-asc']" :key="key" :value="key" :label="t(key)" />
                   </CompatSelect>
                 </label>
-                <label :class="{ pulse: highlightedControls.includes('topN') }">{{ t('topN') }}
+                <label class="field-compact" :class="{ pulse: highlightedControls.includes('topN') }">{{ t('topN') }}
                   <CompatSelect :teleported="!isFullscreen" :model-value="spec.topN ?? 0" @update:model-value="change({ topN: $event || null })">
                     <CompatOption v-for="n in [5, 10, 15, 20, 0]" :key="n" :value="n" :label="n ? String(n) : t('all')" />
                   </CompatSelect>
                 </label>
               </div>
-              <div class="chart-type-strip" :class="{ pulse: highlightedControls.includes('chartType') }" :aria-label="t('chartType')">
-                <button
-                  v-for="o in catalog.chartTypes" :key="o.id" type="button"
-                  class="type-pill" :class="{ 'type-pill--active': spec.chartType === o.id }"
-                  :aria-pressed="spec.chartType === o.id" @click="change({ chartType: o.id })"
-                >
-                  <span class="type-glyph" aria-hidden="true">{{ CHART_GLYPHS[o.id] || '●' }}</span>{{ o.label }}
-                </button>
+              <div class="ribbon-bar">
+                <div class="chart-type-strip" :class="{ pulse: highlightedControls.includes('chartType') }" :aria-label="t('chartType')">
+                  <button
+                    v-for="o in catalog.chartTypes" :key="o.id" type="button"
+                    class="type-pill" :class="{ 'type-pill--active': spec.chartType === o.id }"
+                    :aria-pressed="spec.chartType === o.id" @click="change({ chartType: o.id })"
+                  >
+                    <span class="type-glyph" aria-hidden="true">{{ CHART_GLYPHS[o.id] || '●' }}</span>{{ o.label }}
+                  </button>
+                </div>
+                <div class="ribbon-bar-right">
+                  <Transition name="explorer-reveal">
+                    <div v-if="lastDiffs.length" class="diff-inline" role="status">
+                      <span class="diff-label">{{ t('changed') }}</span>
+                      <span v-for="pill in lastDiffs" :key="pill.key" class="diff-chip diff-chip--sm">{{ pill.label }}</span>
+                      <button type="button" class="diff-undo" @click="undo">↶ {{ t('undo') }}</button>
+                    </div>
+                  </Transition>
+                  <CompatButton size="small" :type="showFilters || activeFilterCount ? 'primary' : 'default'"
+                    :plain="showFilters || activeFilterCount > 0" :aria-expanded="showFilters"
+                    @click="showFilters = !showFilters">
+                    {{ t('filters') }}<template v-if="activeFilterCount"> ({{ activeFilterCount }})</template>
+                  </CompatButton>
+                </div>
               </div>
             </div>
 
@@ -707,15 +719,6 @@ const draftStageLabel = computed(() =>
                   <input type="checkbox" :checked="spec.filters.onlyCosted" @change="change({ filters: { onlyCosted: !spec.filters.onlyCosted } })">
                   {{ t('onlyCosted') }}
                 </label>
-              </div>
-            </Transition>
-
-            <!-- Live Spec Change-Diff Pills -->
-            <Transition name="explorer-reveal">
-              <div v-if="lastDiffs.length" class="diff-strip" role="status">
-                <span class="diff-label">{{ t('changed') }}</span>
-                <span v-for="pill in lastDiffs" :key="pill.key" class="diff-chip">{{ pill.label }}</span>
-                <button type="button" class="diff-undo" @click="undo">↶ {{ t('undo') }}</button>
               </div>
             </Transition>
 
@@ -887,8 +890,8 @@ const draftStageLabel = computed(() =>
 .studio {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  padding: 16px;
+  gap: 10px;
+  padding: 12px;
   min-width: 0;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
@@ -923,7 +926,8 @@ const draftStageLabel = computed(() =>
   border: 1px solid #e2e8f0;
 }
 .studio--fullscreen .studio-header { position: sticky; top: 0; z-index: 8; }
-.header-left { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.header-left { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+.header-divider { width: 1px; height: 20px; background: #e2e8f0; flex-shrink: 0; }
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-inline-start: auto; }
 
 .segmented {
@@ -984,25 +988,29 @@ const draftStageLabel = computed(() =>
     position: sticky;
     top: 12px;
   }
-  .studio:not(.studio--fullscreen) { padding-bottom: 68px; }
 }
 
-.workspace-col { display: grid; gap: 12px; min-width: 0; }
+.workspace-col { display: grid; gap: 10px; min-width: 0; }
 
 /* ── Ribbon & Chart-Type Switcher ── */
 .ribbon {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
-  padding: 12px 14px;
+  padding: 10px 12px;
 }
 .ribbon-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
 }
+.ribbon-fields .field-dim { flex: 1.15 1 130px; min-width: 112px; }
+.ribbon-fields .field-metric { flex: 1.65 1 185px; min-width: 155px; }
+.ribbon-fields .field-std { flex: 1.05 1 125px; min-width: 110px; }
+.ribbon-fields .field-compact { flex: 0.65 1 88px; max-width: 116px; min-width: 82px; }
 .ribbon-fields label, .filter-drawer label {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1034,12 +1042,36 @@ const draftStageLabel = computed(() =>
 .ribbon-fields :deep(button[aria-haspopup] ~ button),
 .filter-drawer :deep(button[aria-haspopup] ~ button) { position: absolute; inset-inline-end: 30px; padding: 4px; }
 
+.ribbon-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+}
 .chart-type-strip {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  padding-top: 8px;
-  border-top: 1px dashed #e2e8f0;
+}
+.ribbon-bar-right {
+  margin-inline-start: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.diff-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-size: 11.5px;
 }
 .type-pill {
   display: inline-flex;
@@ -1113,7 +1145,7 @@ const draftStageLabel = computed(() =>
   min-width: 0;
   overflow: hidden;
 }
-.chart, .chart-skeleton { height: clamp(420px, 56vh, 620px); width: 100%; }
+.chart, .chart-skeleton { height: clamp(400px, 52vh, 580px); width: 100%; }
 .studio--fullscreen .chart, .studio--fullscreen .chart-skeleton { height: calc(100vh - 260px); min-height: 440px; }
 
 .chart-skeleton {

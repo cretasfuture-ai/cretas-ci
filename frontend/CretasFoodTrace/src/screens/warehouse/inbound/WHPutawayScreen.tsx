@@ -34,23 +34,23 @@ import { MissingRouteParams } from '../../../components/common/MissingRouteParam
 /**
  * 获取材料类型显示名称
  */
-const getStorageTypeLabel = (storageType?: string): string => {
+const getStorageTypeLabel = (t: (key: string) => string, storageType?: string): string => {
   switch (storageType?.toLowerCase()) {
-    case 'frozen': return '冻品';
-    case 'dry': return '干货';
+    case 'frozen': return t('inventory.filter.frozen');
+    case 'dry': return t('inventory.filter.dry');
     case 'fresh':
-    default: return '鲜品';
+    default: return t('inventory.filter.fresh');
   }
 };
 
 /**
  * 获取存储温度范围
  */
-const getStorageTemp = (storageType?: string): string => {
+const getStorageTemp = (t: (key: string) => string, storageType?: string): string => {
   switch (storageType?.toLowerCase()) {
     case 'frozen': return '-18°C ~ -25°C';
     case 'fresh': return '-2°C ~ 4°C';
-    case 'dry': return '常温';
+    case 'dry': return t('inbound.detail.ambientTemp');
     default: return '-2°C ~ 4°C';
   }
 };
@@ -138,13 +138,13 @@ export function WHPutawayScreen() {
         setBatchInfo({
           batchNumber: batch.batchNumber ?? `MB-${batch.id}`,
           material: batch.materialName ?? t('messages.unknownMaterial'),
-          materialType: getStorageTypeLabel(storageType),
+          materialType: getStorageTypeLabel(t, storageType),
           supplier: batch.supplierName ?? t('messages.unknownSupplier'),
           quantity: batch.remainingQuantity ?? batch.inboundQuantity ?? 0,
           inspectResult: batch.status === 'available' ? t('inbound.putaway.inspectPass') : t('inbound.putaway.inspectPending'),
-          storageTemp: getStorageTemp(storageType),
-          warehouseName: warehouse?.name || (batch.warehouseId ? `仓库 ${batch.warehouseId}` : '仓库未登记'),
-          quantityUnit: batch.quantityUnit || '单位未登记',
+          storageTemp: getStorageTemp(t, storageType),
+          warehouseName: warehouse?.name || (batch.warehouseId ? t('inbound.putaway.warehouseFallback', { id: batch.warehouseId }) : t('inbound.putaway.warehouseUnregistered')),
+          quantityUnit: batch.quantityUnit || t('inbound.putaway.unitUnregistered'),
         });
       }
     } catch (error) {
@@ -152,7 +152,7 @@ export function WHPutawayScreen() {
     } finally {
       setLoading(false);
     }
-  }, [batchId]);
+  }, [batchId, t]);
 
   useEffect(() => {
     loadBatchData();
@@ -210,7 +210,7 @@ export function WHPutawayScreen() {
   // 加载状态
   // 没有上架对象就没法继续 —— 说清该从哪进来, ⛔ 不要崩。
   if (!batchId) {
-    return <MissingRouteParams title="上架" hint="这一页要从「入库任务」列表里点某一个待上架批次进来。" onBack={() => navigation.goBack()} />;
+    return <MissingRouteParams title={t('inbound.putaway.missingParamsTitle')} hint={t('inbound.putaway.missingParamsHint')} onBack={() => navigation.goBack()} />;
   }
 
   if (loading) {
@@ -291,7 +291,7 @@ export function WHPutawayScreen() {
               </Text>
             </View>
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>业务仓库</Text>
+              <Text style={styles.infoLabel}>{t('inbound.putaway.businessWarehouse')}</Text>
               <Text style={styles.infoValue}>{batchInfo.warehouseName}</Text>
             </View>
             <View style={styles.infoRow}>
@@ -304,10 +304,10 @@ export function WHPutawayScreen() {
         {/* 选择库位 */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{t('inbound.putaway.selectLocation')}</Text>
-          <Text style={styles.metaText}>请选择货物实际放置的位置；同一位置可存放不同业务仓库的批次。</Text>
+          <Text style={styles.metaText}>{t('inbound.putaway.locationHint')}</Text>
 
           {locationOptions.length === 0 && (
-            <Text style={styles.metaText}>暂无储存位置，请先在网页端配置</Text>
+            <Text style={styles.metaText}>{t('inbound.putaway.noLocations')}</Text>
           )}
 
           {locationOptions.map((location) => (

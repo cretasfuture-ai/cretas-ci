@@ -299,7 +299,7 @@ describe("warehouse material detail readback", () => {
     mockRouteParams = { batchId: "BATCH-1", ...(_label === "wrong material type" ? { materialTypeId: "MAT-1" } : {}) };
     getBatchById.mockResolvedValue({ success: true, data: batch(override) });
     const view = render(<WHBatchDetailScreen />);
-    await waitFor(() => expect(view.getByText("批次身份校验失败")).toBeTruthy());
+    await waitFor(() => expect(view.getByText("messages.batchIdentityVerifyFailed")).toBeTruthy());
     expect(view.queryByText("80 box")).toBeNull();
   });
 

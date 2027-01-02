@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { TouchableRipple } from 'react-native-paper';
 import Svg, { Ellipse, Polygon, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import { useTranslation } from 'react-i18next';
 import type { WarehouseMapFloor, WarehouseLayoutConfiguration } from '../../../services/api/warehouseLayoutApiClient';
 import { warehouseAnnotationPoints, warehouseMapExtent } from './warehouseFloorMapModel';
 
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function WarehouseFloorMap({ floor, layout, selectedRackId, onSelectRack }: Props) {
+  const { t } = useTranslation('warehouse');
   const extent = warehouseMapExtent(floor);
   return (
     <View style={[styles.canvas, extent]} testID="warehouse-floor-map">
@@ -27,7 +29,7 @@ export function WarehouseFloorMap({ floor, layout, selectedRackId, onSelectRack 
             <Rect x={shape.x} y={shape.y} width={shape.width} height={shape.height} rx={14}
               fill={zone?.color ?? '#E5E7EB'} fillOpacity={0.6} stroke="#94a3b8" strokeDasharray={zone ? '7 5' : '3 3'} strokeWidth={1.5} />
             <SvgText x={shape.x + 12} y={shape.y + 25} fontSize={14} fontWeight="600" fill="#1F2937">
-              {zone ? `${zone.prefix} · ${zone.name}` : '已删除的区域'}
+              {zone ? `${zone.prefix} · ${zone.name}` : t('floorMap.deletedZone')}
             </SvgText>
           </React.Fragment>;
         })}
@@ -36,10 +38,10 @@ export function WarehouseFloorMap({ floor, layout, selectedRackId, onSelectRack 
         <TouchableRipple key={rack.id} onPress={() => onSelectRack(rack.id)} rippleColor="rgba(24,144,255,0.16)"
           style={[styles.rack, { left: rack.x, top: rack.y, width: Math.max(44, rack.width), minHeight: Math.max(44, rack.height) }, rack.id === selectedRackId && styles.rackSelected]}
           accessibilityRole="button" accessibilityState={{ selected: rack.id === selectedRackId }}
-          accessibilityLabel={`${rack.name}，${rack.levels} 层`} testID={`warehouse-rack-${rack.id}`}>
+          accessibilityLabel={t('floorMap.rackLabel', { name: rack.name, levels: rack.levels })} testID={`warehouse-rack-${rack.id}`}>
           <View>
             <Text style={styles.rackName}>{rack.name}</Text>
-            <Text style={styles.rackMeta}>{layout.zones.find((zone) => zone.id === rack.zoneId)?.prefix ?? '未归属'} · {rack.levels} 层</Text>
+            <Text style={styles.rackMeta}>{layout.zones.find((zone) => zone.id === rack.zoneId)?.prefix ?? t('floorMap.unassignedZone')} · {t('floorMap.levels', { count: rack.levels })}</Text>
           </View>
         </TouchableRipple>
       ))}

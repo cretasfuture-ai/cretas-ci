@@ -74,9 +74,9 @@ export function WHProfileScreen() {
 
   // 用户信息
   const userInfo = {
-    name: user?.username || "陈仓管",
+    name: user?.username || t('profile.defaultUserName'),
     role: t('profile.role'),
-    factory: user?.factoryId || "白垩纪加工厂",
+    factory: user?.factoryId || t('profile.defaultFactory'),
     avatar: user?.username?.charAt(0).toUpperCase() || "U",
   };
 
@@ -161,7 +161,7 @@ export function WHProfileScreen() {
       items: [
         {
           key: "language",
-          label: t('profile.menu.language') || '语言',
+          label: t('profile.menu.language'),
           icon: "translate",
           description: LANGUAGE_NAMES[language],
           onPress: cycleLanguage,
@@ -213,10 +213,10 @@ export function WHProfileScreen() {
 
   const handleLogout = () => {
     // Rule 2: 弹窗带账号上下文，仓管员文化素质较低，需明确告知退出哪个账号
-    const accountLabel = userInfo.name !== '陈仓管'
-      ? `${userInfo.name}（${userInfo.role}）`
-      : `@${user?.username ?? ''}（${userInfo.role}）`;
-    const confirmMessage = `确定退出 ${accountLabel} 吗？`;
+    const accountLabel = user?.username
+      ? t('profile.dialogs.accountWithRole', { name: userInfo.name, role: userInfo.role })
+      : t('profile.dialogs.accountWithRole', { name: `@${user?.username ?? ''}`, role: userInfo.role });
+    const confirmMessage = t('profile.dialogs.logoutAccountConfirm', { account: accountLabel });
 
     // 单一路径: web 与原生都走 appAlert (RN <Modal>); 不再在 web 用 window.confirm —— 内置浏览器 / iframe 里它被静默吞掉
     appAlert(t('profile.dialogs.logoutTitle'), confirmMessage, [

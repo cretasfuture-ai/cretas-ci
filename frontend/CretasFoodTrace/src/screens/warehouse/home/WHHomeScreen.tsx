@@ -7,6 +7,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 
 import { WHHomeStackParamList, WarehouseManagerTabParamList } from '../../../types/navigation';
 import { handleError } from '../../../utils/errorHandler';
@@ -15,6 +16,7 @@ type TabNav = BottomTabNavigationProp<WarehouseManagerTabParamList>;
 type HomeNav = NativeStackNavigationProp<WHHomeStackParamList>;
 
 export default function WHHomeScreen() {
+  const { t } = useTranslation('warehouse');
   const navigation = useNavigation<HomeNav>();
 
   /** 仓库地图在**本栈**内, 不切 Tab —— 它是现场找货的参照, 不是第三条作业主线。 */
@@ -25,9 +27,9 @@ export default function WHHomeScreen() {
   const openTab = useCallback((tab: 'WHInboundTab' | 'WHOutboundTab') => {
     const tabNavigation = navigation.getParent<TabNav>();
     if (!tabNavigation) {
-      handleError(new Error('仓管底部导航不可用'), {
-        title: '暂时无法打开',
-        customMessage: '请返回后重试；仍无法打开请退出账号重新登录。',
+      handleError(new Error(t('home.navUnavailableError')), {
+        title: t('home.navUnavailableTitle'),
+        customMessage: t('home.navUnavailableMessage'),
       });
       return;
     }
@@ -36,20 +38,20 @@ export default function WHHomeScreen() {
     } else {
       tabNavigation.navigate('WHOutboundTab', { screen: 'WHDeliveryConfirmList' });
     }
-  }, [navigation]);
+  }, [navigation, t]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']} testID="wh-home-screen">
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>仓储首页</Text>
-        <Text style={styles.headerSubtitle}>请选择今天要处理的工作</Text>
+        <Text style={styles.headerTitle}>{t('home.simpleTitle')}</Text>
+        <Text style={styles.headerSubtitle}>{t('home.simpleSubtitle')}</Text>
       </View>
 
       <View style={styles.actions}>
         <TouchableRipple
           testID="wh-home-inbound"
           accessibilityRole="button"
-          accessibilityLabel="进入入库管理"
+          accessibilityLabel={t('home.inboundEntryLabel')}
           onPress={() => openTab('WHInboundTab')}
           style={styles.touchable}
           rippleColor="rgba(21, 101, 192, 0.12)"
@@ -59,8 +61,8 @@ export default function WHHomeScreen() {
               <MaterialCommunityIcons name="package-down" size={44} color="#1565C0" />
             </View>
             <View style={styles.actionCopy}>
-              <Text style={styles.actionTitle}>入库</Text>
-              <Text style={styles.actionHint}>收货、扫码入库、生产成品入库</Text>
+              <Text style={styles.actionTitle}>{t('home.inboundEntryTitle')}</Text>
+              <Text style={styles.actionHint}>{t('home.inboundEntryHint')}</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={30} color="#1565C0" />
           </Surface>
@@ -69,7 +71,7 @@ export default function WHHomeScreen() {
         <TouchableRipple
           testID="wh-home-outbound"
           accessibilityRole="button"
-          accessibilityLabel="进入发货管理"
+          accessibilityLabel={t('home.outboundEntryLabel')}
           onPress={() => openTab('WHOutboundTab')}
           style={styles.touchable}
           rippleColor="rgba(46, 125, 50, 0.12)"
@@ -79,8 +81,8 @@ export default function WHHomeScreen() {
               <MaterialCommunityIcons name="package-up" size={44} color="#2E7D32" />
             </View>
             <View style={styles.actionCopy}>
-              <Text style={styles.actionTitle}>发货</Text>
-              <Text style={styles.actionHint}>查看待发任务并确认实际发货数量</Text>
+              <Text style={styles.actionTitle}>{t('home.outboundEntryTitle')}</Text>
+              <Text style={styles.actionHint}>{t('home.outboundEntryHint')}</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={30} color="#2E7D32" />
           </Surface>
@@ -89,7 +91,7 @@ export default function WHHomeScreen() {
         <TouchableRipple
           testID="wh-home-warehouse-map"
           accessibilityRole="button"
-          accessibilityLabel="查看库位与仓库地图"
+          accessibilityLabel={t('home.mapEntryLabel')}
           onPress={openWarehouseMap}
           style={styles.touchable}
           rippleColor="rgba(109, 76, 176, 0.12)"
@@ -99,8 +101,8 @@ export default function WHHomeScreen() {
               <MaterialCommunityIcons name="floor-plan" size={44} color="#6D4CB0" />
             </View>
             <View style={styles.actionCopy}>
-              <Text style={styles.actionTitle}>仓库地图</Text>
-              <Text style={styles.actionHint}>看库位在哪一层、放了哪些批次</Text>
+              <Text style={styles.actionTitle}>{t('home.mapEntryTitle')}</Text>
+              <Text style={styles.actionHint}>{t('home.mapEntryHint')}</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={30} color="#6D4CB0" />
           </Surface>

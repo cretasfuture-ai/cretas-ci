@@ -18,6 +18,7 @@ import { useNavigation } from "@react-navigation/native";
 
 type MCIconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useTranslation } from "react-i18next";
 import { WHProfileStackParamList } from "../../../types/navigation";
 import { materialBatchApiClient, MaterialBatch } from "../../../services/api/materialBatchApiClient";
 import { shipmentApiClient, ShipmentRecord } from "../../../services/api/shipmentApiClient";
@@ -44,6 +45,7 @@ interface LogGroup {
 }
 
 export function WHOperationLogScreen() {
+  const { t } = useTranslation("warehouse");
   const theme = useTheme();
   const navigation = useNavigation<NavigationProp>();
 
@@ -56,10 +58,10 @@ export function WHOperationLogScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
 
   const tabs = [
-    { key: "all", label: "全部" },
-    { key: "inbound", label: "入库" },
-    { key: "outbound", label: "出库" },
-    { key: "check", label: "盘点" },
+    { key: "all", label: t("operationLog.filter.all") },
+    { key: "inbound", label: t("operationLog.filter.inbound") },
+    { key: "outbound", label: t("operationLog.filter.outbound") },
+    { key: "check", label: t("operationLog.filter.check") },
   ];
 
   // 格式化日期标签
@@ -74,16 +76,16 @@ export function WHOperationLogScreen() {
     const dateKey = `${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
 
     if (date.toDateString() === today.toDateString()) {
-      return { date: dateKey, label: `今日 (${dateKey})` };
+      return { date: dateKey, label: t("operationLog.todayDate", { date: dateKey }) };
     } else if (date.toDateString() === yesterday.toDateString()) {
-      return { date: dateKey, label: `昨日 (${dateKey})` };
+      return { date: dateKey, label: t("operationLog.yesterdayDate", { date: dateKey }) };
     } else {
       return { date: dateKey, label: dateKey };
     }
   };
 
   // 将批次数据转换为日志项
-  const batchToLogItem = (batch: MaterialBatch, index: number): LogItem => {
+  const batchToLogItem = useCallback((batch: MaterialBatch, index: number): LogItem => {
     const createdAt = batch.createdAt ? new Date(batch.createdAt) : new Date();
     const time = `${createdAt.getHours().toString().padStart(2, '0')}:${createdAt.getMinutes().toString().padStart(2, '0')}`;
     const batchAny = batch as unknown as Record<string, unknown>;
@@ -91,7 +93,7 @@ export function WHOperationLogScreen() {
     return {
       id: `batch-${batch.id || index}`,
       type: "inbound",
-      title: "确认入库",
+      title: t("operationLog.confirmInbound"),
       // 🔴 2026-08-29 逐屏走查(台账 T9)：这一行原来写的是
       //   `${batch.remainingQuantity || batchAny.initialQuantity || 0}${batchAny.unit || 'kg'}`
       // 三处都错：
@@ -108,37 +110,37 @@ export function WHOperationLogScreen() {
         Number(batch.inboundQuantity ?? 0),
       )}${batch.quantityUnit || batchAny.unit || 'kg'}`,
       time,
-      location: batch.storageLocation || "待分配",
+      location: batch.storageLocation || t("operationLog.pendingAssign"),
       status: "success",
-      statusText: "成功",
+      statusText: t("operationLog.status.success"),
     };
-  };
+  }, [t]);
 
   // 将发货数据转换为日志项
-  const shipmentToLogItem = (shipment: ShipmentRecord, index: number): LogItem => {
+  const shipmentToLogItem = useCallback((shipment: ShipmentRecord, index: number): LogItem => {
     const createdAt = shipment.createdAt ? new Date(shipment.createdAt) : new Date();
     const time = `${createdAt.getHours().toString().padStart(2, '0')}:${createdAt.getMinutes().toString().padStart(2, '0')}`;
     const shipmentAny = shipment as unknown as Record<string, unknown>;
 
     const statusMap: Record<string, { status: LogItem["status"]; text: string }> = {
-      pending: { status: "warning", text: "待处理" },
-      shipped: { status: "success", text: "已发货" },
-      delivered: { status: "success", text: "已送达" },
-      cancelled: { status: "danger", text: "已取消" },
+      pending: { status: "warning", text: t("operationLog.status.pending") },
+      shipped: { status: "success", text: t("operationLog.status.shipped") },
+      delivered: { status: "success", text: t("operationLog.status.delivered") },
+      cancelled: { status: "danger", text: t("operationLog.status.cancelled") },
     };
-    const statusInfo = statusMap[shipment.status] || { status: "success", text: "成功" };
+    const statusInfo = statusMap[shipment.status] || { status: "success", text: t("operationLog.status.success") };
 
     return {
       id: `shipment-${shipment.id || index}`,
       type: "outbound",
-      title: "确认出库",
+      title: t("operationLog.confirmOutbound"),
       description: `${shipment.shipmentNumber} ${shipment.quantity || 0}${shipmentAny.unit || 'kg'}`,
       time,
-      location: (shipmentAny.customerName || shipmentAny.destination || "未知目的地") as string,
+      location: (shipmentAny.customerName || shipmentAny.destination || t("operationLog.unknownDestination")) as string,
       status: statusInfo.status,
       statusText: statusInfo.text,
     };
-  };
+  }, [t]);
 
   // 加载操作记录
   const loadOperationLogs = useCallback(async (pageNum: number = 1, append: boolean = false) => {
@@ -206,9 +208,9 @@ export function WHOperationLogScreen() {
         const checkDate = new Date(today.getFullYear(), month - 1, day);
 
         if (checkDate.toDateString() === today.toDateString()) {
-          dateLabel = `今日 (${date})`;
+          dateLabel = t("operationLog.todayDate", { date });
         } else if (checkDate.toDateString() === yesterday.toDateString()) {
-          dateLabel = `昨日 (${date})`;
+          dateLabel = t("operationLog.yesterdayDate", { date });
         }
 
         return { date, dateLabel, items };
@@ -236,12 +238,12 @@ export function WHOperationLogScreen() {
       setHasMore(batches.length >= 10 || shipments.length >= 10);
 
     } catch (error) {
-      handleError(error, { title: '加载操作记录失败' });
+      handleError(error, { title: t("operationLog.loadFailed") });
     } finally {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, []);
+  }, [batchToLogItem, shipmentToLogItem, t]);
 
   useEffect(() => {
     loadOperationLogs();
@@ -342,14 +344,14 @@ export function WHOperationLogScreen() {
             <MaterialCommunityIcons name="arrow-left" size={24} color="#fff" />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>操作记录</Text>
-            <Text style={styles.headerSubtitle}>加载中...</Text>
+            <Text style={styles.headerTitle}>{t("operationLog.title")}</Text>
+            <Text style={styles.headerSubtitle}>{t("operationLog.loading")}</Text>
           </View>
           <View style={styles.headerRight} />
         </View>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#4CAF50" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t("operationLog.loading")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -366,8 +368,8 @@ export function WHOperationLogScreen() {
           <MaterialCommunityIcons name="arrow-left" size={24} color="#fff" />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>操作记录</Text>
-          <Text style={styles.headerSubtitle}>我的操作历史</Text>
+          <Text style={styles.headerTitle}>{t("operationLog.title")}</Text>
+          <Text style={styles.headerSubtitle}>{t("operationLog.subtitle")}</Text>
         </View>
         <View style={styles.headerRight} />
       </View>
@@ -420,7 +422,7 @@ export function WHOperationLogScreen() {
               loading={loadingMore}
               disabled={loadingMore}
             >
-              {loadingMore ? '加载中...' : '加载更多'}
+              {loadingMore ? t("operationLog.loading") : t("operationLog.loadMore")}
             </Button>
           </View>
         )}

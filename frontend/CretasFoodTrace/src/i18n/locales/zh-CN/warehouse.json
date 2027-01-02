@@ -85,7 +85,21 @@
     "tempZones": {
       "coldStorage": "冷藏区",
       "freezer": "冷冻区"
-    }
+    },
+    "simpleTitle": "仓储首页",
+    "simpleSubtitle": "请选择今天要处理的工作",
+    "navUnavailableError": "仓管底部导航不可用",
+    "navUnavailableTitle": "暂时无法打开",
+    "navUnavailableMessage": "请返回后重试；仍无法打开请退出账号重新登录。",
+    "inboundEntryLabel": "进入入库管理",
+    "inboundEntryTitle": "入库",
+    "inboundEntryHint": "收货、扫码入库、生产成品入库",
+    "outboundEntryLabel": "进入发货管理",
+    "outboundEntryTitle": "发货",
+    "outboundEntryHint": "查看待发任务并确认实际发货数量",
+    "mapEntryLabel": "查看库位与仓库地图",
+    "mapEntryTitle": "仓库地图",
+    "mapEntryHint": "看库位在哪一层、放了哪些批次"
   },
   "inventory": {
     "title": "库存管理",
@@ -201,7 +215,9 @@
         "depleted": "已耗尽",
         "expired": "已过期",
         "pending": "待确认"
-      }
+      },
+      "ambientTemp": "常温",
+      "noRemarks": "无备注"
     },
     "inspect": {
       "title": "质检作业",
@@ -273,7 +289,15 @@
       "success": "成功",
       "successMessage": "货物已上架完成",
       "inspectPass": "质检通过",
-      "inspectPending": "待质检"
+      "inspectPending": "待质检",
+      "warehouseFallback": "仓库 {{id}}",
+      "warehouseUnregistered": "仓库未登记",
+      "unitUnregistered": "单位未登记",
+      "missingParamsTitle": "上架",
+      "missingParamsHint": "这一页要从「入库任务」列表里点某一个待上架批次进来。",
+      "businessWarehouse": "业务仓库",
+      "locationHint": "请选择货物实际放置的位置；同一位置可存放不同业务仓库的批次。",
+      "noLocations": "暂无储存位置，请先在网页端配置"
     },
     "list": {
       "title": "入库管理",
@@ -415,7 +439,10 @@
     "loadTraceFailed": "追溯数据加载失败，请重试",
     "printIdentityMismatch": "标签响应与当前批次或工厂不匹配，未执行打印",
     "printLabelUnavailable": "没有可信标签二维码，未执行打印，请重试",
-    "parentNavigationUnavailable": "暂时无法打开召回管理，请返回后重试"
+    "parentNavigationUnavailable": "暂时无法打开召回管理，请返回后重试",
+    "invalidBatchFormat": "批次数据格式无效",
+    "batchIdentityVerifyFailed": "批次身份校验失败",
+    "unknownRawMaterial": "未知原料"
   },
   "profile": {
     "title": "我的",
@@ -459,10 +486,14 @@
       "logoutTitle": "退出登录",
       "logoutMessage": "确定要退出登录吗?",
       "cancel": "取消",
-      "confirm": "确定"
+      "confirm": "确定",
+      "accountWithRole": "{{name}}（{{role}}）",
+      "logoutAccountConfirm": "确定退出 {{account}} 吗？"
     },
     "logout": "退出登录",
-    "version": "v1.0.0"
+    "version": "v1.0.0",
+    "defaultUserName": "陈仓管",
+    "defaultFactory": "白垩纪加工厂"
   },
   "settings": {
     "title": "设置",
@@ -498,7 +529,23 @@
     "operation": "操作",
     "operator": "操作人",
     "time": "时间",
-    "details": "详情"
+    "details": "详情",
+    "subtitle": "我的操作历史",
+    "todayDate": "今日 ({{date}})",
+    "yesterdayDate": "昨日 ({{date}})",
+    "confirmInbound": "确认入库",
+    "confirmOutbound": "确认出库",
+    "pendingAssign": "待分配",
+    "unknownDestination": "未知目的地",
+    "loadFailed": "加载操作记录失败",
+    "loadMore": "加载更多",
+    "status": {
+      "success": "成功",
+      "pending": "待处理",
+      "shipped": "已发货",
+      "delivered": "已送达",
+      "cancelled": "已取消"
+    }
   },
   "profileEdit": {
     "title": "编辑个人信息",
@@ -869,7 +916,31 @@
     "totalOutbound": "总出库量",
     "netChange": "净变化",
     "trend": "趋势图",
-    "export": "导出"
+    "export": "导出",
+    "loadFailed": "进销存台账查询失败，请稍后重试",
+    "exportWebOnly": "台账导出请使用 Web 管理后台",
+    "loadingLedger": "加载进销存台账中…",
+    "emptyPeriod": "该时间段内暂无出入库记录",
+    "noData": "暂无数据",
+    "summaryToday": "今日汇总",
+    "summaryWeek": "近7天汇总",
+    "summaryMonth": "本月汇总",
+    "closingBalance": "期末结存",
+    "productionOut": "领用出库",
+    "salesOut": "销售出库",
+    "stocktakeDiff": "盘盈/损",
+    "materialDetailsCount": "物料明细（{{count}} 种）",
+    "unknownMaterial": "未知物料",
+    "netLabel": "净: {{value}}",
+    "openingShort": "期初",
+    "inboundShort": "入库",
+    "productionShort": "领用",
+    "closingShort": "期末",
+    "salesOutPrefix": "销售出库: {{value}}",
+    "transferInPrefix": "调拨入: {{value}}",
+    "transferOutPrefix": "调拨出: {{value}}",
+    "adjustPrefix": "盘点调整: {{value}}",
+    "refresh": "刷新"
   },
   "inventoryDetail": {
     "title": "库存详情",
@@ -984,6 +1055,55 @@
       "batchLabel": "批次 {{id}}",
       "transferPending": "调拨批次 {{id}} (待接调拨流程)",
       "sheetTitle": "成品 {{batchNumber}}"
+    }
+  },
+  "floorMap": {
+    "deletedZone": "已删除的区域",
+    "unassignedZone": "未归属",
+    "levels": "{{count}} 层",
+    "rackLabel": "{{name}}，{{levels}} 层",
+    "zoomIn": "放大地图",
+    "zoomOut": "缩小地图",
+    "resetView": "查看完整地图",
+    "gestureGuide": "单指任意方向拖动 · 双指缩放"
+  },
+  "stocktakeList": {
+    "title": "盘点记录",
+    "loading": "加载盘点记录...",
+    "loadFailed": "加载盘点记录失败，请检查网络后重试",
+    "emptyTitle": "还没有盘点记录",
+    "emptySubtitle": "发起一次盘点后，记录会显示在这里",
+    "startNew": "发起盘点",
+    "unknownWarehouse": "未知仓库",
+    "periodMeta": "{{period}} 盘点 · {{no}}",
+    "rejectReason": "驳回原因：{{reason}}",
+    "tapToResume": "点击继续录入"
+  },
+  "stocktakeDetail": {
+    "title": "盘点详情",
+    "loading": "加载盘点详情...",
+    "loadFailed": "加载失败",
+    "loadFailedTitle": "加载盘点详情失败",
+    "checkNetwork": "请检查网络后重试",
+    "back": "返回",
+    "periodMonth": "盘点月份：{{month}}",
+    "submittedAt": "提交时间：{{time}}",
+    "rejectReasonTitle": "驳回原因",
+    "itemDetailsTitle": "品项明细（共 {{count}} 项，差异 {{diff}} 项）",
+    "selfConfirmedZero": "本单为「零差异自我确认」：盘点人确认账实一致，按设计不产生品项明细。",
+    "noItems": "暂无品项数据",
+    "itemQty": "账面 {{system}}{{actual}}",
+    "itemActual": " → 实盘 {{actual}}",
+    "itemNotEntered": "（未录入）",
+    "pendingApprovalNote": "已提交财务审批，请等待审批结果，暂时无需再操作。",
+    "restart": "重新发起盘点",
+    "status": {
+      "INITIATED": "已发起",
+      "COUNTING": "盘点中",
+      "PENDING_APPROVAL": "待审批",
+      "APPROVED": "已审批",
+      "APPLIED": "已生效",
+      "REJECTED": "已驳回"
     }
   }
 }

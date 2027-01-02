@@ -120,14 +120,14 @@ export function WHIOStatisticsScreen() {
       const msg =
         err instanceof Error
           ? err.message
-          : '进销存台账查询失败，请稍后重试';
+          : t('ioStatistics.loadFailed');
       setError(msg);
       setLedger(null);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchLedger(activeFilter);
@@ -157,7 +157,7 @@ export function WHIOStatisticsScreen() {
   const handleExport = () => {
     appAlert(
       t('inbound.create.alert'),
-      '台账导出请使用 Web 管理后台',
+      t('ioStatistics.exportWebOnly'),
     );
   };
 
@@ -188,7 +188,7 @@ export function WHIOStatisticsScreen() {
         </View>
         <View style={styles.centerState}>
           <ActivityIndicator size="large" color="#4CAF50" />
-          <Text style={styles.centerStateText}>加载进销存台账中…</Text>
+          <Text style={styles.centerStateText}>{t('ioStatistics.loadingLedger')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -264,7 +264,7 @@ export function WHIOStatisticsScreen() {
             <MaterialCommunityIcons name="alert-circle-outline" size={20} color="#f44336" />
             <Text style={styles.errorText}>{error}</Text>
             <TouchableOpacity onPress={handleRefresh} style={styles.retryBtn}>
-              <Text style={styles.retryBtnText}>重试</Text>
+              <Text style={styles.retryBtnText}>{t('messages.retry')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -274,7 +274,7 @@ export function WHIOStatisticsScreen() {
           <View style={styles.emptyCard}>
             <MaterialCommunityIcons name="package-variant-closed" size={40} color="#bbb" />
             <Text style={styles.emptyText}>
-              {ledger ? '该时间段内暂无出入库记录' : '暂无数据'}
+              {ledger ? t('ioStatistics.emptyPeriod') : t('ioStatistics.noData')}
             </Text>
           </View>
         )}
@@ -283,8 +283,8 @@ export function WHIOStatisticsScreen() {
         {lines.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>
-              {activeFilter === 'today' ? '今日汇总' :
-               activeFilter === 'week' ? '近7天汇总' : '本月汇总'}
+              {activeFilter === 'today' ? t('ioStatistics.summaryToday') :
+               activeFilter === 'week' ? t('ioStatistics.summaryWeek') : t('ioStatistics.summaryMonth')}
             </Text>
             {unknownCount > 0 && (
               <Text style={styles.unknownNote}>{t('ioStatistics.unknownTotals', { count: unknownCount })}</Text>
@@ -322,20 +322,20 @@ export function WHIOStatisticsScreen() {
             {/* 期末结存 + 盘调 */}
             <View style={styles.summaryRow}>
               <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>期末结存</Text>
+                <Text style={styles.summaryLabel}>{t('ioStatistics.closingBalance')}</Text>
                 <Text style={styles.summaryValue}>{totals ? `${fmtQty(totals.closing)} kg` : '—'}</Text>
               </View>
               <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>领用出库</Text>
+                <Text style={styles.summaryLabel}>{t('ioStatistics.productionOut')}</Text>
                 <Text style={styles.summaryValue}>{totals ? `${fmtQty(totals.production)} kg` : '—'}</Text>
               </View>
               <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>销售出库</Text>
+                <Text style={styles.summaryLabel}>{t('ioStatistics.salesOut')}</Text>
                 <Text style={styles.summaryValue}>{totals ? `${fmtQty(totals.sales)} kg` : '—'}</Text>
               </View>
               {totals?.adjust !== 0 && (
                 <View style={styles.summaryItem}>
-                  <Text style={styles.summaryLabel}>盘盈/损</Text>
+                  <Text style={styles.summaryLabel}>{t('ioStatistics.stocktakeDiff')}</Text>
                   <Text style={[
                     styles.summaryValue,
                     totals && (totals.adjust < 0 ? styles.textDanger : styles.textSuccess),
@@ -351,7 +351,7 @@ export function WHIOStatisticsScreen() {
         {/* 物料明细列表 */}
         {lines.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>物料明细（{lines.length} 种）</Text>
+            <Text style={styles.sectionTitle}>{t('ioStatistics.materialDetailsCount', { count: lines.length })}</Text>
             {lines.map((line, index) => {
               const net = line.quantityUnknown ? null
                 : (line.inboundQty ?? 0) - (line.outboundProductionQty ?? 0) - (line.outboundSalesQty ?? 0);
@@ -362,7 +362,7 @@ export function WHIOStatisticsScreen() {
                   <View style={styles.lineHeader}>
                     <View style={styles.lineNameBlock}>
                       <Text style={styles.lineName} numberOfLines={1}>
-                        {line.materialName || '未知物料'}
+                        {line.materialName || t('ioStatistics.unknownMaterial')}
                       </Text>
                       {line.materialCode && (
                         <Text style={styles.lineCode}>{line.materialCode}</Text>
@@ -374,7 +374,7 @@ export function WHIOStatisticsScreen() {
                         net !== null && (net >= 0 ? styles.balancePositive : styles.balanceNegative),
                       ]}
                     >
-                      净: {net === null ? '—' : `${net >= 0 ? '+' : ''}${fmtQty(net)} ${line.unit || 'kg'}`}
+                      {t('ioStatistics.netLabel', { value: net === null ? '—' : `${net >= 0 ? '+' : ''}${fmtQty(net)} ${line.unit || 'kg'}` })}
                     </Text>
                   </View>
 
@@ -386,25 +386,25 @@ export function WHIOStatisticsScreen() {
                   )}
                   <View style={styles.lineDetails}>
                     <View style={styles.lineDetailCol}>
-                      <Text style={styles.lineDetailLabel}>期初</Text>
+                      <Text style={styles.lineDetailLabel}>{t('ioStatistics.openingShort')}</Text>
                       <Text style={styles.lineDetailValue}>
                         {detail(line.openingQty)}
                       </Text>
                     </View>
                     <View style={styles.lineDetailCol}>
-                      <Text style={styles.lineDetailLabel}>入库</Text>
+                      <Text style={styles.lineDetailLabel}>{t('ioStatistics.inboundShort')}</Text>
                       <Text style={[styles.lineDetailValue, styles.textSuccess]}>
                         {detail(line.inboundQty, '+')}
                       </Text>
                     </View>
                     <View style={styles.lineDetailCol}>
-                      <Text style={styles.lineDetailLabel}>领用</Text>
+                      <Text style={styles.lineDetailLabel}>{t('ioStatistics.productionShort')}</Text>
                       <Text style={[styles.lineDetailValue, styles.textOrange]}>
                         {detail(line.outboundProductionQty, '-')}
                       </Text>
                     </View>
                     <View style={styles.lineDetailCol}>
-                      <Text style={styles.lineDetailLabel}>期末</Text>
+                      <Text style={styles.lineDetailLabel}>{t('ioStatistics.closingShort')}</Text>
                       <Text style={[styles.lineDetailValue, { fontWeight: '700' }]}>
                         {detail(line.closingQty)}
                       </Text>
@@ -417,17 +417,17 @@ export function WHIOStatisticsScreen() {
                     <View style={styles.lineExtra}>
                       {(line.outboundSalesQty ?? 0) > 0 && (
                         <Text style={styles.lineExtraText}>
-                          销售出库: {fmtQty(line.outboundSalesQty)}{line.unit ? ` ${line.unit}` : ''}
+                          {t('ioStatistics.salesOutPrefix', { value: `${fmtQty(line.outboundSalesQty)}${line.unit ? ` ${line.unit}` : ''}` })}
                         </Text>
                       )}
                       {(line.transferInQty ?? 0) !== 0 && (
                         <Text style={styles.lineExtraText}>
-                          调拨入: {fmtQty(line.transferInQty)}{line.unit ? ` ${line.unit}` : ''}
+                          {t('ioStatistics.transferInPrefix', { value: `${fmtQty(line.transferInQty)}${line.unit ? ` ${line.unit}` : ''}` })}
                         </Text>
                       )}
                       {(line.transferOutQty ?? 0) !== 0 && (
                         <Text style={styles.lineExtraText}>
-                          调拨出: {fmtQty(line.transferOutQty)}{line.unit ? ` ${line.unit}` : ''}
+                          {t('ioStatistics.transferOutPrefix', { value: `${fmtQty(line.transferOutQty)}${line.unit ? ` ${line.unit}` : ''}` })}
                         </Text>
                       )}
                       {(line.adjustQty ?? 0) !== 0 && (
@@ -435,7 +435,7 @@ export function WHIOStatisticsScreen() {
                           styles.lineExtraText,
                           (line.adjustQty ?? 0) < 0 ? styles.textDanger : styles.textSuccess,
                         ]}>
-                          盘点调整: {(line.adjustQty ?? 0) > 0 ? '+' : ''}{fmtQty(line.adjustQty)}{line.unit ? ` ${line.unit}` : ''}
+                          {t('ioStatistics.adjustPrefix', { value: `${(line.adjustQty ?? 0) > 0 ? '+' : ''}${fmtQty(line.adjustQty)}${line.unit ? ` ${line.unit}` : ''}` })}
                         </Text>
                       )}
                     </View>
@@ -463,7 +463,7 @@ export function WHIOStatisticsScreen() {
             labelStyle={{ color: "#4CAF50" }}
             disabled={loading || refreshing}
           >
-            刷新
+            {t('ioStatistics.refresh')}
           </Button>
         </View>
 

@@ -74,16 +74,16 @@ function isMaterialBatchRecord(value: unknown): value is MaterialBatch {
     && typeof record.remainingQuantity === "number";
 }
 
-function parseBatchList(response: Awaited<ReturnType<typeof materialBatchApiClient.getMaterialBatches>>): MaterialBatch[] {
+function parseBatchList(response: Awaited<ReturnType<typeof materialBatchApiClient.getMaterialBatches>>, invalidFormatMessage: string): MaterialBatch[] {
   if (!response?.success || !response.data || !Array.isArray(response.data.content) || !Number.isInteger(response.data.totalPages) || response.data.totalPages < 0 || !response.data.content.every(isMaterialBatchRecord)) {
-    throw new Error(response?.message || "批次数据格式无效");
+    throw new Error(response?.message || invalidFormatMessage);
   }
   return response.data.content;
 }
 
-function batchFromResponse(response: Awaited<ReturnType<typeof materialBatchApiClient.getBatchById>>, batchId: string, factoryId: string, expectedMaterialTypeId?: string): MaterialBatch {
+function batchFromResponse(response: Awaited<ReturnType<typeof materialBatchApiClient.getBatchById>>, batchId: string, factoryId: string, verifyFailedMessage: string, expectedMaterialTypeId?: string): MaterialBatch {
   const batch = response?.success ? response.data : null;
-  if (!isMaterialBatchRecord(batch) || batch.id !== batchId || batch.factoryId !== factoryId || (expectedMaterialTypeId && batch.materialTypeId !== expectedMaterialTypeId)) throw new Error(response?.message || "批次身份校验失败");
+  if (!isMaterialBatchRecord(batch) || batch.id !== batchId || batch.factoryId !== factoryId || (expectedMaterialTypeId && batch.materialTypeId !== expectedMaterialTypeId)) throw new Error(response?.message || verifyFailedMessage);
   return batch;
 }
 
@@ -141,7 +141,7 @@ export function WHBatchDetailScreen() {
       if (!isCurrent()) return;
       let batch: MaterialBatch;
       if (batchId) {
-        batch = batchFromResponse(await materialBatchApiClient.getBatchById(batchId, factoryId), batchId, factoryId, expectedMaterialTypeId || undefined);
+        batch = batchFromResponse(await materialBatchApiClient.getBatchById(batchId, factoryId), batchId, factoryId, t("messages.batchIdentityVerifyFailed"), expectedMaterialTypeId || undefined);
       } else {
         const candidates: MaterialBatch[] = [];
         let page = 1;
@@ -150,7 +150,7 @@ export function WHBatchDetailScreen() {
           if (!isCurrent()) return;
           const pageResponse = await materialBatchApiClient.getMaterialBatches({ factoryId, keyword: batchNumber, page, size: 50 });
           if (!isCurrent()) return;
-          candidates.push(...parseBatchList(pageResponse));
+          candidates.push(...parseBatchList(pageResponse, t("messages.invalidBatchFormat")));
           totalPages = pageResponse.data.totalPages;
           page += 1;
         } while (page <= totalPages);

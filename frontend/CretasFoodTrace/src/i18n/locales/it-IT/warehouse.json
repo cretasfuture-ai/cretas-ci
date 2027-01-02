@@ -85,7 +85,21 @@
     "tempZones": {
       "coldStorage": "Zona refrigerata",
       "freezer": "Zona surgelati"
-    }
+    },
+    "simpleTitle": "Home Magazzino",
+    "simpleSubtitle": "Scegli l'attività da gestire oggi",
+    "navUnavailableError": "Navigazione inferiore del magazzino non disponibile",
+    "navUnavailableTitle": "Impossibile aprire al momento",
+    "navUnavailableMessage": "Torna indietro e riprova. Se il problema persiste, esci e accedi di nuovo.",
+    "inboundEntryLabel": "Apri gestione ricevimenti",
+    "inboundEntryTitle": "Ricevimenti",
+    "inboundEntryHint": "Ricevi merci, ricezione con scansione e prodotti finiti",
+    "outboundEntryLabel": "Apri gestione spedizioni",
+    "outboundEntryTitle": "Spedizioni",
+    "outboundEntryHint": "Visualizza le spedizioni in attesa e conferma le quantità effettive",
+    "mapEntryLabel": "Visualizza ubicazioni e mappa del magazzino",
+    "mapEntryTitle": "Mappa magazzino",
+    "mapEntryHint": "Verifica il livello delle ubicazioni e i lotti presenti"
   },
   "inventory": {
     "title": "Gestione delle scorte",
@@ -201,7 +215,9 @@
         "depleted": "Esaurito",
         "expired": "Scaduto",
         "pending": "In attesa di conferma"
-      }
+      },
+      "ambientTemp": "Temperatura ambiente",
+      "noRemarks": "Nessuna nota"
     },
     "inspect": {
       "title": "Controllo qualità",
@@ -273,7 +289,15 @@
       "success": "Operazione riuscita",
       "successMessage": "Stoccaggio completato",
       "inspectPass": "Controllo qualità superato",
-      "inspectPending": "In attesa del controllo qualità"
+      "inspectPending": "In attesa del controllo qualità",
+      "warehouseFallback": "Magazzino {{id}}",
+      "warehouseUnregistered": "Magazzino non registrato",
+      "unitUnregistered": "Unità non registrata",
+      "missingParamsTitle": "Stoccaggio",
+      "missingParamsHint": "Apri questa pagina selezionando un lotto da stoccare dall'elenco Attività di ricevimento.",
+      "businessWarehouse": "Magazzino operativo",
+      "locationHint": "Scegli l'ubicazione effettiva. Lotti di magazzini diversi possono condividere la stessa ubicazione.",
+      "noLocations": "Nessuna ubicazione configurata. Configurala prima nel pannello web."
     },
     "list": {
       "title": "Gestione dei ricevimenti",
@@ -415,7 +439,10 @@
     "loadTraceFailed": "Impossibile caricare i dati di tracciabilità. Riprovare.",
     "printIdentityMismatch": "L’etichetta non corrisponde al lotto o allo stabilimento attuale. Stampa annullata.",
     "printLabelUnavailable": "Nessun codice QR verificato per l’etichetta. Stampa annullata. Riprovare.",
-    "parentNavigationUnavailable": "Gestione dei richiami temporaneamente non disponibile. Tornare indietro e riprovare."
+    "parentNavigationUnavailable": "Gestione dei richiami temporaneamente non disponibile. Tornare indietro e riprovare.",
+    "invalidBatchFormat": "Formato dati lotto non valido",
+    "batchIdentityVerifyFailed": "Verifica dell'identità del lotto non riuscita",
+    "unknownRawMaterial": "Materia prima sconosciuta"
   },
   "profile": {
     "title": "Profilo",
@@ -459,10 +486,14 @@
       "logoutTitle": "Uscire",
       "logoutMessage": "Uscire dall’account?",
       "cancel": "Annullare",
-      "confirm": "Confermare"
+      "confirm": "Confermare",
+      "accountWithRole": "{{name}} ({{role}})",
+      "logoutAccountConfirm": "Uscire da {{account}}?"
     },
     "logout": "Uscire",
-    "version": "v1.0.0"
+    "version": "v1.0.0",
+    "defaultUserName": "Magazziniere",
+    "defaultFactory": "Stabilimento Cretas"
   },
   "settings": {
     "title": "Impostazioni",
@@ -498,7 +529,23 @@
     "operation": "Operazione",
     "operator": "Operatore",
     "time": "Ora",
-    "details": "Dettagli"
+    "details": "Dettagli",
+    "subtitle": "La mia cronologia operazioni",
+    "todayDate": "Oggi ({{date}})",
+    "yesterdayDate": "Ieri ({{date}})",
+    "confirmInbound": "Ricevimento confermato",
+    "confirmOutbound": "Uscita confermata",
+    "pendingAssign": "Da assegnare",
+    "unknownDestination": "Destinazione sconosciuta",
+    "loadFailed": "Impossibile caricare il registro operazioni",
+    "loadMore": "Carica altro",
+    "status": {
+      "success": "Riuscito",
+      "pending": "In attesa",
+      "shipped": "Spedito",
+      "delivered": "Consegnato",
+      "cancelled": "Annullato"
+    }
   },
   "profileEdit": {
     "title": "Modificare il profilo",
@@ -875,7 +922,31 @@
     "totalOutbound": "Quantità totale in uscita",
     "netChange": "Variazione netta",
     "trend": "Grafico delle tendenze",
-    "export": "Esportare"
+    "export": "Esportare",
+    "loadFailed": "Impossibile caricare il registro di magazzino. Riprova più tardi.",
+    "exportWebOnly": "Esporta il registro dal pannello web di amministrazione",
+    "loadingLedger": "Caricamento registro di magazzino…",
+    "emptyPeriod": "Nessun movimento di entrata o uscita in questo periodo",
+    "noData": "Nessun dato",
+    "summaryToday": "Riepilogo di oggi",
+    "summaryWeek": "Riepilogo ultimi 7 giorni",
+    "summaryMonth": "Riepilogo del mese",
+    "closingBalance": "Giacenza finale",
+    "productionOut": "Prelievo produzione",
+    "salesOut": "Uscita vendite",
+    "stocktakeDiff": "Scostamento inventario",
+    "materialDetailsCount": "Dettaglio materiali ({{count}})",
+    "unknownMaterial": "Materiale sconosciuto",
+    "netLabel": "Netto: {{value}}",
+    "openingShort": "Iniziale",
+    "inboundShort": "Entrata",
+    "productionShort": "Prelievo",
+    "closingShort": "Finale",
+    "salesOutPrefix": "Uscita vendite: {{value}}",
+    "transferInPrefix": "Trasf. in entrata: {{value}}",
+    "transferOutPrefix": "Trasf. in uscita: {{value}}",
+    "adjustPrefix": "Rettifica inventario: {{value}}",
+    "refresh": "Aggiorna"
   },
   "inventoryDetail": {
     "title": "Dettagli delle scorte",
@@ -990,6 +1061,55 @@
       "batchLabel": "Lotto {{id}}",
       "transferPending": "Trasferisci lotto {{id}} (flusso di trasferimento in sospeso)",
       "sheetTitle": "Prodotto finito {{batchNumber}}"
+    }
+  },
+  "floorMap": {
+    "deletedZone": "Zona eliminata",
+    "unassignedZone": "Non assegnata",
+    "levels": "{{count}} livelli",
+    "rackLabel": "{{name}}, {{levels}} livelli",
+    "zoomIn": "Ingrandisci mappa",
+    "zoomOut": "Riduci mappa",
+    "resetView": "Mostra mappa completa",
+    "gestureGuide": "Trascina con un dito · Pizzica per ingrandire"
+  },
+  "stocktakeList": {
+    "title": "Registro inventari",
+    "loading": "Caricamento registro inventari...",
+    "loadFailed": "Impossibile caricare il registro inventari. Controlla la rete e riprova.",
+    "emptyTitle": "Nessun inventario registrato",
+    "emptySubtitle": "I record appariranno qui dopo l'avvio di un inventario",
+    "startNew": "Avvia inventario",
+    "unknownWarehouse": "Magazzino sconosciuto",
+    "periodMeta": "Inventario {{period}} · {{no}}",
+    "rejectReason": "Motivo del rifiuto: {{reason}}",
+    "tapToResume": "Tocca per continuare la registrazione"
+  },
+  "stocktakeDetail": {
+    "title": "Dettagli inventario",
+    "loading": "Caricamento dettagli inventario...",
+    "loadFailed": "Caricamento non riuscito",
+    "loadFailedTitle": "Impossibile caricare i dettagli inventario",
+    "checkNetwork": "Controlla la rete e riprova",
+    "back": "Indietro",
+    "periodMonth": "Mese inventario: {{month}}",
+    "submittedAt": "Inviato il: {{time}}",
+    "rejectReasonTitle": "Motivo del rifiuto",
+    "itemDetailsTitle": "Dettaglio articoli ({{count}} totali, {{diff}} con scostamento)",
+    "selfConfirmedZero": "Questo inventario è un'autoconferma a scostamento zero: l'operatore ha confermato la corrispondenza tra giacenza contabile ed effettiva, quindi non vengono generate righe.",
+    "noItems": "Nessun dato articolo",
+    "itemQty": "Contabile {{system}}{{actual}}",
+    "itemActual": " → Effettivo {{actual}}",
+    "itemNotEntered": " (non inserito)",
+    "pendingApprovalNote": "Inviato per approvazione finanziaria. Attendi l'esito; non sono necessarie ulteriori azioni.",
+    "restart": "Riavvia inventario",
+    "status": {
+      "INITIATED": "Avviato",
+      "COUNTING": "In conteggio",
+      "PENDING_APPROVAL": "In attesa di approvazione",
+      "APPROVED": "Approvato",
+      "APPLIED": "Applicato",
+      "REJECTED": "Rifiutato"
     }
   }
 }

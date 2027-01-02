@@ -52,12 +52,12 @@ interface BatchInfo {
 /**
  * 获取材料类型显示名称
  */
-const getStorageTypeLabel = (storageType?: string): string => {
+const getStorageTypeLabel = (t: (key: string) => string, storageType?: string): string => {
   switch (storageType?.toLowerCase()) {
-    case 'frozen': return '冻品';
-    case 'dry': return '干货';
+    case 'frozen': return t('inventory.filter.frozen');
+    case 'dry': return t('inventory.filter.dry');
     case 'fresh':
-    default: return '鲜品';
+    default: return t('inventory.filter.fresh');
   }
 };
 
@@ -89,9 +89,9 @@ export function WHInspectScreen() {
       if (batch) {
         setBatchInfo({
           batchNumber: batch.batchNumber ?? `MB-${batch.id}`,
-          material: batch.materialName ?? '未知原料',
-          materialType: getStorageTypeLabel(batch.storageType),
-          supplier: batch.supplierName ?? '未知供应商',
+          material: batch.materialName ?? t('messages.unknownRawMaterial'),
+          materialType: getStorageTypeLabel(t, batch.storageType),
+          supplier: batch.supplierName ?? t('messages.unknownSupplier'),
           quantity: batch.remainingQuantity ?? batch.inboundQuantity ?? 0,
         });
         // 保存 productionBatchId 用于提交质检
@@ -104,7 +104,7 @@ export function WHInspectScreen() {
     } finally {
       setLoading(false);
     }
-  }, [batchId]);
+  }, [batchId, t]);
 
   useEffect(() => {
     loadBatchData();

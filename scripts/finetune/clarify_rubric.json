@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "cddfa6388c16c2de6d7157e02a90e12339d63b80",
- "fingerprint": "0a2c489dc4abaf5a6a45b5eb3d332b767052f9a0ebbd4256a84049cb34c72e10",
+ "source_head": "07aa28e5d126b0c7c18bec785f2868439a9bfe6a",
+ "fingerprint": "28db54f44819c9663edc537ea79a7e61aa74cc9813188c3c4bbfbb3e07676efc",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -21,7 +21,7 @@
    "label": "NEED_CLARIFY",
    "rule": "候选里有两个以上功能都说得通、含义不同，state 也无法排除其中之一：先问用户要哪一个。",
    "source": [
-    "backend/python/ai/matcher/decision.py:685"
+    "backend/python/ai/matcher/decision.py:696"
    ],
    "brief": "两个以上候选都说得通、含义不同，state 也排除不了 → 问"
   },
@@ -39,7 +39,7 @@
    "label": "NEED_CLARIFY",
    "rule": "功能已经确定，但该功能 intents[*].must_ask 里的参数（必填且无默认值）在当前句和 state 里都拿不到：先问这个参数。只看 must_ask；defaults 和 optional 里的参数缺了不问。",
    "source": [
-    "backend/python/ai/matcher/decision.py:688",
+    "backend/python/ai/matcher/decision.py:699",
     "backend/python/ai/matcher/decision.py:137"
    ],
    "brief": "功能已定，但它的 must_ask 参数在句子和 state 里都没有 → 问；defaults/其余参数缺了不问"
@@ -76,7 +76,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空（系统正在等用户回答这些字段），而当前句没有给出其中任何一个字段的值，只是含糊地催促或重复任务（如“这个先弄一下”“看一下”“帮我处理”），也没有换任务或取消：是 NEED_CLARIFY（继续追问该字段），不是 CHANGE_PARAM——CHANGE_PARAM 要求句子里真的有新参数值。",
    "source": [
-    "backend/python/ai/matcher/decision.py:686",
+    "backend/python/ai/matcher/decision.py:697",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空，句子没给出其中任何字段的值，只是含糊催促/重复任务 → NEED_CLARIFY（不是 CHANGE_PARAM）"
@@ -1786,7 +1786,7 @@
    "must_ask": [
     {
      "param": "date",
-     "description": "出货日期 YYYY-MM-DD (必填). 用户只说月日时年份按今年",
+     "description": "出货日期 YYYY-MM-DD (必填). 用户只说月日且该月日晚于今天时，年份取上一年（历史出货不查未来日期）",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/BatchTraceByCustomerDateTool.java:117"
     }
    ],
@@ -2704,7 +2704,7 @@
    "must_ask": [
     {
      "param": "date",
-     "description": "出货日期 YYYY-MM-DD (必填). 用户只说月日时年份按今年",
+     "description": "出货日期 YYYY-MM-DD (必填). 用户只说月日且该月日晚于今天时，年份取上一年（历史出货不查未来日期）",
      "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/foodsafety/BatchTraceByCustomerDateTool.java:117"
     },
     {

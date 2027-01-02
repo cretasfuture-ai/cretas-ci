@@ -113,7 +113,7 @@ public class BatchTraceByCustomerDateTool extends AbstractBusinessTool {
 
         Map<String, Object> date = new HashMap<>();
         date.put("type", "string");
-        date.put("description", "出货日期 YYYY-MM-DD (必填). 用户只说月日时年份按今年");
+        date.put("description", "出货日期 YYYY-MM-DD (必填). 用户只说月日且该月日晚于今天时，年份取上一年（历史出货不查未来日期）");
         properties.put("date", date);
 
         schema.put("properties", properties);
@@ -160,7 +160,7 @@ public class BatchTraceByCustomerDateTool extends AbstractBusinessTool {
         String productName = trimToNull(getString(params, "productName"));
         String dateStr = getString(params, "date");
 
-        LocalDate date = parseDate(dateStr, LocalDate.now(ZONE));
+        LocalDate date = resolveHistoricalDate(dateStr, getString(params, "userInput"), LocalDate.now(ZONE));
         if (date == null) {
             throw new IllegalArgumentException("date 格式非法 (期望 YYYY-MM-DD): " + dateStr);
         }
@@ -419,6 +419,18 @@ public class BatchTraceByCustomerDateTool extends AbstractBusinessTool {
     private static final Pattern CN_MONTH_DAY = Pattern.compile("^" + CN_MONTH_DAY_TEXT + "[日号]?$");
     private static final Pattern CN_DATE_IN_QUESTION = Pattern.compile("(?<!\\d)" + CN_MONTH_DAY_TEXT + "[日号]");
     private static final Pattern SLASH = Pattern.compile("^(?:(\\d{4})[/.-])?(\\d{1,2})[/.-](\\d{1,2})$");
+    private static final Pattern EXPLICIT_YEAR = Pattern.compile("(?<!\\d)(?:19|20)\\d{2}(?!\\d)");
+
+    /** 历史出货追溯：LLM 若把未写年份的未来月日补成了今年（如 2027-01-02 问「9月20日」却给 2027-09-20），回退到上一年。 */
+    static LocalDate resolveHistoricalDate(String raw, String userInput, LocalDate today) {
+        LocalDate date = parseDate(raw, today);
+        if (date != null && date.isAfter(today)
+                && userInput != null && !userInput.isBlank()
+                && !EXPLICIT_YEAR.matcher(userInput).find()) {
+            return date.minusYears(1);
+        }
+        return date;
+    }
 
     /** 调用方已确认原话只有一条客户日期追溯问句。年份沿用工具解析 date 的口径。 */
     public static LocalDate dateInSingleTraceQuestion(String input) {

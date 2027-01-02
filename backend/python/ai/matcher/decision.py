@@ -206,6 +206,8 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "REPORT_FINISHED_GOODS_STOCK": "仅汇总全厂已制成产品的库存、可用及冻结数量，不支持按指定品名筛选。",
     # B883: WORK_PROCESS_TASK_COMPLETE 原描述含「报工」「产量」而 REPORT_PRODUCTION 未提及, 易把产量统计误判为写操作。
     "WORK_PROCESS_TASK_COMPLETE": "写入操作：登记、提交或完成工序任务报工；只查报工或产量统计用生产报表。",
+    "BATCH_TRACE_BY_CUSTOMER": "按客户名和出货日期反查生产批次及所用原料批次，不需批次号。",
+    "LINEAGE_QUERY": "仅已知具体批次号时查原料批次谱系及下游生产批次，按客户日期反查用按客户日期追溯批次。",
 }
 
 # 仅注入 Choice / write_vs_read 的 intent_text(), 保持 _catalog_line() 的 shortlist 格式不变。
@@ -261,6 +263,8 @@ _SHORT_SCOPES = {
     "PRODUCTION_LINE_OUTPUT_RANK": "仅按产线统计完工合格产出并排名，不查排班或排产计划",
     "FACTORY_CONFIG_AGENT": "工厂配置助手（写操作，需预览确认）：设置缺料开工拦截、销售/采购统计口径（如按发货/开票/订单日期）和工厂默认报表语言",
     "SHIPMENT_STATS": "按期间汇总出货单总数和各状态单数，按出货日期统计，不修改销售统计口径配置。",
+    "BATCH_TRACE_BY_CUSTOMER": "按客户名和出货日期反查生产批次及所用原料批次，不需批次号。",
+    "LINEAGE_QUERY": "仅已知具体批次号时查原料批次谱系及下游生产批次，按客户日期反查用按客户日期追溯批次。",
 }
 
 
@@ -442,9 +446,9 @@ _LOCAL_SCOPE = {
     "MATERIAL_BATCH_QUERY": "查原料入库批次列表，按批次号或品名查原辅料、包装材料还剩多少，库存金额排名仅限全厂",
     "MATERIAL_LOW_STOCK_ALERT": "列出当前低于安全库存的原料及实际余量，不提供补货建议或概念解释",
     "STOCK_ALERT": "物料短缺量、建议补货数量，采购计划补货清单",
-    "LINEAGE_QUERY": "原料批次谱系关系、上游各批次及下游生产批次和客户影响范围",
+    "LINEAGE_QUERY": _SHORT_SCOPES["LINEAGE_QUERY"],
     "FINANCIAL_CHART_GENERATE": "生成毛利率趋势图、预算完成图、同比环比图和损益图",
-    "BATCH_TRACE_BY_CUSTOMER": "按客户、投诉日期或发货日期反查生产批次",
+    "BATCH_TRACE_BY_CUSTOMER": _SHORT_SCOPES["BATCH_TRACE_BY_CUSTOMER"],
     "MATERIAL_EXPIRING_ALERT": "按保质期查未来将过期的原料批次",
     "QUALITY_STATS": "按日期或期间汇总全厂质检结果、合格率和问题数",
     "QUALITY_CHECK_SUMMARY": "必须指定批次号，汇总该批次全部质检记录和通过率",

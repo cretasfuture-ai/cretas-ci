@@ -28,6 +28,8 @@ class Filters(Model):
     endDate: date | None = None
     productTypeIds: list[str] = Field(default_factory=list)
     processNames: list[str] = Field(default_factory=list)
+    excludeProductTypeIds: list[str] = Field(default_factory=list)
+    excludeProcessNames: list[str] = Field(default_factory=list)
     unit: str | None = None
     onlyCosted: StrictBool = False
 
@@ -56,9 +58,12 @@ class FactoryChartSpec(Model):
     filters: Filters = Field(default_factory=Filters)
     sort: Sort = Field(default_factory=Sort)
     topN: StrictInt | None = Field(default=None, ge=1)
+    includeOthers: StrictBool = False
+    compareMode: Literal["none", "previous_period", "yoy"] = "none"
 
 
 NATIVE, REPORT, COST = "native_production", "external_production", "external_cost"
+OTHERS_KEY = "__others__"
 COMPONENTS = ("material_cost", "labor_cost", "equipment_cost", "other_cost")
 PRICE = ("total_cost", *COMPONENTS, "unit_cost")
 RATES = ("weighted_yield_rate", "defect_rate", "plan_achievement_rate")
@@ -96,6 +101,9 @@ TEXT = {
     "process": ("工序", "Process", "Fase"),
     "unit": ("单位", "Unit", "Unità"),
     "none": ("不拆分", "No split", "Nessuna suddivisione"),
+    "others": ("其他", "Others", "Altri"),
+    "prev_period": ("上一周期", "Prior period", "Periodo prec."),
+    "yoy_period": ("去年同期", "Prior year", "Anno prec."),
     "cost_component": ("成本构成", "Cost component", "Voce di costo"),
     "day": ("日", "Day", "Giorno"),
     "week": ("周", "Week", "Settimana"),
@@ -353,7 +361,7 @@ def validate_spec(spec, catalog):
         or not set(metrics) <= ids("metrics")
         or s.sort.by not in ("x", "y", *metrics)
         or (f.startDate and f.endDate and f.startDate > f.endDate)
-        or (f.processNames and s.dataset != REPORT)
+        or ((f.processNames or f.excludeProcessNames) and s.dataset != REPORT)
         or (f.onlyCosted and "total_cost" not in ids("metrics"))
         or (s.chartType == "scatter" and len(metrics) < 2)
         or (s.chartType == "stacked_bar" and not _stackable(metrics, s.seriesBy))

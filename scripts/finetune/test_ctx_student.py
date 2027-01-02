@@ -234,3 +234,21 @@ def test_recall_at_k_ranks_gold_among_candidates():
              dict(act_logits=[0] * 5, target_logits=[0, 0, 0, 9])]
     r = cs.recall_at_k(preds, rows, ks=(1, 2))
     assert r['n'] == 2 and r['recall'] == {1: 0.5, 2: 1.0} and r['ranked_wrong_at_1'] == 1 and r['not_in_candidates'] == 0
+
+
+@pytest.mark.parametrize("command,missing", [("fit", "train"), ("fit", "calibration"), ("compare", "train")])
+def test_empty_training_split_stops_before_model_or_manifest(monkeypatch, tmp_path, command, missing):
+    import ctx_student_train as train
+    import distill_common as dc
+
+    def splits(**kwargs):
+        return {key: [] if key == missing else [row()] for key in cs.SPLIT_NAMES}
+
+    splits.dropped = {"unverified_teacher": 3}
+    monkeypatch.setattr(cs, "load_splits", splits)
+    monkeypatch.setattr(dc, "build_intent_table", lambda: TABLE)
+    monkeypatch.setattr(train, "build", lambda *_: pytest.fail("loaded weights"))
+    monkeypatch.setattr(sys, "argv", ["train", command, "--out", str(tmp_path)])
+    with pytest.raises(SystemExit, match=f"{missing}.*unverified_teacher"):
+        train.main()
+    assert not list(tmp_path.iterdir())

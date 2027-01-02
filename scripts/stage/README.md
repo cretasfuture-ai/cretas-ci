@@ -2,12 +2,30 @@
 
 Stage runs Qwen4 35B A3B IQ2_XS locally for generation and intent decisions by default.
 Both launchers start their own llama.cpp server on `127.0.0.1:18431` with a 12,288-token
-context and 18 GPU layers. They require the executable at
+context. The pinned build places 40 layers on the GPU with the first 32 MoE
+expert banks in host memory. Set `CRETAS_STAGE_MOE_SPLIT=0` to restore the
+18-layer placement. Custom server paths keep the original placement.
+Both launchers require the executable at
 `B:/AIModels/llama.cpp/b13810/llama-server.exe` and both GGUF shards under
 `B:/AIModels/W8-Qwen4-35B-A3B-IQ2XS`. Override those paths with
 `CRETAS_STAGE_LLAMA_SERVER` and `CRETAS_STAGE_QWEN_DIR`. Keep port 18431 free.
 The Stage key is managed locally with Windows DPAPI. A missing shard, occupied port,
 unexpected process or wrong model stops startup. There is no automatic remote fallback.
+
+Stage sets `AI_LOCAL_COMPACT_CHOICE=1` for its Python worker. This shortens local
+intent descriptions without changing the candidate pool, deterministic shuffle,
+dialogue state, safe exits or permission checks. The same labels feed both local
+protocols (one-token log probabilities or structured JSON probabilities). Neither
+a new model name nor new provider permissions are added. Outside Stage the
+optimization is opt-in. Set `CRETAS_STAGE_COMPACT_CHOICE=0` before starting Stage
+to revert the prompt independently of GPU placement. For local models that do
+better with options before the request, set `AI_LOCAL_COMPACT_CHOICE=options_first`
+(`CRETAS_STAGE_COMPACT_CHOICE=options_first` for Stage). This only changes the
+order in the one-token prompt. The default value `1` puts the request first.
+Use one evaluated setting per local service. When changing models,
+compare the same cases on both settings including ambiguous requests, negative
+instructions and per-role history. Do not assume optimal placement or accuracy
+transfers across hardware or model families.
 
 For an existing pinned build in a B: checkout, run `./scripts/stage/stage-up.ps1`,
 check it with `./scripts/stage/stage-health.ps1` and stop with

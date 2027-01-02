@@ -19,10 +19,16 @@ function Test-StagePort($Port) { $occupied -or $state.processes.ContainsKey('qwe
 function Get-StageProcess($Entry) { if ($Entry.pid -eq 1000) { @{ Id = 1000 } } }
 function Get-NetTCPConnection { @{ LocalAddress=$bind; OwningProcess=$owner } }
 function Start-StageProcess($Name, $Exe, $Arguments, $Working, $Run, $State, $Environment) {
+    $gpu = $Arguments[$Arguments.IndexOf('-ngl') + 1]
+    if ($expectSplit) {
+        Assert-Model ($gpu -eq '40' -and $Arguments -contains '--n-cpu-moe' -and
+            $Arguments[$Arguments.IndexOf('--n-cpu-moe') + 1] -eq '32') 'Incorrect expert placement'
+    } else {
+        Assert-Model ($gpu -eq '18' -and $Arguments -notcontains '--n-cpu-moe') 'Unexpected MoE option'
+    }
     if ($Name -ne 'qwen' -or $Environment.LLAMA_API_KEY -ne 'fixture' -or
         $Arguments -contains 'fixture' -or $Arguments -notcontains '127.0.0.1' -or
         $Arguments[$Arguments.IndexOf('--ctx-size') + 1] -ne '12288' -or
-        $Arguments[$Arguments.IndexOf('-ngl') + 1] -ne '18' -or
         $Arguments -notcontains '18431' -or $Arguments -notcontains 'qwen4:35b-a3b') { throw 'Bad launch' }
     $State.processes.qwen = @{pid=1000}
 }
@@ -40,7 +46,7 @@ $settings = @{ LLM_LOCAL_CANADA_API_KEY='old'; LLM_LOCAL_CANADA_BASE_URL='http:/
     LLM_LOCAL_27B_MODEL='old'; LLM_ALIYUN_C_API_KEY='old'; CRETAS_STAGE_LLAMA_SERVER="$PSScriptRoot/server.exe"
     CRETAS_STAGE_QWEN_DIR=$PSScriptRoot }
 $bind='127.0.0.1'; $owner=1000; $available='qwen4:35b-a3b'; $secondSize=11520258240L
-$occupied=$false; $probes=0; $run=$PSScriptRoot
+$expectSplit=$false; $occupied=$false; $probes=0; $run=$PSScriptRoot
 $env:LLM_ALIYUN_ENABLED=$env:LLM_ALIYUN_DECISION_ENABLED=$null
 $state=@{processes=@{}}; $decisionEnvironment=@{}; $manifest=@{}
 $stageScripts=$PSScriptRoot
@@ -52,6 +58,7 @@ function Measure-StageRetrieval { @{embedding=@{dimensions=768};rerank=@{status=
 function Get-StageRetrievalExit { 0 }
 function Start-StageReranker($State, $Run, $Environment, $Python, $Source) { $State.rerankSource = $Source }
 function Assert-Settings {
+    Assert-Model ($pythonEnvironment.AI_LOCAL_COMPACT_CHOICE -ceq '1') 'Missing compact local prompts'
     Assert-Model ($pythonEnvironment.LLM_LOCAL_CANADA_API_KEY -ceq 'fixture' -and
         $pythonEnvironment.LLM_LOCAL_CANADA_BASE_URL -ceq 'http://127.0.0.1:18431/v1' -and
         $pythonEnvironment.LLM_LOCAL_CANADA_MODEL -ceq $available -and
@@ -75,6 +82,16 @@ Assert-Model ($probes -eq 6 -and $manifest.llmConfigured) 'Missing probes or loc
 Assert-Model ($stage.Contains('Start-StageEmbedding') -and $follow.Contains('Start-StageEmbedding') -and
     !$follow.Contains('Open-StageRetrievalTunnel')) 'Retrieval must run locally'
 Assert-Model ($control.Contains("'java', 'qwen', 'reranker', 'embedding'")) 'Missing cleanup'
+& {
+    $settings = @{}
+    $expectSplit = $true
+    Start-StageQwen @{processes=@{}} $run @{}
+    $expectSplit = $false
+    $settings = @{CRETAS_STAGE_MOE_SPLIT='0'; CRETAS_STAGE_COMPACT_CHOICE='0'}
+    $localEnv = @{}
+    Start-StageQwen @{processes=@{}} $run $localEnv
+    Assert-Model ($localEnv.AI_LOCAL_COMPACT_CHOICE -ceq '0') 'Ignored compact prompt rollback'
+}
 foreach ($case in 'foreign','public','busy','wrong','incomplete') {
     $state=@{processes=@{}}; $pythonEnvironment=@{}; $probes=0; $occupied=$false
     $owner=1000; $bind='127.0.0.1'; $available='qwen4:35b-a3b'

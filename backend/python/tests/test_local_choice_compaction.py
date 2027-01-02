@@ -1,0 +1,100 @@
+"""Local decision adapters must retain candidate identity and both safe exits."""
+import asyncio
+
+import pytest
+
+from ai.matcher import decision as d
+from common import llm_router as router
+
+
+ROWS = [
+    {"intent_code": code, "intent_name": name, "description": "目录中的业务说明和适用范围" * 6}
+    for code, name in [
+        ("REPORT_INVENTORY", "库存汇总报表"),
+        ("REPORT_FINISHED_GOODS_STOCK", "成品库存"),
+        ("MATERIAL_BATCH_QUERY", "原料批次查询"),
+        ("SKU_GROSS_MARGIN", "商品毛利"),
+        ("REPORT_SALES_MARGIN_SUMMARY", "销售毛利"),
+    ]
+]
+
+
+@pytest.mark.parametrize("layout", ["1", "options_first"])
+@pytest.mark.parametrize("native", [True, False])
+@pytest.mark.parametrize("choice", ["REPORT_FINISHED_GOODS_STOCK", "NONE", "CLARIFY"])
+def test_local_protocols_keep_roles_history_and_codes(monkeypatch, native, choice, layout):
+    monkeypatch.setenv("AI_LOCAL_COMPACT_CHOICE", layout)
+    monkeypatch.setattr(router, "decision_cloud_enabled", lambda: False)
+    monkeypatch.setattr(router, "local_decision_logprobs", lambda: native)
+    m = d.DecisionMatcher()
+    question = "那昨天呢？"
+    history = [{"role": "user", "content": "查一下可发的数量"}]
+    opts, _ = m._choice_setup(question, ROWS, True)
+    labels = d._local_labels(opts)
+    letter = d.LETTERS[[r["intent_code"] for r in opts].index(choice)]
+
+    def check_state(text):
+        assert question in text and history[0]["content"] in text and d.role_line("operator") in text
+
+    async def logprobs(payload, **kwargs):
+        assert native and payload["max_tokens"] == 1 and payload["logprobs"]
+        system, user = payload["messages"]
+        assert system["content"] == d.STRICT_SYSTEM
+        check_state(user["content"])
+        is_first = user["content"].index(question) < user["content"].index("A. ")
+        assert is_first == (layout == "1")
+        for key, label in zip(d.LETTERS, labels):
+            assert f"{key}. {label}" in user["content"]
+        body = {"choices": [{"logprobs": {"content": [{"top_logprobs": [{"token": letter, "logprob": 0}]}]}}]}
+        assert kwargs["body_validator"](body) is None
+        return body
+
+    async def typed(state, choices, **kwargs):
+        assert not native and kwargs["name"] == "intent"
+        check_state(state)
+        assert "可能相关的功能" not in state
+        assert "总和必须为1" in state
+        assert choices == list(zip(d.LETTERS, labels))
+        return {key: float(key == letter) for key, _ in choices}
+
+    monkeypatch.setattr(m, "_call", logprobs)
+    monkeypatch.setattr(router, "local_choice", typed)
+    result = asyncio.run(m.choose_qwen(question, "operator", ROWS, history, special_options=True))
+    assert result[d._SPECIAL_KEYS.get(choice, choice)] == 1
+    assert set(result) == {r["intent_code"] for r in ROWS} | {d.NONE_KEY, d.CLARIFY_KEY}
+
+
+@pytest.mark.parametrize("cloud,flag", [(False, "0"), (False, None), (False, "unknown"), (True, "1"), (True, "options_first")])
+def test_disabled_and_cloud_leave_old_prompt_intact(monkeypatch, cloud, flag):
+    if flag is None:
+        monkeypatch.delenv("AI_LOCAL_COMPACT_CHOICE", raising=False)
+    else:
+        monkeypatch.setenv("AI_LOCAL_COMPACT_CHOICE", flag)
+    monkeypatch.setattr(router, "decision_cloud_enabled", lambda: cloud)
+    monkeypatch.setattr(router, "local_decision_logprobs", lambda: True)
+    m = d.DecisionMatcher()
+    opts, _ = m._choice_setup("查询", ROWS, False)
+    expected = d.build_choice_messages("查询", None, opts)
+
+    async def capture(payload, **kwargs):
+        assert payload["messages"] == (expected if cloud else expected[:-1])
+        return {}
+
+    monkeypatch.setattr(m, "_call", capture)
+    assert not any(asyncio.run(m.choose_qwen("查询", None, ROWS)).values())
+
+
+def test_distinct_codes_and_compact_labels():
+    rows = [{"intent_name": "同名", "intent_code": code} for code in ("LEFT", "RIGHT")]
+    assert d._local_labels(rows) == ["LEFT：同名", "RIGHT：同名"]
+    labels = d._local_labels(ROWS + d.SPECIAL_OPTIONS)
+    assert len(set(labels)) == len(ROWS) + 2
+    assert "库龄" in labels[0] and "可用" in labels[1] and "原辅料" in labels[2]
+    assert "商品" in labels[3] and "渠道" in labels[4]
+    batch, full, stats, quality = d._local_labels([
+        {"intent_code": code} for code in
+        ("TRACE_BATCH", "BATCH_FULL_TRACE", "QUALITY_STATS", "QUALITY_CHECK_SUMMARY")
+    ])
+    assert "数量" in batch and "受影响客户" in full
+    assert "期间" in stats and "必须指定批次号" in quality
+    assert sum(map(len, labels)) < sum(len(d.intent_text(r)[:60]) for r in ROWS + d.SPECIAL_OPTIONS)

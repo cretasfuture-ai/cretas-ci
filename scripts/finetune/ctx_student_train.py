@@ -487,6 +487,14 @@ def main():
     else:
         splits = cs.load_splits(extra=a.extra, mode=a.mode)
         a.out = a.out / a.mode
+    # Teacher provenance checks can legitimately exclude every frozen row.
+    # Stop before replacing an existing run's manifest or allocating GPU weights.
+    if a.cmd in ('fit', 'compare'):
+        missing = [name for name in ('train', 'calibration') if not splits[name]]
+        if missing:
+            dropped = {} if a.mode == 'pool' else dict(cs.load_splits.dropped)
+            raise SystemExit(f"No eligible rows after provenance and split checks: {missing}. "
+                             f"Dropped: {dropped}. Training not started.")
     save_json(a.out / 'data-counts.json', {k: cs.counts(v) for k, v in splits.items()})
     write_jsonl(a.out / 'split-manifest.jsonl', [dict(id=r['id'], split=k, target=cs.target_key(r)) for k, v in splits.items() for r in v])
     save_json(a.out / 'inputs.json', dict(mode=a.mode, frozen=cs.FROZEN, extra={p: cs.sha256_file(p) for p in a.extra},

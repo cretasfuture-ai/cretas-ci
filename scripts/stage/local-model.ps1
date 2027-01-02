@@ -36,7 +36,8 @@ function Test-StageQwen($State, $Key) {
 }
 
 function Start-StageQwen($State, $Run, $Environment) {
-    $server = (Get-StageSetting CRETAS_STAGE_LLAMA_SERVER) ?? 'B:/AIModels/llama.cpp/b13810/llama-server.exe'
+    $pinnedServer = 'B:/AIModels/llama.cpp/b13810/llama-server.exe'
+    $server = (Get-StageSetting CRETAS_STAGE_LLAMA_SERVER) ?? $pinnedServer
     $folder = (Get-StageSetting CRETAS_STAGE_QWEN_DIR) ?? 'B:/AIModels/W8-Qwen4-35B-A3B-IQ2XS'
     $prefix = Join-Path $folder 'Qwen4-35B-A3B-UD-IQ2_XS'
     $model = "$prefix-00001-of-00002.gguf"
@@ -48,9 +49,15 @@ function Start-StageQwen($State, $Run, $Environment) {
     }
     if (Test-StagePort 18431) { throw 'Stage Qwen port 18431 is already occupied' }
     $key = Get-StageSecret 'stage-qwen'
+    # The pinned 35B MoE can keep attention on the GPU while the first
+    # 32 expert banks stay in RAM. Never assume custom servers support this flag.
+    $placement = @('-ngl', '18')
+    if ($server -eq $pinnedServer -and ((Get-StageSetting CRETAS_STAGE_MOE_SPLIT) ?? '1') -ceq '1') {
+        $placement = @('-ngl', '40', '--n-cpu-moe', '32')
+    }
     $arguments = @('-m', $model, '--host', '127.0.0.1', '--port', '18431', '--alias', 'qwen4:35b-a3b',
         '--parallel', '1', '--temp', '0', '--seed', '1234', '--threads', '12', '--threads-batch', '16',
-        '--ctx-size', '12288', '-ngl', '18', '-ub', '256', '-b', '512', '--fit', 'off',
+        '--ctx-size', '12288') + $placement + @('-ub', '256', '-b', '512', '--fit', 'off',
         '--no-cache-prompt', '--cache-ram', '0', '--ctx-checkpoints', '0', '--jinja',
         '--reasoning', 'off', '--reasoning-budget', '0', '--no-webui', '--no-slots')
     Start-StageProcess qwen $server $arguments (Split-Path -Parent $server) $Run $State @{ LLAMA_API_KEY = $key }
@@ -72,6 +79,7 @@ function Start-StageQwen($State, $Run, $Environment) {
     $Environment.LLM_LOCAL_CANADA_API_KEY = $key
     $Environment.LLM_LOCAL_CANADA_BASE_URL = 'http://127.0.0.1:18431/v1'
     $Environment.LLM_LOCAL_CANADA_MODEL = 'qwen4:35b-a3b'
+    $Environment.AI_LOCAL_COMPACT_CHOICE = (Get-StageSetting CRETAS_STAGE_COMPACT_CHOICE) ?? '1'
     $Environment.AI_DECISION_TIMEOUT_S = '27'
     $Environment.AI_DECISION_FALLBACK_QWEN_TIMEOUT_S = '18'
     $Environment.LLM_LOCAL_ATTEMPT_TIMEOUT_S = '27'

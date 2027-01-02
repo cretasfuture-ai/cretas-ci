@@ -83,9 +83,18 @@ def test_compute_basic_ranking():
     # Last: C at 1%
     assert ranking[-1]["dim_value"] == "C"
     assert ranking[-1]["defect_rate_pct"] == 1.0
-    # Insight contains action recommendation
-    assert "B" in result.insight_text
-    assert "工艺改善" in result.insight_text or "建议" in result.insight_text
+    text = result.insight_text
+    assert "B" in text and "20/200" in text and "2/200" in text and "9.00 个百分点" in text
+    advice = text.split("## 行动建议")[1]
+    assert "原始记录" in advice and "不良数 20" in advice and "总数 200" in advice
+    assert "预计" not in text and "差异显著" not in text and "%" not in advice and "pp" not in advice
+
+
+def test_single_group_does_not_imply_process_consistency():
+    backend, schema = _make_backend([{"产品": "A", "不良数": 1, "总数": 50}], ["产品", "不良数", "总数"])
+    text = DefectRateTopN().compute(backend, schema).insight_text
+    assert "1/50" in text and "无法比较组间差异" in text and "核对" in text
+    assert "工艺一致性" not in text
 
 
 def test_compute_handles_defect_and_good_only():

@@ -246,7 +246,7 @@ export default function ProcessingDashboard() {
                     {dashboardData.allActiveBatches}
                   </Text>
                   <Text variant="bodySmall" style={styles.statLabel}>
-                    {t('dashboard.stats.allActiveBatches', '全部进行中')}
+                    {t('dashboard.stats.allActiveBatches')}
                   </Text>
                 </View>
                 <View style={styles.statItem}>
@@ -293,7 +293,7 @@ export default function ProcessingDashboard() {
                   style={styles.actionButton}
                   buttonColor="#2563EB"
                 >
-                  产量上报
+                  {t('dashboard.quickActions.outputReport')}
                 </Button>
                 <Button
                   mode="contained"
@@ -302,7 +302,7 @@ export default function ProcessingDashboard() {
                   style={styles.actionButton}
                   buttonColor="#DC2626"
                 >
-                  工时上报
+                  {t('dashboard.quickActions.hoursReport')}
                 </Button>
                 <Button
                   mode="contained"
@@ -311,7 +311,7 @@ export default function ProcessingDashboard() {
                   style={styles.actionButton}
                   buttonColor="#7C3AED"
                 >
-                  扫码签到
+                  {t('dashboard.quickActions.scanCheckin')}
                 </Button>
                 <Button
                   mode="contained"
@@ -320,7 +320,7 @@ export default function ProcessingDashboard() {
                   style={styles.actionButton}
                   buttonColor="#EA580C"
                 >
-                  {t('dashboard.quickActions.teamReport', '班组报工')}
+                  {t('dashboard.quickActions.teamReport')}
                 </Button>
                 {isProcessMode() && (
                   <Button
@@ -331,7 +331,7 @@ export default function ProcessingDashboard() {
                     buttonColor="#0891B2"
                     testID="dashboard-process-task-btn"
                   >
-                    工序任务
+                    {t('dashboard.quickActions.processTasks')}
                   </Button>
                 )}
               </View>

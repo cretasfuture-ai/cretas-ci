@@ -3,6 +3,7 @@ import { appAlert } from '../../components/ui/AppDialog';
 import { View, Text, FlatList, TouchableOpacity, StyleSheet, RefreshControl, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/authStore';
 import { apiClient } from '../../services/api/apiClient';
 
@@ -28,6 +29,7 @@ interface ProductionAlert {
 }
 
 const AlertDashboardScreen: React.FC = () => {
+  const { t } = useTranslation('processing');
   const navigation = useNavigation<any>();
   const { user } = useAuthStore();
   const factoryId = user?.factoryId || user?.factoryUser?.factoryId;
@@ -79,9 +81,9 @@ const AlertDashboardScreen: React.FC = () => {
       await apiClient.put(`/api/mobile/${factoryId}/alerts/${alertId}/acknowledge`, null, {
         params: { userId },
       });
-      appAlert('已确认', '告警已标记为已确认');
+      appAlert(t('alertDashboard.acknowledgedTitle'), t('alertDashboard.acknowledgedMessage'));
       loadData(true);
-    } catch { appAlert('操作失败'); }
+    } catch { appAlert(t('alertDashboard.operationFailed')); }
   };
 
   const getLevelColor = (level: string) => {
@@ -91,7 +93,12 @@ const AlertDashboardScreen: React.FC = () => {
   };
 
   const getStatusLabel = (status: string) => {
-    const map: Record<string, string> = { ACTIVE: '待处理', ACKNOWLEDGED: '已确认', RESOLVED: '已解决', VERIFIED: '已验证' };
+    const map: Record<string, string> = {
+      ACTIVE: t('alertDashboard.status.ACTIVE'),
+      ACKNOWLEDGED: t('alertDashboard.status.ACKNOWLEDGED'),
+      RESOLVED: t('alertDashboard.status.RESOLVED'),
+      VERIFIED: t('alertDashboard.status.VERIFIED'),
+    };
     return map[status] || status;
   };
 
@@ -99,19 +106,19 @@ const AlertDashboardScreen: React.FC = () => {
     <View style={styles.summaryRow}>
       <View style={[styles.summaryCard, { backgroundColor: '#FEE2E2' }]}>
         <Text style={[styles.summaryCount, { color: '#DC2626' }]}>{summary.criticalCount}</Text>
-        <Text style={styles.summaryLabel}>严重</Text>
+        <Text style={styles.summaryLabel}>{t('alertDashboard.summary.critical')}</Text>
       </View>
       <View style={[styles.summaryCard, { backgroundColor: '#FEF3C7' }]}>
         <Text style={[styles.summaryCount, { color: '#D97706' }]}>{summary.warningCount}</Text>
-        <Text style={styles.summaryLabel}>警告</Text>
+        <Text style={styles.summaryLabel}>{t('alertDashboard.summary.warning')}</Text>
       </View>
       <View style={[styles.summaryCard, { backgroundColor: '#DBEAFE' }]}>
         <Text style={[styles.summaryCount, { color: '#2563EB' }]}>{summary.activeCount}</Text>
-        <Text style={styles.summaryLabel}>待处理</Text>
+        <Text style={styles.summaryLabel}>{t('alertDashboard.summary.active')}</Text>
       </View>
       <View style={[styles.summaryCard, { backgroundColor: '#D1FAE5' }]}>
         <Text style={[styles.summaryCount, { color: '#059669' }]}>{summary.resolvedToday}</Text>
-        <Text style={styles.summaryLabel}>今日解决</Text>
+        <Text style={styles.summaryLabel}>{t('alertDashboard.summary.resolvedToday')}</Text>
       </View>
     </View>
   );
@@ -135,14 +142,14 @@ const AlertDashboardScreen: React.FC = () => {
         <Text style={styles.metaText}>{item.metricName}</Text>
         {item.currentValue != null && (
           <Text style={[styles.metaText, { color: '#EF4444' }]}>
-            当前: {item.currentValue.toFixed(1)}
+            {t('alertDashboard.currentValue', { value: item.currentValue.toFixed(1) })}
           </Text>
         )}
         <Text style={styles.metaTime}>{item.createdAt?.substring(0, 16)}</Text>
       </View>
       {item.status === 'ACTIVE' && (
         <TouchableOpacity style={styles.ackButton} onPress={() => acknowledgeAlert(item.id)}>
-          <Text style={styles.ackButtonText}>确认</Text>
+          <Text style={styles.ackButtonText}>{t('alertDashboard.acknowledge')}</Text>
         </TouchableOpacity>
       )}
     </TouchableOpacity>
@@ -164,7 +171,7 @@ const AlertDashboardScreen: React.FC = () => {
         onEndReachedThreshold={0.3}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
-          <View style={styles.empty}><Text style={styles.emptyText}>暂无告警</Text></View>
+          <View style={styles.empty}><Text style={styles.emptyText}>{t('alertDashboard.empty')}</Text></View>
         }
       />
     </SafeAreaView>

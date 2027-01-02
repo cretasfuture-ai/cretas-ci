@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { ProcessingStackParamList } from '../../types/navigation';
 import { NeoButton } from '../../components/ui/NeoButton';
 import { NeoCard } from '../../components/ui/NeoCard';
@@ -30,18 +31,8 @@ const AMBER = '#FA8C16';
 const RED = '#FF4D4F';
 const GREY = '#8C8C8C';
 
-const STATUS_LABEL: Record<MaterialRequisitionStatus, string> = {
-  DRAFT: '草稿',
-  PENDING: '待备料',
-  PICKING: '备料中',
-  TRANSFERRED: '已调拨',
-  ISSUED: '已签收',
-  IN_USE: '生产中',
-  CLOSED: '已关单',
-  CANCELLED: '已取消',
-};
-
 export function MaterialRequisitionDetailScreen(): React.JSX.Element {
+  const { t } = useTranslation('processing');
   const navigation = useNavigation<NavProp>();
   const route = useRoute<RouteType>();
   const { requisitionId } = route.params;
@@ -58,11 +49,11 @@ export function MaterialRequisitionDetailScreen(): React.JSX.Element {
       setRequisition(res.data ?? null);
     } catch (err) {
       const e = err as { response?: { data?: { message?: string } } };
-      setLoadError(e.response?.data?.message ?? '加载需求单详情失败，请检查网络后重试');
+      setLoadError(e.response?.data?.message ?? t('materialRequisitionDetail.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [requisitionId]);
+  }, [requisitionId, t]);
 
   useEffect(() => {
     load();
@@ -73,7 +64,7 @@ export function MaterialRequisitionDetailScreen(): React.JSX.Element {
       <TouchableRipple onPress={() => navigation.goBack()} style={styles.backBtn} borderless testID="material-req-detail-back">
         <MaterialCommunityIcons name="arrow-left" size={24} color="#fff" />
       </TouchableRipple>
-      <Text style={styles.headerTitle}>需求单详情</Text>
+      <Text style={styles.headerTitle}>{t('materialRequisitionDetail.title')}</Text>
       <View style={{ width: 44 }} />
     </View>
   );
@@ -84,7 +75,7 @@ export function MaterialRequisitionDetailScreen(): React.JSX.Element {
         {Header}
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={PRIMARY} />
-          <Text style={styles.loadingText}>加载详情...</Text>
+          <Text style={styles.loadingText}>{t('materialRequisitionDetail.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -96,9 +87,9 @@ export function MaterialRequisitionDetailScreen(): React.JSX.Element {
         {Header}
         <View style={styles.centered}>
           <MaterialCommunityIcons name="wifi-off" size={48} color="#ccc" />
-          <Text style={styles.emptyText}>{loadError ?? '未找到该需求单'}</Text>
+          <Text style={styles.emptyText}>{loadError ?? t('materialRequisitionDetail.notFound')}</Text>
           <NeoButton variant="primary" onPress={load} style={{ marginTop: 16 }} testID="material-req-detail-retry">
-            重试
+            {t('common.retry')}
           </NeoButton>
         </View>
       </SafeAreaView>
@@ -122,44 +113,44 @@ export function MaterialRequisitionDetailScreen(): React.JSX.Element {
             <Text style={styles.summaryTitle}>{requisition.productName ?? requisition.requisitionNo}</Text>
             <View style={[styles.statusBadge, { backgroundColor: `${statusColor}1A` }]}>
               <Text style={[styles.statusText, { color: statusColor }]}>
-                {STATUS_LABEL[requisition.status] ?? requisition.status}
+                {t(`materialRequisitionDetail.status.${requisition.status}`, { defaultValue: requisition.status })}
               </Text>
             </View>
           </View>
-          <Text style={styles.summaryMeta}>需求单号：{requisition.requisitionNo}</Text>
+          <Text style={styles.summaryMeta}>{t('materialRequisitionDetail.requisitionNo', { no: requisition.requisitionNo })}</Text>
           {requisition.productionPlanNumber && (
-            <Text style={styles.summaryMeta}>生产计划：{requisition.productionPlanNumber}</Text>
+            <Text style={styles.summaryMeta}>{t('materialRequisitionDetail.productionPlan', { plan: requisition.productionPlanNumber })}</Text>
           )}
           {requisition.requiredDate && (
-            <Text style={styles.summaryMeta}>需求日期：{requisition.requiredDate}</Text>
+            <Text style={styles.summaryMeta}>{t('materialRequisitionDetail.requiredDate', { date: requisition.requiredDate })}</Text>
           )}
           {requisition.remarks && (
-            <Text style={styles.summaryMeta}>备注：{requisition.remarks}</Text>
+            <Text style={styles.summaryMeta}>{t('materialRequisitionDetail.remarks', { remarks: requisition.remarks })}</Text>
           )}
         </NeoCard>
 
         <NeoCard style={styles.itemsCard}>
-          <Text style={styles.itemsTitle}>物料明细（共 {items.length} 项）</Text>
-          {items.length === 0 && <Text style={styles.emptyText}>暂无明细数据</Text>}
+          <Text style={styles.itemsTitle}>{t('materialRequisitionDetail.itemsTitle', { count: items.length })}</Text>
+          {items.length === 0 && <Text style={styles.emptyText}>{t('materialRequisitionDetail.emptyItems')}</Text>}
           {items.map((it, idx) => (
             <View key={it.id}>
               {idx > 0 && <Divider style={{ marginVertical: 8 }} />}
               <Text style={styles.materialName}>{it.materialName ?? it.materialTypeId}</Text>
               <View style={styles.qtyRow}>
                 <View style={styles.qtyCell}>
-                  <Text style={styles.qtyLabel}>需求量</Text>
+                  <Text style={styles.qtyLabel}>{t('materialRequisitionDetail.requiredQty')}</Text>
                   <Text style={styles.qtyValue}>{it.requiredQty ?? '—'}</Text>
                 </View>
                 <View style={styles.qtyCell}>
-                  <Text style={styles.qtyLabel}>已备料</Text>
+                  <Text style={styles.qtyLabel}>{t('materialRequisitionDetail.pickedQty')}</Text>
                   <Text style={styles.qtyValue}>{it.pickedQty ?? '—'}</Text>
                 </View>
                 <View style={styles.qtyCell}>
-                  <Text style={styles.qtyLabel}>已签收</Text>
+                  <Text style={styles.qtyLabel}>{t('materialRequisitionDetail.issuedQty')}</Text>
                   <Text style={styles.qtyValue}>{it.issuedQty ?? '—'}</Text>
                 </View>
                 <View style={styles.qtyCell}>
-                  <Text style={styles.qtyLabel}>已消耗</Text>
+                  <Text style={styles.qtyLabel}>{t('materialRequisitionDetail.consumedQty')}</Text>
                   <Text style={styles.qtyValue}>{it.consumedQty ?? '—'}</Text>
                 </View>
               </View>
@@ -171,7 +162,7 @@ export function MaterialRequisitionDetailScreen(): React.JSX.Element {
           <View style={styles.noteRow}>
             <MaterialCommunityIcons name="information-outline" size={20} color={PRIMARY} />
             <Text style={styles.noteText}>
-              本页仅供查看。备料 / 调拨 / 签收 / 关单等操作请使用管理后台完成。
+              {t('materialRequisitionDetail.readOnlyNote')}
             </Text>
           </View>
         </NeoCard>

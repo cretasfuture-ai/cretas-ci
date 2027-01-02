@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Card, Chip, IconButton, Text, TouchableRipple } from 'react-native-paper';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { NeoButton, ScreenWrapper } from '../../components/ui';
 import { AppDialogHost } from '../../components/ui/AppDialog';
 import { yieldReportApi, WorkProcessTask, WorkProcessTaskStatus } from '../../services/api/yieldReportApi';
@@ -86,6 +87,7 @@ function uniqueTasks(tasks: WorkProcessTask[]): WorkProcessTask[] {
 }
 
 export default function OperatorAssignedProcessScreen() {
+  const { t } = useTranslation('processing');
   const navigation = useNavigation<NavigationProp>();
   const { getUserId } = useAuthStore();
   const currentUserId = getUserId();
@@ -105,7 +107,7 @@ export default function OperatorAssignedProcessScreen() {
           size: 100,
         });
         if (!res.success) {
-          throw new Error(res.message || '加载分配工序失败');
+          throw new Error(res.message || t('operatorAssignedProcess.loadTasksFailed'));
         }
         return res.data?.content ?? [];
       }),
@@ -115,7 +117,7 @@ export default function OperatorAssignedProcessScreen() {
       // 否则「指派配置没人填」就把操作员锁死在空列表上 (见 isTaskClaimableBy 注释)。
       .filter((task) => isTaskClaimableBy(task, assignedTo))
       .sort(compareAssignedTasks);
-  }, []);
+  }, [t]);
 
   /**
    * 遍历操作员有待报工序的每个批次, 判定该批次对我是"可报"还是"等待中", 构造完整条目列表.
@@ -135,7 +137,7 @@ export default function OperatorAssignedProcessScreen() {
       for (const batchRep of batchOrder) {
         const batchRes = await yieldReportApi.listWorkProcessTasks(batchRep.productionBatchId);
         if (!batchRes.success) {
-          throw new Error(batchRes.message || '加载批次工序链失败');
+          throw new Error(batchRes.message || t('operatorAssignedProcess.loadChainFailed'));
         }
         const batchTasks = [...(batchRes.data ?? [])].sort(
           (a, b) => a.processOrder - b.processOrder || a.id - b.id,
@@ -172,7 +174,7 @@ export default function OperatorAssignedProcessScreen() {
       out.sort((a, b) => (a.reportable === b.reportable ? 0 : a.reportable ? -1 : 1));
       return out;
     },
-    [],
+    [t],
   );
 
   const loadAssignedTask = useCallback(async () => {
@@ -181,7 +183,7 @@ export default function OperatorAssignedProcessScreen() {
     setEntries([]);
     try {
       if (currentUserId == null) {
-        setError('无法识别当前账号，请退出后重新登录');
+        setError(t('operatorAssignedProcess.noUserError'));
         return;
       }
       const tasks = await loadExactAssignedTasks(currentUserId);
@@ -200,11 +202,11 @@ export default function OperatorAssignedProcessScreen() {
       }
       setEntries(batchEntries);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载当前工序失败，请稍后重试');
+      setError(err instanceof Error ? err.message : t('operatorAssignedProcess.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [currentUserId, buildBatchEntries, loadExactAssignedTasks, navigation]);
+  }, [currentUserId, buildBatchEntries, loadExactAssignedTasks, navigation, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -292,8 +294,8 @@ export default function OperatorAssignedProcessScreen() {
 
   const message = useMemo(() => {
     if (error) return error;
-    return '当前没有分配给你的工序，请联系管理员分配。';
-  }, [error]);
+    return t('operatorAssignedProcess.emptyMessage');
+  }, [error, t]);
 
   const hasEntries = entries.length > 0;
   const reportableCount = useMemo(() => entries.filter((e) => e.reportable).length, [entries]);
@@ -303,7 +305,7 @@ export default function OperatorAssignedProcessScreen() {
       <AppDialogHost />
       <Appbar.Header elevated style={{ backgroundColor: theme.colors.surface }}>
         <Appbar.Content
-          title={hasEntries ? '我的工序任务' : '当前工序'}
+          title={hasEntries ? t('operatorAssignedProcess.titleWithEntries') : t('operatorAssignedProcess.titleEmpty')}
           titleStyle={{ fontWeight: '600' }}
         />
         <Appbar.Action testID="operator-assigned-refresh" icon="refresh" onPress={loadAssignedTask} />
@@ -312,14 +314,14 @@ export default function OperatorAssignedProcessScreen() {
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" />
-          <Text style={styles.primaryText}>正在打开你的工序...</Text>
+          <Text style={styles.primaryText}>{t('operatorAssignedProcess.loading')}</Text>
         </View>
       ) : hasEntries ? (
         <ScrollView testID="operator-batch-selector" contentContainerStyle={styles.listContainer}>
           <Text style={styles.selectorHint}>
             {reportableCount > 0
-              ? `你有 ${reportableCount} 道可以报工，点击进入；其余在等上一道完成。`
-              : '你的工序都在等上一道完成，完成后这里会变成可报工（可下拉刷新）。'}
+              ? t('operatorAssignedProcess.hintReportable', { count: reportableCount })
+              : t('operatorAssignedProcess.hintWaiting')}
           </Text>
           {entries.map((entry) => {
             const tappable = entry.reportable && !!entry.currentReportableTask;
@@ -329,16 +331,16 @@ export default function OperatorAssignedProcessScreen() {
               <Card.Content style={styles.cardContent}>
                 <View style={styles.cardHeaderRow}>
                   <Text style={styles.productName} numberOfLines={1}>
-                    {entry.productTypeName ?? '未命名产品'}
+                    {entry.productTypeName ?? t('operatorAssignedProcess.unnamedProduct')}
                   </Text>
                   <View style={styles.chipRow}>
                     {tappable ? (
                       <Chip compact style={styles.okChip} textStyle={styles.okChipText}>
-                        可报工 ▶
+                        {t('operatorAssignedProcess.statusReportable')}
                       </Chip>
                     ) : (
                       <Chip compact style={styles.waitChip} textStyle={styles.waitChipText}>
-                        等待中
+                        {t('operatorAssignedProcess.statusWaiting')}
                       </Chip>
                     )}
                     {/* N1b: 缺料 badge — 仅显示，不阻断开工 (fool-proof Rule 5) */}
@@ -355,29 +357,35 @@ export default function OperatorAssignedProcessScreen() {
                           style={styles.shortageChip}
                           textStyle={styles.shortageChipText}
                         >
-                          ⚠ 缺料
+                          {t('operatorAssignedProcess.shortageChip')}
                         </Chip>
                       </TouchableRipple>
                     ) : null}
                   </View>
                 </View>
                 <Text style={styles.batchNo} numberOfLines={1}>
-                  批次号：{entry.batchNumber ?? `#${entry.batchId}`}
+                  {t('operatorAssignedProcess.batchNumber', { batch: entry.batchNumber ?? `#${entry.batchId}` })}
                 </Text>
                 {tappable ? (
                   <Text style={styles.currentProcess} numberOfLines={1}>
-                    现在可报：第 {entry.currentReportableTask!.processOrder} 道
+                    {t('operatorAssignedProcess.currentProcess', { order: entry.currentReportableTask!.processOrder })}
                     {entry.currentReportableTask!.processName ? ` · ${entry.currentReportableTask!.processName}` : ''}
                   </Text>
                 ) : (
                   <Text style={styles.waitProcess} numberOfLines={3}>
-                    我的工序：第 {entry.myNextProcessOrder} 道
+                    {t('operatorAssignedProcess.myProcess', { order: entry.myNextProcessOrder })}
                     {entry.myNextProcessName ? ` · ${entry.myNextProcessName}` : ''}
-                    {'\n'}⏳ 在等第 {entry.blockingProcessOrder} 道
-                    {entry.blockingProcessName ? ` · ${entry.blockingProcessName}` : ''} 完成
-                    {'\n'}负责人：{entry.blockingAssignedToName ?? '未分配'}
+                    {'\n'}
+                    {t('operatorAssignedProcess.waitingFor', {
+                      order: entry.blockingProcessOrder,
+                      name: entry.blockingProcessName ? ` · ${entry.blockingProcessName}` : '',
+                    })}
+                    {'\n'}
+                    {t('operatorAssignedProcess.assignee', {
+                      name: entry.blockingAssignedToName ?? t('operatorAssignedProcess.unassigned'),
+                    })}
                     {entry.blockingStatus
-                      ? ` · ${entry.blockingStatus === 'IN_PROGRESS' ? '进行中' : '未开始'}`
+                      ? ` · ${entry.blockingStatus === 'IN_PROGRESS' ? t('operatorAssignedProcess.blockingInProgress') : t('operatorAssignedProcess.blockingNotStarted')}`
                       : ''}
                   </Text>
                 )}
@@ -389,7 +397,7 @@ export default function OperatorAssignedProcessScreen() {
                     style={styles.shortageRow}
                   >
                     <Text style={styles.shortageRowText}>
-                      ⚠ {shortfallCount} 种原料库存不足，点击查看缺口明细 →
+                      {t('operatorAssignedProcess.shortageRow', { count: shortfallCount })}
                     </Text>
                   </TouchableRipple>
                 ) : null}
@@ -426,7 +434,7 @@ export default function OperatorAssignedProcessScreen() {
           <IconButton icon={error ? 'alert-circle-outline' : 'clipboard-clock-outline'} size={52} />
           <Text style={styles.primaryText}>{message}</Text>
           <NeoButton testID="operator-assigned-retry" onPress={loadAssignedTask} style={styles.button}>
-            刷新
+            {t('operatorAssignedProcess.refresh')}
           </NeoButton>
         </View>
       )}

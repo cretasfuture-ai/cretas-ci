@@ -14,7 +14,8 @@
     "submit": "Inviare",
     "create": "Creare",
     "update": "Aggiornare",
-    "close": "Chiudere"
+    "close": "Chiudere",
+    "hint": "Avviso"
   },
   "batchStatus": {
     "planned": "Programmato",
@@ -55,7 +56,11 @@
       "materialRequisitions": "Richieste di prelievo",
       "teamReport": "Registrazione della produzione della squadra",
       "visionVerify": "Verificare con foto",
-      "sourceIndividual": "Individui di origine"
+      "sourceIndividual": "Individui di origine",
+      "outputReport": "Report quantità prodotta",
+      "hoursReport": "Report ore",
+      "scanCheckin": "Registrazione con scansione",
+      "processTasks": "Attività fase di produzione"
     },
     "aiAnalysis": {
       "title": "Analisi AI",
@@ -891,6 +896,10 @@
     "messages": {
       "failed": "Non riuscito",
       "retry": "Riprovare"
+    },
+    "values": {
+      "weightPerBox": "{{value}} kg/scatola",
+      "boxCount": "{{count}} scatole"
     }
   },
   "batchComparison": {
@@ -1076,7 +1085,8 @@
     "messages": {
       "loadFailed": "Impossibile caricare il registro dei consumi",
       "retryMessage": "Impossibile caricare il registro dei consumi. Riprovare più tardi."
-    }
+    },
+    "defaultMaterialType": "Materia prima"
   },
   "aiReports": {
     "title": "Report di analisi AI",
@@ -1591,5 +1601,237 @@
     "dateConfirm": "Conferma",
     "dateStart": "Data inizio",
     "dateEnd": "Data fine"
+  },
+  "materialBatchSuccess": {
+    "title": "Carico completato",
+    "subtitle": "La materia prima è stata caricata in magazzino",
+    "summaryTitle": "Riepilogo carico",
+    "batchNumber": "N. lotto",
+    "materialName": "Nome materiale",
+    "quantity": "Quantità",
+    "supplier": "Fornitore",
+    "continueReceipt": "Continua carico",
+    "viewDetails": "Vedi dettagli"
+  },
+  "alertDashboard": {
+    "acknowledgedTitle": "Confermato",
+    "acknowledgedMessage": "L'avviso è stato contrassegnato come confermato",
+    "operationFailed": "Operazione non riuscita",
+    "status": {
+      "ACTIVE": "In attesa",
+      "ACKNOWLEDGED": "Confermato",
+      "RESOLVED": "Risolto",
+      "VERIFIED": "Verificato"
+    },
+    "summary": {
+      "critical": "Critico",
+      "warning": "Avviso",
+      "active": "In attesa",
+      "resolvedToday": "Risolti oggi"
+    },
+    "currentValue": "Attuale: {{value}}",
+    "acknowledge": "Conferma",
+    "empty": "Nessun avviso"
+  },
+  "yieldBatchSelect": {
+    "title": "Seleziona lotto per registrazione della produzione",
+    "scanButton": "Scansiona lotto",
+    "loading": "Caricamento lotti in corso...",
+    "loadFailedTitle": "Caricamento non riuscito",
+    "loadFailedMessage": "Impossibile caricare i lotti",
+    "notFoundTitle": "Lotto non trovato",
+    "notFoundMessage": "Verificare che il codice a barre sia corretto",
+    "queryFailedTitle": "Ricerca non riuscita",
+    "queryFailedMessage": "Ricerca tramite codice a barre non riuscita",
+    "emptyTitle": "Nessun lotto in corso",
+    "emptyDescription": "Solo i lotti in produzione consentono la registrazione della produzione per fase. Avviare la produzione o contattare il supervisore.",
+    "refresh": "Aggiorna",
+    "batchMeta": "Pianificato {{target}} · Stato {{status}}"
+  },
+  "shortageAlertDetail": {
+    "title": "Dettaglio carenza materiali",
+    "batchLabel": "Lotto {{batchNumber}}",
+    "batchIdLabel": "Lotto #{{batchId}}",
+    "unnamedProduct": "Prodotto senza nome",
+    "subtitle": "{{product}} · {{batch}}",
+    "banner": "Le seguenti materie prime sono in esaurimento a titolo informativo. L'operatore può comunque avviare il lavoro; contattare il magazziniere per preparare i materiali.",
+    "loading": "Verifica carenze materiali...",
+    "loadFailed": "Impossibile caricare i dati di carenza. Riprovare più tardi.",
+    "noShortage": "Scorte sufficienti, nessuna carenza!",
+    "noDetails": "Nessun dettaglio di carenza disponibile.",
+    "summaryPrefix": "Totale: ",
+    "summarySuffix": " materie prime carenti",
+    "summaryPlanned": " (pianificato {{quantity}}{{unit}})",
+    "required": "Richiesto",
+    "available": "In magazzino",
+    "shortfall": "Mancante"
+  },
+  "processRunOverview": {
+    "headerTitle": "Ordine di produzione",
+    "title": "Panoramica ordine di produzione",
+    "errorTitle": "Errore",
+    "loadFailed": "Impossibile caricare i dettagli dell'ordine di produzione",
+    "overallProgress": "Avanzamento complessivo",
+    "totalTasks": "Fasi totali",
+    "completedTasks": "Completate",
+    "progress": "Avanzamento",
+    "taskList": "Elenco fasi di produzione",
+    "unset": "Non impostato",
+    "status": {
+      "PENDING": "In attesa",
+      "IN_PROGRESS": "In corso",
+      "COMPLETED": "Completata",
+      "CLOSED": "Chiusa",
+      "SUPPLEMENTING": "Integrazione"
+    }
+  },
+  "processTaskHistory": {
+    "title": "Storico fasi di produzione",
+    "loadFailed": "Impossibile caricare lo storico",
+    "unset": "Non impostato",
+    "empty": "Nessun record storico",
+    "filters": {
+      "all": "Tutte",
+      "completed": "Completate",
+      "closed": "Chiuse"
+    },
+    "labels": {
+      "planned": "Pianificato",
+      "completed": "Completato",
+      "progress": "Avanzamento"
+    },
+    "status": {
+      "PENDING": "In attesa",
+      "IN_PROGRESS": "In corso",
+      "COMPLETED": "Completata",
+      "CLOSED": "Chiusa",
+      "SUPPLEMENTING": "Integrazione"
+    }
+  },
+  "materialRequisitionList": {
+    "title": "Richieste materiali",
+    "loadFailed": "Impossibile caricare le richieste materiali. Verificare la rete e riprovare.",
+    "loading": "Caricamento richieste materiali...",
+    "noticeTitle": "Solo visualizzazione",
+    "noticeBody": "Creazione, prelievo, trasferimento, consegna e chiusura non sono ancora disponibili su mobile. Utilizzare il portale di gestione.",
+    "emptyTitle": "Nessuna richiesta materiali",
+    "emptySubtitle": "Le richieste generate dai piani di produzione appariranno qui",
+    "planSuffix": " · Piano {{planNumber}}",
+    "requiredDate": "Data richiesta: {{date}}",
+    "status": {
+      "DRAFT": "Bozza",
+      "PENDING": "In attesa prelievo",
+      "PICKING": "In prelievo",
+      "TRANSFERRED": "Trasferita",
+      "ISSUED": "Consegnata",
+      "IN_USE": "In produzione",
+      "CLOSED": "Chiusa",
+      "CANCELLED": "Annullata"
+    }
+  },
+  "operatorAssignedProcess": {
+    "titleWithEntries": "Le mie fasi di produzione",
+    "titleEmpty": "Fase di produzione attuale",
+    "loading": "Apertura della fase di produzione...",
+    "loadTasksFailed": "Impossibile caricare le fasi di produzione assegnate",
+    "loadChainFailed": "Impossibile caricare la catena di fasi di produzione del lotto",
+    "loadFailed": "Impossibile caricare la fase di produzione attuale. Riprovare più tardi.",
+    "noUserError": "Impossibile identificare l'account attuale. Uscire e accedere nuovamente.",
+    "emptyMessage": "Nessuna fase di produzione è attualmente assegnata a te. Contattare un amministratore.",
+    "refresh": "Aggiorna",
+    "hintReportable": "{{count}} fasi pronte per la registrazione della produzione: tocca per aprire. Le altre attendono la fase precedente.",
+    "hintWaiting": "Le tue fasi di produzione attendono il completamento della fase precedente. Trascina verso il basso per aggiornare.",
+    "unnamedProduct": "Prodotto senza nome",
+    "statusReportable": "Registrabile ▶",
+    "statusWaiting": "In attesa",
+    "shortageChip": "⚠ Carenza",
+    "batchNumber": "N. lotto: {{batch}}",
+    "currentProcess": "Pronta ora: fase {{order}}",
+    "myProcess": "La mia fase: fase {{order}}",
+    "waitingFor": "⏳ In attesa del completamento della fase {{order}}{{name}}",
+    "assignee": "Responsabile: {{name}}",
+    "unassigned": "Non assegnato",
+    "blockingInProgress": "In corso",
+    "blockingNotStarted": "Non avviata",
+    "shortageRow": "⚠ {{count}} materie prime in esaurimento: tocca per vedere i dettagli →"
+  },
+  "draftReports": {
+    "title": "Bozze da sincronizzare",
+    "clearAll": "Svuota",
+    "restoreTitle": "Ripristina bozza",
+    "restoreMessage": "Si aprirà la schermata di registrazione della produzione della squadra. Alcuni dati devono essere inseriti manualmente.",
+    "go": "Apri",
+    "deleteTitle": "Elimina bozza",
+    "deleteMessage": "Eliminare la bozza del lotto {{batch}}?",
+    "clearAllTitle": "Svuota tutte le bozze",
+    "clearAllMessage": "Eliminare tutte le {{count}} bozze?",
+    "unlinkedBatch": "Lotto non collegato",
+    "types": {
+      "HOURS": "Report ore",
+      "TEAM_BATCH": "Report squadra",
+      "PROGRESS": "Report avanzamento"
+    },
+    "output": "Quantità prodotta",
+    "good": "Conformi",
+    "defect": "Difetti",
+    "restoreEdit": "Riprendi modifica",
+    "emptyTitle": "Nessuna bozza salvata",
+    "emptySubtitle": "Tocca 'Salva bozza' nella schermata di registrazione della produzione per salvare il lavoro incompleto"
+  },
+  "alertDetail": {
+    "notFound": "Avviso non trovato",
+    "successTitle": "Operazione riuscita",
+    "acknowledgedMessage": "Avviso confermato",
+    "resolvedMessage": "Avviso risolto",
+    "operationFailed": "Operazione non riuscita",
+    "metricsTitle": "Dettagli metrica",
+    "metric": "Metrica",
+    "currentValue": "Valore attuale",
+    "baselineValue": "Valore di riferimento",
+    "deviation": "Scostamento",
+    "productLabel": "Prodotto:",
+    "descriptionLabel": "Descrizione:",
+    "aiAnalysisTitle": "Analisi AI delle cause principali",
+    "timelineTitle": "Cronologia stato",
+    "timeline": {
+      "created": "Avviso creato",
+      "acknowledged": "Confermato",
+      "resolved": "Risolto",
+      "autoVerified": "Verificato automaticamente",
+      "manualVerified": "Verificato manualmente"
+    },
+    "resolutionNotesTitle": "Note di risoluzione",
+    "actionsTitle": "Azioni",
+    "acknowledgeButton": "Conferma avviso",
+    "resolveNotesLabel": "Note di risoluzione:",
+    "resolvePlaceholder": "Inserire le misure di risoluzione...",
+    "markResolved": "Segna come risolto"
+  },
+  "materialRequisitionDetail": {
+    "title": "Dettaglio richiesta materiali",
+    "loading": "Caricamento dettagli...",
+    "loadFailed": "Impossibile caricare i dettagli della richiesta. Verificare la rete e riprovare.",
+    "notFound": "Richiesta non trovata",
+    "requisitionNo": "N. richiesta: {{no}}",
+    "productionPlan": "Piano di produzione: {{plan}}",
+    "requiredDate": "Data richiesta: {{date}}",
+    "remarks": "Note: {{remarks}}",
+    "itemsTitle": "Voci materiali ({{count}} totali)",
+    "emptyItems": "Nessun dettaglio disponibile",
+    "requiredQty": "Richiesto",
+    "pickedQty": "Prelevato",
+    "issuedQty": "Consegnato",
+    "consumedQty": "Consumato",
+    "readOnlyNote": "Questa pagina è di sola visualizzazione. Prelievo, trasferimento, consegna e chiusura devono essere completati nel portale di gestione.",
+    "status": {
+      "DRAFT": "Bozza",
+      "PENDING": "In attesa prelievo",
+      "PICKING": "In prelievo",
+      "TRANSFERRED": "Trasferita",
+      "ISSUED": "Consegnata",
+      "IN_USE": "In produzione",
+      "CLOSED": "Chiusa",
+      "CANCELLED": "Annullata"
+    }
   }
 }

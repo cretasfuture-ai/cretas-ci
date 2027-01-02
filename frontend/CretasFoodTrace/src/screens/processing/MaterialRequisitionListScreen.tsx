@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { ProcessingStackParamList } from '../../types/navigation';
 import { NeoButton } from '../../components/ui/NeoButton';
 import { NeoCard } from '../../components/ui/NeoCard';
@@ -35,18 +36,19 @@ const AMBER = '#FA8C16';
 const GREY = '#8C8C8C';
 const RED = '#FF4D4F';
 
-const STATUS_META: Record<MaterialRequisitionStatus, { label: string; color: string; bg: string }> = {
-  DRAFT: { label: '草稿', color: GREY, bg: '#f5f5f5' },
-  PENDING: { label: '待备料', color: PRIMARY, bg: '#E6F7FF' },
-  PICKING: { label: '备料中', color: PRIMARY, bg: '#E6F7FF' },
-  TRANSFERRED: { label: '已调拨', color: AMBER, bg: '#FFF7E6' },
-  ISSUED: { label: '已签收', color: AMBER, bg: '#FFF7E6' },
-  IN_USE: { label: '生产中', color: AMBER, bg: '#FFF7E6' },
-  CLOSED: { label: '已关单', color: GREEN, bg: '#F6FFED' },
-  CANCELLED: { label: '已取消', color: RED, bg: '#FFF1F0' },
+const STATUS_STYLE: Record<MaterialRequisitionStatus, { color: string; bg: string }> = {
+  DRAFT: { color: GREY, bg: '#f5f5f5' },
+  PENDING: { color: PRIMARY, bg: '#E6F7FF' },
+  PICKING: { color: PRIMARY, bg: '#E6F7FF' },
+  TRANSFERRED: { color: AMBER, bg: '#FFF7E6' },
+  ISSUED: { color: AMBER, bg: '#FFF7E6' },
+  IN_USE: { color: AMBER, bg: '#FFF7E6' },
+  CLOSED: { color: GREEN, bg: '#F6FFED' },
+  CANCELLED: { color: RED, bg: '#FFF1F0' },
 };
 
 export function MaterialRequisitionListScreen(): React.JSX.Element {
+  const { t } = useTranslation('processing');
   const navigation = useNavigation<NavProp>();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -61,12 +63,12 @@ export function MaterialRequisitionListScreen(): React.JSX.Element {
       setList(res.data?.content ?? []);
     } catch (err) {
       const e = err as { response?: { data?: { message?: string } } };
-      setLoadError(e.response?.data?.message ?? '加载领料单失败，请检查网络后重试');
+      setLoadError(e.response?.data?.message ?? t('materialRequisitionList.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -79,7 +81,7 @@ export function MaterialRequisitionListScreen(): React.JSX.Element {
       <TouchableRipple onPress={() => navigation.goBack()} style={styles.backBtn} borderless testID="material-req-list-back">
         <MaterialCommunityIcons name="arrow-left" size={24} color="#fff" />
       </TouchableRipple>
-      <Text style={styles.headerTitle}>领料单</Text>
+      <Text style={styles.headerTitle}>{t('materialRequisitionList.title')}</Text>
       <View style={{ width: 44 }} />
     </View>
   );
@@ -88,10 +90,10 @@ export function MaterialRequisitionListScreen(): React.JSX.Element {
     <NeoCard style={styles.noticeCard}>
       <View style={styles.noticeRow}>
         <MaterialCommunityIcons name="information-outline" size={20} color={PRIMARY} />
-        <Text style={styles.noticeTitle}>当前仅支持查看</Text>
+        <Text style={styles.noticeTitle}>{t('materialRequisitionList.noticeTitle')}</Text>
       </View>
       <Text style={styles.noticeText}>
-        生成需求单、备料、调拨、签收、关单等操作暂未在手机端上线，请使用管理后台完成。
+        {t('materialRequisitionList.noticeBody')}
       </Text>
     </NeoCard>
   );
@@ -102,7 +104,7 @@ export function MaterialRequisitionListScreen(): React.JSX.Element {
         {Header}
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={PRIMARY} />
-          <Text style={styles.loadingText}>加载领料单...</Text>
+          <Text style={styles.loadingText}>{t('materialRequisitionList.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -116,7 +118,7 @@ export function MaterialRequisitionListScreen(): React.JSX.Element {
           <MaterialCommunityIcons name="wifi-off" size={48} color="#ccc" />
           <Text style={styles.emptyText}>{loadError}</Text>
           <NeoButton variant="primary" onPress={() => load()} style={{ marginTop: 16 }} testID="material-req-list-retry">
-            重试
+            {t('common.retry')}
           </NeoButton>
         </View>
       </SafeAreaView>
@@ -136,12 +138,13 @@ export function MaterialRequisitionListScreen(): React.JSX.Element {
         ListEmptyComponent={
           <View style={styles.centered}>
             <MaterialCommunityIcons name="clipboard-list-outline" size={64} color="#ccc" />
-            <Text style={styles.emptyText}>暂无领料单</Text>
-            <Text style={styles.emptySubText}>生产计划生成需求单后，会显示在这里</Text>
+            <Text style={styles.emptyText}>{t('materialRequisitionList.emptyTitle')}</Text>
+            <Text style={styles.emptySubText}>{t('materialRequisitionList.emptySubtitle')}</Text>
           </View>
         }
         renderItem={({ item }) => {
-          const meta = STATUS_META[item.status] ?? { label: item.status, color: GREY, bg: '#f5f5f5' };
+          const metaStyle = STATUS_STYLE[item.status] ?? { color: GREY, bg: '#f5f5f5' };
+          const metaLabel = t(`materialRequisitionList.status.${item.status}`, { defaultValue: item.status });
           return (
             <NeoCard
               style={styles.itemCard}
@@ -153,14 +156,14 @@ export function MaterialRequisitionListScreen(): React.JSX.Element {
                   <Text style={styles.itemName}>{item.productName ?? item.requisitionNo}</Text>
                   <Text style={styles.itemMeta}>
                     {item.requisitionNo}
-                    {item.productionPlanNumber ? ` · 计划 ${item.productionPlanNumber}` : ''}
+                    {item.productionPlanNumber ? t('materialRequisitionList.planSuffix', { planNumber: item.productionPlanNumber }) : ''}
                   </Text>
                   {item.requiredDate && (
-                    <Text style={styles.itemMeta}>需求日期：{item.requiredDate}</Text>
+                    <Text style={styles.itemMeta}>{t('materialRequisitionList.requiredDate', { date: item.requiredDate })}</Text>
                   )}
                 </View>
-                <View style={[styles.statusBadge, { backgroundColor: meta.bg }]}>
-                  <Text style={[styles.statusText, { color: meta.color }]}>{meta.label}</Text>
+                <View style={[styles.statusBadge, { backgroundColor: metaStyle.bg }]}>
+                  <Text style={[styles.statusText, { color: metaStyle.color }]}>{metaLabel}</Text>
                 </View>
               </View>
             </NeoCard>

@@ -3,6 +3,7 @@ import { appAlert } from '../../components/ui/AppDialog';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet, TextInput, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/authStore';
 import { apiClient } from '../../services/api/apiClient';
 
@@ -30,6 +31,7 @@ interface AlertDetailData {
 }
 
 const AlertDetailScreen: React.FC = () => {
+  const { t } = useTranslation('processing');
   const route = useRoute<any>();
   const navigation = useNavigation();
   const { user } = useAuthStore();
@@ -64,9 +66,9 @@ const AlertDetailScreen: React.FC = () => {
       await apiClient.put(`/api/mobile/${factoryId}/alerts/${alertData.id}/acknowledge`, null, {
         params: { userId },
       });
-      appAlert('成功', '告警已确认');
+      appAlert(t('alertDetail.successTitle'), t('alertDetail.acknowledgedMessage'));
       loadAlert();
-    } catch { appAlert('操作失败'); }
+    } catch { appAlert(t('alertDetail.operationFailed')); }
     finally { setSubmitting(false); }
   };
 
@@ -78,9 +80,9 @@ const AlertDetailScreen: React.FC = () => {
         { resolutionNotes: resolveNotes },
         { params: { userId } }
       );
-      appAlert('成功', '告警已解决');
+      appAlert(t('alertDetail.successTitle'), t('alertDetail.resolvedMessage'));
       loadAlert();
-    } catch { appAlert('操作失败'); }
+    } catch { appAlert(t('alertDetail.operationFailed')); }
     finally { setSubmitting(false); }
   };
 
@@ -91,13 +93,13 @@ const AlertDetailScreen: React.FC = () => {
   };
 
   if (loading) return <View style={styles.center}><ActivityIndicator size="large" color="#4F46E5" /></View>;
-  if (!alertData) return <View style={styles.center}><Text>告警不存在</Text></View>;
+  if (!alertData) return <View style={styles.center}><Text>{t('alertDetail.notFound')}</Text></View>;
 
   const timelineItems = [
-    { label: '创建告警', time: alertData.createdAt, color: '#EF4444' },
-    ...(alertData.acknowledgedAt ? [{ label: '已确认', time: alertData.acknowledgedAt, color: '#F59E0B' }] : []),
-    ...(alertData.resolvedAt ? [{ label: '已解决', time: alertData.resolvedAt, color: '#10B981' }] : []),
-    ...(alertData.verifiedAt ? [{ label: alertData.autoVerified ? '自动验证' : '人工验证', time: alertData.verifiedAt, color: '#3B82F6' }] : []),
+    { label: t('alertDetail.timeline.created'), time: alertData.createdAt, color: '#EF4444' },
+    ...(alertData.acknowledgedAt ? [{ label: t('alertDetail.timeline.acknowledged'), time: alertData.acknowledgedAt, color: '#F59E0B' }] : []),
+    ...(alertData.resolvedAt ? [{ label: t('alertDetail.timeline.resolved'), time: alertData.resolvedAt, color: '#10B981' }] : []),
+    ...(alertData.verifiedAt ? [{ label: alertData.autoVerified ? t('alertDetail.timeline.autoVerified') : t('alertDetail.timeline.manualVerified'), time: alertData.verifiedAt, color: '#3B82F6' }] : []),
   ];
 
   return (
@@ -112,14 +114,14 @@ const AlertDetailScreen: React.FC = () => {
 
         {/* Metrics */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>指标详情</Text>
+          <Text style={styles.cardTitle}>{t('alertDetail.metricsTitle')}</Text>
           <View style={styles.metricRow}>
             <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>指标</Text>
+              <Text style={styles.metricLabel}>{t('alertDetail.metric')}</Text>
               <Text style={styles.metricValue}>{alertData.metricName}</Text>
             </View>
             <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>当前值</Text>
+              <Text style={styles.metricLabel}>{t('alertDetail.currentValue')}</Text>
               <Text style={[styles.metricValue, { color: '#EF4444' }]}>
                 {alertData.currentValue != null ? alertData.currentValue.toFixed(1) : '-'}
               </Text>
@@ -127,13 +129,13 @@ const AlertDetailScreen: React.FC = () => {
           </View>
           <View style={styles.metricRow}>
             <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>基线值</Text>
+              <Text style={styles.metricLabel}>{t('alertDetail.baselineValue')}</Text>
               <Text style={styles.metricValue}>
                 {alertData.baselineValue != null ? alertData.baselineValue.toFixed(1) : '-'}
               </Text>
             </View>
             <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>偏差</Text>
+              <Text style={styles.metricLabel}>{t('alertDetail.deviation')}</Text>
               <Text style={[styles.metricValue, { color: '#EF4444' }]}>
                 {alertData.deviationPercent != null ? alertData.deviationPercent.toFixed(1) + '%' : '-'}
               </Text>
@@ -141,12 +143,12 @@ const AlertDetailScreen: React.FC = () => {
           </View>
           {alertData.productName && (
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>产品:</Text>
+              <Text style={styles.infoLabel}>{t('alertDetail.productLabel')}</Text>
               <Text>{alertData.productName}</Text>
             </View>
           )}
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>描述:</Text>
+            <Text style={styles.infoLabel}>{t('alertDetail.descriptionLabel')}</Text>
             <Text style={styles.descText}>{alertData.description}</Text>
           </View>
         </View>
@@ -154,14 +156,14 @@ const AlertDetailScreen: React.FC = () => {
         {/* AI Analysis */}
         {alertData.aiAnalysis && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>AI 根因分析</Text>
+            <Text style={styles.cardTitle}>{t('alertDetail.aiAnalysisTitle')}</Text>
             <Text style={styles.aiText}>{alertData.aiAnalysis}</Text>
           </View>
         )}
 
         {/* Timeline */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>状态时间线</Text>
+          <Text style={styles.cardTitle}>{t('alertDetail.timelineTitle')}</Text>
           {timelineItems.map((item, idx) => (
             <View key={idx} style={styles.timelineItem}>
               <View style={[styles.dot, { backgroundColor: item.color }]} />
@@ -177,7 +179,7 @@ const AlertDetailScreen: React.FC = () => {
         {/* Resolution Notes */}
         {alertData.resolutionNotes && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>解决说明</Text>
+            <Text style={styles.cardTitle}>{t('alertDetail.resolutionNotesTitle')}</Text>
             <Text>{alertData.resolutionNotes}</Text>
           </View>
         )}
@@ -185,23 +187,23 @@ const AlertDetailScreen: React.FC = () => {
         {/* Actions */}
         {(alertData.status === 'ACTIVE' || alertData.status === 'ACKNOWLEDGED') && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>操作</Text>
+            <Text style={styles.cardTitle}>{t('alertDetail.actionsTitle')}</Text>
             {alertData.status === 'ACTIVE' && (
               <TouchableOpacity style={styles.ackButton} onPress={handleAcknowledge} disabled={submitting}>
-                <Text style={styles.buttonText}>确认告警</Text>
+                <Text style={styles.buttonText}>{t('alertDetail.acknowledgeButton')}</Text>
               </TouchableOpacity>
             )}
-            <Text style={styles.resolveLabel}>解决说明:</Text>
+            <Text style={styles.resolveLabel}>{t('alertDetail.resolveNotesLabel')}</Text>
             <TextInput
               style={styles.resolveInput}
               multiline numberOfLines={3}
-              placeholder="输入解决措施..."
+              placeholder={t('alertDetail.resolvePlaceholder')}
               value={resolveNotes}
               onChangeText={setResolveNotes}
             />
             <TouchableOpacity style={styles.resolveButton} onPress={handleResolve} disabled={submitting}>
               {submitting ? <ActivityIndicator color="#fff" /> :
-                <Text style={styles.buttonText}>标记为已解决</Text>}
+                <Text style={styles.buttonText}>{t('alertDetail.markResolved')}</Text>}
             </TouchableOpacity>
           </View>
         )}

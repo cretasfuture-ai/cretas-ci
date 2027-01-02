@@ -2,6 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl } from 'react-native';
 import { Text, Appbar, Card, Chip, SegmentedButtons, ActivityIndicator } from 'react-native-paper';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { ProcessingScreenProps } from '../../types/navigation';
 import { processTaskApiClient, ProcessTaskItem } from '../../services/api/processTaskApiClient';
 import { ScreenWrapper } from '../../components/ui';
@@ -9,17 +10,18 @@ import { theme } from '../../theme';
 
 type Props = ProcessingScreenProps<'ProcessTaskHistory'>;
 
-const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-  PENDING: { label: '待开始', color: '#909399' },
-  IN_PROGRESS: { label: '进行中', color: '#1890ff' },
-  COMPLETED: { label: '已完成', color: '#67c23a' },
-  CLOSED: { label: '已关闭', color: '#606266' },
-  SUPPLEMENTING: { label: '补报中', color: '#e6a23c' },
+const STATUS_COLORS: Record<string, string> = {
+  PENDING: '#909399',
+  IN_PROGRESS: '#1890ff',
+  COMPLETED: '#67c23a',
+  CLOSED: '#606266',
+  SUPPLEMENTING: '#e6a23c',
 };
 
 type FilterValue = 'ALL' | 'COMPLETED' | 'CLOSED';
 
 export default function ProcessTaskHistoryScreen() {
+  const { t } = useTranslation('processing');
   const navigation = useNavigation<Props['navigation']>();
   const [tasks, setTasks] = useState<ProcessTaskItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,12 +42,12 @@ export default function ProcessTaskHistoryScreen() {
       else if (Array.isArray(result?.data)) list = result.data;
       setTasks(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载历史记录失败');
+      setError(err instanceof Error ? err.message : t('processTaskHistory.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [filter]);
+  }, [filter, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -57,7 +59,8 @@ export default function ProcessTaskHistoryScreen() {
   const onRefresh = () => { setRefreshing(true); loadTasks(); };
 
   const renderItem = ({ item }: { item: ProcessTaskItem }) => {
-    const status = STATUS_CONFIG[item.status] || { label: item.status, color: '#909399' };
+    const statusColor = STATUS_COLORS[item.status] || '#909399';
+    const statusLabel = t(`processTaskHistory.status.${item.status}`, { defaultValue: item.status });
     // 登记「本轮故意不改」: plannedQuantity 可能为 null(未设计划量)。
     // 本轮只改工序任务列表那一屏, 这里维持按 0 算的原行为。同一缺陷, 待单独一轮。
     const progress = (item.plannedQuantity ?? 0) > 0
@@ -78,22 +81,22 @@ export default function ProcessTaskHistoryScreen() {
             </View>
             <Chip
               compact
-              style={{ backgroundColor: status.color + '20' }}
-              textStyle={{ color: status.color, fontSize: 11 }}
+              style={{ backgroundColor: statusColor + '20' }}
+              textStyle={{ color: statusColor, fontSize: 11 }}
             >
-              {status.label}
+              {statusLabel}
             </Chip>
           </View>
 
           <View style={styles.statsRow}>
             <Text style={styles.stat}>
-              计划 <Text style={styles.statValue}>{item.plannedQuantity ?? '未设置'}</Text>
+              {t('processTaskHistory.labels.planned')} <Text style={styles.statValue}>{item.plannedQuantity ?? t('processTaskHistory.unset')}</Text>
             </Text>
             <Text style={styles.stat}>
-              完成 <Text style={[styles.statValue, { color: '#67c23a' }]}>{item.completedQuantity}</Text>
+              {t('processTaskHistory.labels.completed')} <Text style={[styles.statValue, { color: '#67c23a' }]}>{item.completedQuantity}</Text>
             </Text>
             <Text style={styles.stat}>
-              进度 <Text style={[styles.statValue, { color: theme.colors.primary }]}>{progress.toFixed(0)}%</Text>
+              {t('processTaskHistory.labels.progress')} <Text style={[styles.statValue, { color: theme.colors.primary }]}>{progress.toFixed(0)}%</Text>
             </Text>
           </View>
 
@@ -109,7 +112,7 @@ export default function ProcessTaskHistoryScreen() {
     <ScreenWrapper testID="process-task-history" edges={['top']} backgroundColor={theme.colors.background}>
       <Appbar.Header elevated style={{ backgroundColor: theme.colors.surface }}>
         <Appbar.BackAction testID="task-history-back" onPress={() => navigation.goBack()} />
-        <Appbar.Content title="工序历史" titleStyle={{ fontWeight: '600' }} />
+        <Appbar.Content title={t('processTaskHistory.title')} titleStyle={{ fontWeight: '600' }} />
       </Appbar.Header>
 
       <View style={styles.filterRow}>
@@ -117,9 +120,9 @@ export default function ProcessTaskHistoryScreen() {
           value={filter}
           onValueChange={v => setFilter(v as FilterValue)}
           buttons={[
-            { value: 'ALL', label: '全部' },
-            { value: 'COMPLETED', label: '已完成' },
-            { value: 'CLOSED', label: '已关闭' },
+            { value: 'ALL', label: t('processTaskHistory.filters.all') },
+            { value: 'COMPLETED', label: t('processTaskHistory.filters.completed') },
+            { value: 'CLOSED', label: t('processTaskHistory.filters.closed') },
           ]}
           density="small"
         />
@@ -135,7 +138,7 @@ export default function ProcessTaskHistoryScreen() {
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           ListEmptyComponent={
-            <Text style={styles.empty}>{error || '暂无历史记录'}</Text>
+            <Text style={styles.empty}>{error || t('processTaskHistory.empty')}</Text>
           }
         />
       )}

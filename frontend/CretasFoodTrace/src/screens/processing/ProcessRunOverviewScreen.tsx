@@ -3,6 +3,7 @@ import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { appAlert } from '../../components/ui/AppDialog';
 import { Text, Appbar, Card, Chip, Divider, ActivityIndicator } from 'react-native-paper';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { ProcessingScreenProps } from '../../types/navigation';
 import { processTaskApiClient, RunOverview, ProcessTaskItem } from '../../services/api/processTaskApiClient';
 import { ScreenWrapper } from '../../components/ui';
@@ -10,15 +11,16 @@ import { theme } from '../../theme';
 
 type Props = ProcessingScreenProps<'ProcessRunOverview'>;
 
-const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-  PENDING: { label: '待开始', color: '#909399' },
-  IN_PROGRESS: { label: '进行中', color: '#1890ff' },
-  COMPLETED: { label: '已完成', color: '#67c23a' },
-  CLOSED: { label: '已关闭', color: '#606266' },
-  SUPPLEMENTING: { label: '补报中', color: '#e6a23c' },
+const STATUS_COLORS: Record<string, string> = {
+  PENDING: '#909399',
+  IN_PROGRESS: '#1890ff',
+  COMPLETED: '#67c23a',
+  CLOSED: '#606266',
+  SUPPLEMENTING: '#e6a23c',
 };
 
 export default function ProcessRunOverviewScreen() {
+  const { t } = useTranslation('processing');
   const navigation = useNavigation<Props['navigation']>();
   const route = useRoute<Props['route']>();
   const { productionRunId } = route.params;
@@ -32,12 +34,12 @@ export default function ProcessRunOverviewScreen() {
       const res = await processTaskApiClient.getRunOverview(productionRunId) as { data?: RunOverview };
       if (res?.data) setOverview(res.data);
     } catch {
-      appAlert('错误', '加载生产单信息失败');
+      appAlert(t('processRunOverview.errorTitle'), t('processRunOverview.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [productionRunId]);
+  }, [productionRunId, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -50,7 +52,7 @@ export default function ProcessRunOverviewScreen() {
   if (loading && !overview) {
     return (
       <ScreenWrapper edges={['top']} backgroundColor={theme.colors.background}>
-        <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title="生产单" /></Appbar.Header>
+        <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title={t('processRunOverview.headerTitle')} /></Appbar.Header>
         <ActivityIndicator style={{ flex: 1 }} size="large" />
       </ScreenWrapper>
     );
@@ -61,7 +63,7 @@ export default function ProcessRunOverviewScreen() {
       <Appbar.Header elevated style={{ backgroundColor: theme.colors.surface }}>
         <Appbar.BackAction testID="run-overview-back" onPress={() => navigation.goBack()} />
         <Appbar.Content
-          title="生产单总览"
+          title={t('processRunOverview.title')}
           subtitle={productionRunId}
           titleStyle={{ fontWeight: '600' }}
         />
@@ -77,21 +79,21 @@ export default function ProcessRunOverviewScreen() {
             {/* Overall Progress */}
             <Card testID="run-overview-header" style={styles.card}>
               <Card.Content>
-                <Text variant="titleMedium" style={styles.sectionTitle}>整体进度</Text>
+                <Text variant="titleMedium" style={styles.sectionTitle}>{t('processRunOverview.overallProgress')}</Text>
                 <View testID="run-overview-stats" style={styles.overviewGrid}>
                   <View style={styles.overviewItem}>
                     <Text testID="run-overview-total" style={styles.overviewValue}>{overview.totalTasks}</Text>
-                    <Text style={styles.overviewLabel}>总工序</Text>
+                    <Text style={styles.overviewLabel}>{t('processRunOverview.totalTasks')}</Text>
                   </View>
                   <View style={styles.overviewItem}>
                     <Text style={[styles.overviewValue, { color: '#67c23a' }]}>{overview.completedTasks}</Text>
-                    <Text style={styles.overviewLabel}>已完成</Text>
+                    <Text style={styles.overviewLabel}>{t('processRunOverview.completedTasks')}</Text>
                   </View>
                   <View style={styles.overviewItem}>
                     <Text style={[styles.overviewValue, { color: theme.colors.primary }]}>
                       {(overview.overallProgress > 1 ? overview.overallProgress : overview.overallProgress * 100).toFixed(0)}%
                     </Text>
-                    <Text style={styles.overviewLabel}>总进度</Text>
+                    <Text style={styles.overviewLabel}>{t('processRunOverview.progress')}</Text>
                   </View>
                 </View>
 
@@ -104,9 +106,10 @@ export default function ProcessRunOverviewScreen() {
             </Card>
 
             {/* Task List */}
-            <Text variant="titleMedium" style={styles.listTitle}>工序列表</Text>
+            <Text variant="titleMedium" style={styles.listTitle}>{t('processRunOverview.taskList')}</Text>
             {(overview.tasks || []).map((task: ProcessTaskItem, i: number) => {
-              const status = STATUS_CONFIG[task.status] || { label: task.status, color: '#909399' };
+              const statusColor = STATUS_COLORS[task.status] || '#909399';
+              const statusLabel = t(`processRunOverview.status.${task.status}`, { defaultValue: task.status });
               // 登记「本轮故意不改」: plannedQuantity 可能为 null(未设计划量)。
               // 本轮只改工序任务列表那一屏, 这里维持按 0 算的原行为。同一缺陷, 待单独一轮。
               const progress = (task.plannedQuantity ?? 0) > 0
@@ -132,16 +135,16 @@ export default function ProcessRunOverviewScreen() {
                       </View>
                       <Chip
                         compact
-                        style={{ backgroundColor: status.color + '20' }}
-                        textStyle={{ color: status.color, fontSize: 11 }}
+                        style={{ backgroundColor: statusColor + '20' }}
+                        textStyle={{ color: statusColor, fontSize: 11 }}
                       >
-                        {status.label}
+                        {statusLabel}
                       </Chip>
                     </View>
 
                     <View style={styles.taskStats}>
                       <Text style={styles.taskStat}>
-                        {task.completedQuantity}/{task.plannedQuantity ?? '未设置'} {task.unit}
+                        {task.completedQuantity}/{task.plannedQuantity ?? t('processRunOverview.unset')} {task.unit}
                       </Text>
                       <View style={styles.miniProgress}>
                         <View style={[styles.miniProgressFill, { width: `${progress}%` }]} />

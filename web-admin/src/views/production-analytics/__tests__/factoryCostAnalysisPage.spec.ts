@@ -17,10 +17,11 @@ describe('FactoryCostAnalysis 页面接线', () => {
     expect(page).toContain('row.totalOtherCost');
   });
 
-  it('产品对比画单位成本，不画总成本', () => {
-    expect(page).toContain('(canShow ? productsByUnitCost(all) : all).slice(0, 10)');
-    expect(page).toContain('canShow ? p.costPerUnit : p.avgYieldRate');
-    expect(page).not.toContain('canShow ? p.totalCost : p.avgYieldRate');
+  it('defaults to unit costs and switches both the metric and ranking', () => {
+    expect(page).toContain("ref<'costPerUnit' | 'totalCost'>('costPerUnit')");
+    expect(page).toContain('unitCost ? productsByUnitCost(all)');
+    expect(page).toContain('canShow ? p[metric.value] : p.avgYieldRate');
+    expect(page).toContain('comparisonInsight(productBarRows.value, metric.value)');
   });
 
   it('没有写死的「基准 80%」', () => {
@@ -46,7 +47,7 @@ describe('FactoryCostAnalysis 页面接线', () => {
 
   it('产品条形图可切换排列方式，明细表每一列都能点表头排序', () => {
     expect(page).toContain('<ChartSortControl v-if="hasProductBarData" v-model="productSortMode" />');
-    expect(page).toContain('watch(productSortMode, () => renderProductBar())');
+    expect(page).toContain('watch([dimension, productSortMode, metric, canViewPrice], renderAll');
     const columns = page.match(/<CompatTableColumn[^>]*>/g) ?? [];
     expect(columns.length).toBe(11);
     for (const c of columns) {

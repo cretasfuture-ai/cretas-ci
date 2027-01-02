@@ -9,6 +9,7 @@ import { get } from '@/api/request';
 
 const permission = vi.hoisted(() => ({ canViewPrice: true }));
 let contexts: ComputedRef<{ dataSummary: string }[]>;
+vi.mock('@/utils/echarts', () => ({ default: { init: vi.fn() } }));
 vi.mock('@/api/request', () => ({ get: vi.fn() }));
 vi.mock('@/store/modules/auth', () => ({ useAuthStore: () => ({ factoryId: 'TEST' }) }));
 vi.mock('@/store/modules/permission', () => ({ usePermissionStore: () => permission }));
@@ -44,6 +45,7 @@ it.each(['mixed', 'complete', 'masked'])('M67 footer and AI: %s', async mode => 
 });
 
 it.each(['mixed', 'complete', 'masked', 'page-only'])('product group, page and AI: %s', async mode => {
+  permission.canViewPrice = true;
   const group = { productName: 'A', weightedUnitCost: 20, orders: [{}], costComplete: true };
   const second = { ...group, productName: 'B', weightedUnitCost: 5, costComplete: mode !== 'mixed',
     orders: mode === 'mixed' ? [{}, { ineligibleReason: 'MATERIAL_PRICE_MISSING' }] : [{}] };
@@ -68,5 +70,48 @@ it.each(['mixed', 'complete', 'masked', 'page-only'])('product group, page and A
       expect(ai).toBe('A: ¥20.00; B: ¥5.00');
     }
   }
+  w.unmount();
+});
+
+it.each([true, false])('M67 scopes the chart, footer and AI to visible orders (permission %s)', async allowed => {
+  permission.canViewPrice = allowed;
+  const costs = { rawMaterialCost: 10, laborCost: 2, packagingCost: 3, seasoningCost: 1, totalCost: 16 };
+  vi.mocked(get).mockResolvedValue({ success: true, data: [
+    { ...costs, productName: 'Alpha' }, { ...costs, productName: 'Beta' },
+    { ...costs, productName: 'Secret', processSecret: { hiddenFields: ['totalCost'] } },
+  ] });
+  const w = mount(M67, { global: { ...global, stubs: { ...global.stubs, ProductCostStack: true } } });
+  await flushPromises();
+  const bars = () => w.findComponent({ name: 'ProductCostStack' });
+  if (allowed) expect(bars().props('bars')).toHaveLength(2);
+  else expect(bars().exists()).toBe(false);
+  w.getComponent({ name: 'CompatSelect' }).vm.$emit('update:modelValue', 'Beta');
+  await flushPromises();
+  expect(contexts.value[0].dataSummary).not.toMatch(/Secret|Alpha/);
+  if (allowed) {
+    expect(bars().props('bars')).toMatchObject([{ label: 'Beta', values: [10, 2, 1, 3] }]);
+    expect(w.get('.cost-summary-footer').text()).toContain('¥16');
+  } else expect(w.text() + contexts.value[0].dataSummary).not.toContain('¥');
+  w.unmount();
+});
+
+it.each([true, false])('group chart and detail honor price permission and secret masks (%s)', async allowed => {
+  permission.canViewPrice = allowed;
+  const costs = { sumMaterialCost: 10, sumLaborCost: 3, weightedUnitCost: 13, orders: [], signals: [] };
+  vi.mocked(get).mockResolvedValue({ success: true, data: { groups: [
+    { ...costs, productName: 'Alpha', productTypeId: 'a' },
+    { ...costs, productName: 'Beta', productTypeId: 'b', secretMasked: true, weightedUnitCost: 999 },
+  ] } });
+  const w = mount(ByProduct, { global: { ...global, stubs: { ...global.stubs, ProductCostStack: true } } });
+  await flushPromises();
+  const bars = () => w.findComponent({ name: 'ProductCostStack' });
+  if (allowed) expect(bars().props('bars')).toMatchObject([{ label: 'Alpha', values: [10, 3] }]);
+  else expect(w.text() + contexts.value[0].dataSummary).not.toContain('¥');
+  w.getComponent({ name: 'CompatSelect' }).vm.$emit('update:modelValue', 'b');
+  await flushPromises();
+  expect(bars().exists()).toBe(false);
+  expect(contexts.value[0].dataSummary).toContain('Beta');
+  expect(w.get('tbody').text() + contexts.value[0].dataSummary).not.toMatch(/Alpha|999/);
+  expect(w.getComponent({ name: 'CompatSelect' }).text()).toContain('Alpha');
   w.unmount();
 });

@@ -160,3 +160,66 @@ it.each([
     vi.useRealTimers();
   }
 });
+
+it('keeps the full catalog, filters both periods, and switches cost dimension and metric', async () => {
+  const requests: URL[] = [];
+  const totals = { totalCost: 42, totalMaterialCost: 25, totalLaborCost: 10, totalEquipmentCost: 5, totalOtherCost: 2,
+    costPerUnit: 7, batchCount: 2, yieldBatchCount: 2, avgYieldRate: 95, unit: 'kg' };
+  const products = ['A', 'B', 'C'].map(productTypeId => ({ ...totals, productTypeId, productName: productTypeId }));
+  pythonFetch.mockImplementation(async (path: string) => {
+    const url = new URL(path, 'https://fixture.invalid');
+    requests.push(url);
+    const totalCost = url.searchParams.has('productTypeIds') ? 84 : 126;
+    if (path.includes('/product-cost-compare?')) return { success: true, data: { products } };
+    if (path.includes('/cost-structure?')) return { success: true, data: {
+      rows: [{ statDate: '2026-11-26', ...totals }], summary: { ...totals, totalCost },
+    } };
+    return { success: true, data: null };
+  });
+  const page = mount(FactoryCostAnalysis, {
+    global: { plugins: [ElementPlus], stubs: { ...nuxtPilotStubs, ChartInsightProvider: true, ProductCostStack: true } },
+  });
+  try {
+    await flushPromises();
+    expect(page.get('.fca-kpi-row').text()).toContain('¥126');
+    requests.length = 0;
+    const select = page.getComponent({ name: 'CompatSelect' });
+    select.vm.$emit('update:modelValue', ['A', 'C']);
+    await flushPromises();
+    expect(requests.map(u => u.pathname.split('/').pop())).toEqual([
+      'cost-structure', 'yield-trend', 'cost-structure', 'yield-trend',
+    ]);
+    expect(requests.every(u => u.searchParams.get('productTypeIds') === 'A,C')).toBe(true);
+    expect(new Set(requests.map(u => u.searchParams.get('startDate'))).size).toBe(2);
+    expect(page.get('.fca-kpi-row').text()).toContain('¥84');
+    const [dimension, metric] = page.findAllComponents({ name: 'CompatRadioGroup' });
+    dimension.vm.$emit('update:modelValue', 'product');
+    metric.vm.$emit('update:modelValue', 'totalCost');
+    await flushPromises();
+    expect(page.getComponent({ name: 'ProductCostStack' }).props('bars')).toEqual([
+      { label: 'A', values: [25, 10, 5, 2] }, { label: 'C', values: [25, 10, 5, 2] },
+    ]);
+    expect(page.findAllComponents({ name: 'ChartInsightProvider' }).at(-1)?.props('chart').config.series[0].data)
+      .toEqual([42, 42]);
+    select.vm.$emit('update:modelValue', []);
+    await flushPromises();
+    expect(requests).toHaveLength(8);
+    expect(requests.slice(4).every(u => !u.searchParams.has('productTypeIds'))).toBe(true);
+    expect(page.getComponent({ name: 'ProductCostStack' }).props('bars')).toHaveLength(3);
+    expect(page.get('.fca-kpi-row').text()).toContain('¥126');
+
+    select.vm.$emit('update:modelValue', ['A', 'C']);
+    await flushPromises();
+    products.pop();
+    const picker = page.getComponent({ name: 'CompatDatePicker' });
+    const period = ['2026-12-01', '2026-12-20'];
+    picker.vm.$emit('update:modelValue', period);
+    picker.vm.$emit('change', period);
+    await flushPromises();
+    expect(page.getComponent({ name: 'CompatSelect' }).props('modelValue')).toEqual(['A']);
+    expect(requests.slice(-4).map(u => u.searchParams.get('productTypeIds'))).toEqual(['A', 'A', 'A', 'A']);
+    expect(page.getComponent({ name: 'ProductCostStack' }).props('bars')).toHaveLength(1);
+  } finally {
+    page.unmount();
+  }
+});

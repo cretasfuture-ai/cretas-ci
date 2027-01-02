@@ -11,10 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import type { ProductCostItem } from '@/api/smartbi/factoryGold';
 import type { AnalysisChartContext } from '@/views/smart-bi/components/analysis/analysisBullets';
-import { buildProductionAnalysisAiContexts, filterProducts } from '../productionAnalysisAiContexts';
+import { buildProductionAnalysisAiContexts, dailyOutputSeries, filterProducts } from '../productionAnalysisAiContexts';
 
 const s = vi.hoisted(() => ({
   setOption: vi.fn(),
+  reloadTrends: vi.fn(),
   panel: [] as Array<{ pageTitle: string; contexts: AnalysisChartContext[] }>,
   externalData: null as unknown,
 }));
@@ -60,6 +61,7 @@ vi.mock('@/composables/useProductionGold', async () => {
         hasAnyData: c(() => Boolean(productData.value?.products.length)),
         hasYieldTrend: c(() => false), hasProducts: c(() => Boolean(productData.value?.products.length)), hasCostRows: c(() => false),
         reset: () => { productData.value = null; },
+        reloadTrends: s.reloadTrends,
         reload: async ({ startDate }: { startDate: string }) => {
           const products = startDate === '2026-11-20'
             ? [product('PT-A', '卤猪蹄', 210, 1), PRODUCTS[1]]
@@ -149,11 +151,18 @@ describe('生产数据分析：产品筛选 (B526) + 问 AI 上下文 (B525)', (
     expect(productCtx.dataSummary).toContain('鸭脖');
     expect(productCtx.dataSummary).not.toContain('酱牛肉');
     expect(productCtx.dataScope).toContain('只看所选产品：卤猪蹄、鸭脖');
-    expect(lastContexts().find((c) => c.key === 'trend')!.dataScope).toContain('产品筛选不作用于此图');
+    expect(s.reloadTrends).toHaveBeenCalledWith({
+      startDate: '2026-11-01', endDate: '2026-11-28', productTypeIds: ['PT-A', 'PT-C'],
+    });
+    for (const key of ['trend', 'yield']) {
+      expect(lastContexts().find(c => c.key === key)!.dataScope).toBe(productCtx.dataScope);
+    }
+    expect(lastContexts().find(c => c.key === 'process')!.dataScope).toContain('产品筛选不作用于此图');
 
     await w!.get('[data-testid="production-product-filter"] button').trigger('click');
     await flushPromises();
     expect(tableProducts()).toEqual(['卤猪蹄', '酱牛肉', '鸭脖']);
+    expect(s.reloadTrends).toHaveBeenLastCalledWith(expect.objectContaining({ productTypeIds: [] }));
     expect(lastProductBars()![0].xAxis.data).toEqual(['PT-A', 'PT-B', 'PT-C']);
     expect(w!.find('[data-testid="product-filter-note"]').exists()).toBe(false);
     expect(lastContexts().find((c) => c.key === 'product')!.dataScope).toContain('全部产品');
@@ -267,4 +276,20 @@ describe('纯函数', () => {
     expect(prod).toContain('良品率 无数据');
     expect(ctx.find((c) => c.key === 'process')!.dataSummary).toBe('切配 20kg；盒 单位的产出未计入');
   });
+});
+
+it('keeps mixed output units separate without plotting combined good quantities or inventing zeroes', () => {
+  const trend = [
+    { statDate: '2026-11-01', actualQtyByUnit: { kg: 5, box: 7 }, totalActualQty: null, totalGoodQty: 11, avgYieldRate: 90, batchCount: 2, totalCost: null },
+    { statDate: '2026-11-02', actualQtyByUnit: { box: 9 }, totalActualQty: 9, totalGoodQty: 8, avgYieldRate: 89, batchCount: 1, totalCost: null },
+  ];
+  expect(dailyOutputSeries(trend).output.map(s => s.data)).toEqual([[5, null], [7, 9]]);
+  expect(dailyOutputSeries(trend.slice(1)).output.map(s => s.data)).toEqual([[9], [8]]);
+  const summary = buildProductionAnalysisAiContexts({
+    startDate: '2026-11-01', endDate: '2026-11-02', loading: false, kpis: null, trend, products: [],
+    selectedProductLabels: ['A', 'B'], processPie: { unit: null, slices: [], otherUnits: [] },
+  }).find(c => c.key === 'trend')!.dataSummary;
+  expect(summary).toContain('(kg) 5.0');
+  expect(summary).toContain('(box) 7.0');
+  expect(summary).not.toContain(' 11.0');
 });

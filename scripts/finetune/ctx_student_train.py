@@ -474,14 +474,22 @@ def main():
     ap.add_argument('--seed', type=int, default=20261111)
     ap.add_argument('--out', type=Path, default=cs.MODELS / 'student-v1')
     ap.add_argument('--extra', action='append', default=[], help='two-teacher-agreed top-up jsonl (pooled in mode=known)')
-    ap.add_argument('--mode', choices=['known', 'unseen', 'pool'], default='known')
+    ap.add_argument('--mode', choices=['known', 'unseen', 'pool', 'replay-v2'], default='known')
     ap.add_argument('--pool', type=Path, help='mode=pool: distill_v4 pool-v4.jsonl')
     ap.add_argument('--label-version', type=int, choices=[1, 3], default=3)
     ap.add_argument('--epochs', type=int, help='fit: override HP epochs (v2 uses 4: v1 calibration plateaued at epoch 2-3)')
     a = ap.parse_args()
     import distill_common as dc
     table = dc.build_intent_table()
-    if a.mode == 'pool':
+    if a.mode == 'replay-v2':
+        if a.extra or a.pool or a.variant != 'bge-list' or a.cmd in ('old', 'compare'):
+            ap.error('replay-v2 requires bge-list without external inputs or legacy weights')
+        import replay_silver_v2 as replay
+        splits = replay.load_verified_splits(table)
+        a.out = a.out / a.mode
+        save_json(a.out / 'replay.json', dict(catalog=replay.CATALOG, inputs=replay.DIGESTS,
+                                             generator_calls=595, teacher_calls=4978))
+    elif a.mode == 'pool':
         splits = cs.load_pool(a.pool, a.label_version)
         a.out = a.out.parent / 'student-v2' / ('pool-v%d' % a.label_version)
     else:
@@ -492,7 +500,7 @@ def main():
     if a.cmd in ('fit', 'compare'):
         missing = [name for name in ('train', 'calibration') if not splits[name]]
         if missing:
-            dropped = {} if a.mode == 'pool' else dict(cs.load_splits.dropped)
+            dropped = {} if a.mode in ('pool', 'replay-v2') else dict(cs.load_splits.dropped)
             raise SystemExit(f"No eligible rows after provenance and split checks: {missing}. "
                              f"Dropped: {dropped}. Training not started.")
     save_json(a.out / 'data-counts.json', {k: cs.counts(v) for k, v in splits.items()})

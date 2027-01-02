@@ -5,6 +5,7 @@ import com.cretas.aims.ai.tool.BlacklakeSourceAnswer;
 import com.cretas.aims.ai.tool.TimeRangeFilter;
 import com.cretas.aims.client.BlacklakeMetricClient;
 import com.cretas.aims.exception.BusinessException;
+import com.cretas.aims.i18n.ChatReadMessages;
 import com.cretas.aims.ai.tool.impl.production.ProductionReadWindow;
 import com.cretas.aims.service.integration.ExternalIntegrationService;
 import com.cretas.aims.service.inventory.InventoryInboundSummaryService;
@@ -123,9 +124,9 @@ public class InventoryInboundSummaryTool extends AbstractBusinessTool {
         InventoryInboundSummaryService.Scope scope = scopeOf(params.get("inboundType"));
         Map<String, Object> result = new LinkedHashMap<>(inboundSummaryService.summarize(factoryId, from, to, scope));
         if (defaultWindow) {
-            result.put("message", "默认按最近 7 天（" + from + " 至 " + to + "）统计。\n" + result.get("message"));
+            result.put("message", ChatReadMessages.text("inbound.default", from, to) + "\n" + result.get("message"));
         } else if (!Boolean.TRUE.equals(params.get(TimeRangeFilter.DEFAULT_WINDOW))) {
-            result.put("message", "统计区间 " + from + " 至 " + to + "。\n" + result.get("message"));
+            result.put("message", ChatReadMessages.text("inbound.period", from, to) + "\n" + result.get("message"));
         }
         result.put(TimeRangeFilter.APPLIED, Map.of("from", from.toString(), "to", to.toString()));
         return result;

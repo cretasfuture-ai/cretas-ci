@@ -5,14 +5,20 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import zh from '@/locales/zh-CN/common.json';
 
 const page = readFileSync(resolve(__dirname, '../FactoryCostAnalysis.vue'), 'utf-8');
 
 describe('FactoryCostAnalysis 页面接线', () => {
   it('明细表有设备、其他两列，材料+人工+设备+其他能加出总成本', () => {
-    for (const label of ['材料成本(¥)', '人工成本(¥)', '设备成本(¥)', '其他成本(¥)', '总成本(¥)']) {
-      expect(page).toContain(`label="${label}"`);
+    const labels = { materialYuan: '材料成本(¥)', laborYuan: '人工成本(¥)', equipmentYuan: '设备成本(¥)', otherYuan: '其他成本(¥)', totalYuan: '总成本(¥)' };
+    for (const [suffix, label] of Object.entries(labels)) {
+      const key = 'common.bizHub.cost.' + suffix;
+      expect(page).toContain(`:label="tx('${key}')"`);
+      expect(zh).toHaveProperty([key], label);
     }
+    expect(page).toContain("nameLocation: 'middle', nameGap: 24");
+    expect(page).toContain('bottom: narrow ? 8 : 44');
     expect(page).toContain('row.totalEquipmentCost');
     expect(page).toContain('row.totalOtherCost');
   });

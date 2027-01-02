@@ -555,3 +555,59 @@ def test_no_fake_data_on_database_failure(client, deps):
     deps.native.side_effect = RuntimeError("private")
     result = client.post(BASE + "/query", json={"spec": spec("actual_qty")}).json()
     assert not result["success"] and result["data"] is None and "private" not in result["message"]
+
+
+async def test_ai_normalizes_sort_direction_and_metric_alias(deps):
+    c = await catalog(deps, role=VIEW)
+    deps.llm.return_value = json.dumps({
+        "patch": {"y": [{"metric": "good_qty"}], "sort": {"by": "metric", "direction": "desc"}},
+        "summary": "Sorted by good quantity",
+        "unsupportedReason": None,
+    })
+    result = await ai.ai_edit_chart_spec(spec("actual_qty"), "sort desc", c, "en-US")
+    assert result["unsupportedReason"] is None
+    assert result["patch"]["sort"] == {"by": "y", "order": "desc"}
+    assert result["patch"]["y"] == [{"metric": "good_qty", "axis": "auto", "seriesType": "auto"}]
+    assert deps.llm.await_count == 1
+
+
+async def test_ai_resets_stale_sort_metric_when_y_changes(deps):
+    c = await catalog(deps, role=VIEW)
+    current = spec("actual_qty", sort={"by": "actual_qty", "order": "desc"})
+    deps.llm.return_value = json.dumps({
+        "patch": {"y": [{"metric": "good_qty"}]},
+        "summary": "Switched to good quantity",
+        "unsupportedReason": None,
+    })
+    result = await ai.ai_edit_chart_spec(current, "switch to good qty", c, "en-US")
+    assert result["unsupportedReason"] is None
+    assert result["patch"]["sort"] == {"by": "x", "order": "asc"}
+    assert deps.llm.await_count == 1
+
+
+async def test_ai_self_repairs_once_on_invalid_first_patch(deps):
+    c = await catalog(deps, role=VIEW)
+    deps.llm.side_effect = [
+        json.dumps({"patch": {"chartType": "scatter"}, "summary": "bad", "unsupportedReason": None}),
+        json.dumps({
+            "patch": {"chartType": "scatter", "y": [{"metric": "actual_qty"}, {"metric": "good_qty"}]},
+            "summary": "Fixed scatter",
+            "unsupportedReason": None,
+        }),
+    ]
+    result = await ai.ai_edit_chart_spec(spec("actual_qty"), "make scatter", c, "en-US")
+    assert result["unsupportedReason"] is None
+    assert result["summary"] == "Fixed scatter"
+    assert result["patch"]["chartType"] == "scatter"
+    assert deps.llm.await_count == 2
+    retry_prompt = json.loads(deps.llm.await_args_list[1].args[0])
+    assert "previousInvalidPatch" in retry_prompt and "validationError" in retry_prompt
+
+
+async def test_ai_fails_honestly_after_two_invalid_attempts(deps):
+    c = await catalog(deps, role=VIEW)
+    bad = json.dumps({"patch": {"y": [{"metric": "total_cost"}]}, "summary": "nope", "unsupportedReason": None})
+    deps.llm.side_effect = [bad, bad]
+    result = await ai.ai_edit_chart_spec(spec("good_qty"), "show cost", c, "en-US")
+    assert result["patch"] == {} and result["summary"] == "" and result["unsupportedReason"]
+    assert deps.llm.await_count == 2

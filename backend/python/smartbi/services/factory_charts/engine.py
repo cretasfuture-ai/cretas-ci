@@ -16,7 +16,7 @@ from smartbi.services.financial import metrics as M
 from smartbi.services.financial.base import _sanitize_for_json
 from smartbi.services.financial_dashboard import FinancialDashboardService
 from .alerts import ratio_alert
-from .metrics import Series, display, grouped, number
+from .metrics import Series, complete_manufacturing_cost, display, grouped, number
 from .display_text import source_display
 from .newstock_buckets import CONTRACT_KEY, contract as stock_count_contract, positive_balance, prepare_rows as prepare_stock_rows
 
@@ -91,7 +91,8 @@ NATIVE_METRIC_DESCRIPTIONS = {
 _FAMILY_LABELS = {
     'production.output': '产量趋势', 'production.products': '产品产量',
     'production.product-share': '按产品的产量占比（同单位总产量为分母）',
-    'production.product-trend': '各产品月度产量趋势（月×产品）',
+    'production.product-output-trend': '各产品月度产量趋势（月×产品）',
+    'cost.product-cost-trend': '各产品月度生产成本趋势（月×产品）',
     'sales.product-quantity-trend': '各产品月度销售订单数量趋势（月×产品，订单口径，非发货出库）',
     'sales.product-amount-trend': '各产品月度销售金额趋势（月×产品，逐单对账的订单行折后金额）',
     'order.material-quantity': '采购订单口径·按原料订购数量', 'order.material-amount': '采购订单口径·按原料订单金额',
@@ -548,29 +549,81 @@ def quantity_ratio_series(frame, cols, source, key, title, value_key, denominato
     return readings, gaps
 
 
-def _production_product_views(frame, cols, source):
-    """Aggregate the authorized completed-batch observations by SKU and unit."""
+def product_labels(frame):
+    """Group by stable product identity even when names change or collide."""
     product, product_id = _product_columns(frame, 'production')
-    output, unit, day = (cols[key] for key in ('output', 'unit', 'date'))
-    if not (product and output and unit):
+    if not product:
+        return None
+    names = frame[product].astype('string').str.strip().replace('', pd.NA)
+    if not product_id or product_id == product:
+        return None if names.isna().any() else names
+    ids = frame[product_id].astype('string').str.strip().replace('', pd.NA)
+    if ids.isna().any():
+        return None
+    labels = names.fillna(ids).groupby(ids).last()
+    duplicates = labels.duplicated(keep=False)
+    labels.loc[duplicates] += ' · ' + labels.index[duplicates]
+    return ids.map(labels) if labels.is_unique else None
+
+
+def _product_cost_bars(frame, cols, source, can_price):
+    key, title = 'cost.by-product', '各产品生产成本构成'
+
+    def gap(reason, **extra):
+        return [], [{'id': key, 'title': title, 'missing': [reason], **extra}]
+
+    if not can_price:
+        return gap('当前身份没有金额查看权限，未生成金额图表', permission='amount')
+    if not cols['product'] or not cols['cost']:
+        return gap('产品和总成本')
+    labels = product_labels(frame)
+    if labels is None or labels.nunique() < 2:
+        return gap('至少两个可识别的产品')
+    components = ('material_cost', 'labor_cost', 'equipment_cost', 'other_cost')
+    stacked = any(cols[k] for k in components)
+    if stacked and not all(cols[k] for k in components):
+        return gap('材料、人工、设备和其他成本分项不完整')
+    keys = (*components, 'cost') if stacked else ('cost',)
+    amounts = pd.DataFrame({ALIASES[k][0]: frame[cols[k]].map(number) for k in keys})
+    if amounts.isna().any().any() or amounts.lt(0).any().any():
+        return gap('需要完整、有限且非负的成本')
+    if stacked and not amounts.apply(complete_manufacturing_cost, axis=1).all():
+        return gap('每条记录的成本分项需与总成本对账一致')
+    totals = amounts.groupby(labels).sum().round(2)
+    if not totals.apply(lambda column: column.map(number).notna().all()).all():
+        return gap('汇总成本超出有效范围')
+    if stacked:
+        totals = totals.nlargest(15, '总成本')
+    else:
+        title = '各产品生产总成本'
+        totals = totals.sort_values('总成本', ascending=False)
+    series = Series(key, title, '成本', '元', list(totals['总成本'].items()), source)
+    candidate = series_candidate(series, 'bar_horizontal')
+    option = candidate['chart']['echartsOption']
+    option['yAxis']['inverse'] = True
+    if stacked:
+        names = [ALIASES[k][0] for k in components]
+        option['legend']['data'] = names
+        option['series'] = [{'name': name, 'type': 'bar', 'stack': '总成本', 'data': totals[name].tolist()}
+                            for name in names]
+        if labels.nunique() > len(totals):
+            candidate['findings']['limitations'] = ['仅展示总成本最高的 15 个产品，合计仅含所列产品']
+            candidate['kpis'][0]['label'] = '前 15 个产品合计'
+    return [candidate], []
+
+
+def _production_product_shares(frame, cols, source):
+    output, unit = cols['output'], cols['unit']
+    labels = product_labels(frame)
+    if labels is None or not (output and unit):
         return []
     data = pd.DataFrame({
-        'product': frame[product].astype('string').str.strip(),
+        'product': labels,
         'unit': frame[unit].astype('string').str.strip(),
         'quantity': frame[output].map(number),
     })
     if data.isna().any().any() or data[['product', 'unit']].eq('').any().any():
         return []
-    if product_id and product_id != product:
-        ids = frame[product_id].astype('string').str.strip().replace('', pd.NA)
-        if ids.isna().any():
-            return []
-        labels = data.assign(identity=ids).drop_duplicates('identity', keep='last').set_index('identity')['product']
-        duplicates = labels.duplicated(keep=False)
-        labels.loc[duplicates] += ' · ' + labels.index[duplicates]
-        data['product'] = ids.map(labels)
-    if day:
-        data['month'] = pd.to_datetime(frame[day], errors='coerce').dt.strftime('%Y-%m')
 
     candidates = []
     for quantity_unit, rows in data.groupby('unit'):
@@ -585,15 +638,6 @@ def _production_product_views(frame, cols, source):
                              for name, percent in points]
             share['findings']['limitations'] = [unit_note + '；分母为相同单位的所有产品产量']
             candidates.append(share)
-        if 'month' not in rows or rows['month'].isna().any():
-            continue
-        from .cross_dimension import month_trend_candidate
-        trend = month_trend_candidate(
-            rows.rename(columns={'product': 'label', 'quantity': 'value'}),
-            f'production.product-trend@{quantity_unit}', f'各产品月度产量趋势（{quantity_unit}）',
-            '生产', quantity_unit, source, unit_note + '；没有记录的产品月份留空')
-        if trend is not None:
-            candidates.append(trend)
     for candidate in candidates:
         candidate['pointSummary'] = {'count': len(candidate['tableData']), 'order': 'listed'}
         candidate.setdefault('engine', {})['sourceQuantityUnit'] = candidate['id'].split('@', 1)[1].split(':', 1)[0]
@@ -612,6 +656,7 @@ def factory_candidates(dataset, request, can_price):
             factor = (1e8 if '亿元' in str(col) else 1e4 if '万元' in str(col) else 1e3 if '千元' in str(col)
                       else 1 if re.search(r'[（(](?:人民币)?元[）)]',str(col)) else sheet_factor)
             frame[col] = frame[col].map(lambda v: None if number(v) is None else number(v)*factor)
+    price_access = can_price
     if not money_allowed(dataset):
         can_price = False
         gaps.append({'id': 'currency', 'title': '金额指标', 'missing': ['明确且一致的人民币币种列或人民币单位表头；不能把外币或未知币种标为元']})
@@ -694,9 +739,21 @@ def factory_candidates(dataset, request, can_price):
     add('production.output', '产量趋势', '生产', 'output', 'date', 'quantity', [('line', False), ('area', True)],
         metric_name='产量')
     add('production.products', '产品产量', '生产', 'output', 'product', 'quantity', [('bar_horizontal', False)])
-    if (dataset.source.startswith('production · ') and getattr(request, 'guided', False)
-            and not getattr(request, 'analysis_subject', None)):
-        eligible.extend(_production_product_views(frame, cols, dataset.source))
+    if dataset.source.split(' · ', 1)[0] == 'production' or cols['output'] or cols['cost']:
+        from .cross_dimension import _applies, cost_product_month, production_product_month
+        if dataset.source.startswith('production · ') and _applies(request):
+            eligible.extend(_production_product_shares(frame, cols, dataset.source))
+        extra, extra_gaps = production_product_month(frame, request, dataset.source)
+        eligible.extend(extra)
+        gaps.extend(extra_gaps)
+        # Unknown currency must not turn a priced caller's gaps into permission denials.
+        if can_price or not price_access:
+            extra, extra_gaps = cost_product_month(frame, request, dataset.source, can_price)
+            eligible.extend(extra)
+            gaps.extend(extra_gaps)
+            extra, extra_gaps = _product_cost_bars(frame, cols, dataset.source, can_price)
+            eligible.extend(extra)
+            gaps.extend(extra_gaps)
     if dataset.source.startswith('sales-sku · '):
         from .cross_dimension import sales_product_month
         extra, extra_gaps = sales_product_month(frame, request, dataset.source, can_price,
@@ -1184,7 +1241,10 @@ def build(datasets, request, can_price):
             # Keep source provenance in the family key while retaining one
             # family across chart variants and units from that source.
             family = chart.get('analysis', {}).get('familyId')
-            if family and prefix and not str(family).startswith(prefix + '.'):
+            # The native conversation planner already selects this view by its legacy family.
+            if prefix == 'production' and family == 'production.product-output-trend':
+                chart['analysis']['familyId'] = 'production.product-trend'
+            elif family and prefix and not str(family).startswith(prefix + '.'):
                 chart['analysis']['familyId'] = f'{prefix}.{family}'
             # The Blacklake builders supply fixed, server-owned metric descriptions.
             # Other sources must not send titles or source-row values to the planner.

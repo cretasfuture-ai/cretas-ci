@@ -15,6 +15,8 @@ from .metrics import Series, number
 MAX_CELLS = 100
 SALES_QUANTITY = 'sales.product-quantity-trend'
 SALES_AMOUNT = 'sales.product-amount-trend'
+PRODUCTION_OUTPUT = 'production.product-output-trend'
+PRODUCT_COST = 'cost.product-cost-trend'
 _SALES_BASIS = '销售订单行口径（不含已取消、草稿和财务驳回订单）；不是发货出库量，未扣退货'
 _QUANTITY_COLUMNS = ['日期', '产品ID', '产品', '单位', '数量']
 
@@ -36,6 +38,10 @@ def month_trend_candidate(data: pd.DataFrame, key: str, title: str, domain: str,
     months = pd.period_range(data['month'].min(), data['month'].max(), freq='M')
     if len(monthly) > MAX_CELLS or len(months) > MAX_CELLS:
         return None
+    if key.split('@', 1)[0] in (PRODUCTION_OUTPUT, PRODUCT_COST):
+        # Empty cells still take space in the product × month matrix.
+        if len(months) * data['label'].nunique() > MAX_CELLS or monthly.map(number).isna().any():
+            return None
     months = months.astype(str).tolist()
     names = list(data.groupby('label')['value'].sum().index)
     points = [(f'{month} · {name}', value) for (month, name), value in monthly.items()]
@@ -71,6 +77,63 @@ def _attributed(frame: pd.DataFrame, request: Any):
     if getattr(request, 'period_type', 'all') != 'all':
         keep = (dates.dt.year == request.year) & dates.dt.month.between(request.start_month, request.end_month)
     return identity, _text(frame['产品']), dates.dt.strftime('%Y-%m'), keep
+
+
+def _product_month(frame, request, source, *, quantity):
+    from .engine import _analysis_metadata, columns, product_labels
+
+    if not _applies(request) or frame.empty:
+        return [], []
+    key = PRODUCTION_OUTPUT if quantity else PRODUCT_COST
+    title = '各产品月度产量趋势' if quantity else '各产品月度生产成本趋势'
+    cols = columns(frame)
+    measure = cols['output' if quantity else 'cost']
+
+    def gap(reason):
+        return {'id': key, 'title': title, 'missing': [reason]}
+
+    if not (cols['date'] and cols['product'] and measure and (not quantity or cols['unit'])):
+        return [], [gap('生产日期、产品、产量和单位' if quantity else '生产日期、产品和总成本')]
+    dates = pd.to_datetime(frame[cols['date']], errors='coerce')
+    labels = product_labels(frame)
+    if labels is None or dates.isna().any():
+        return [], [gap('部分记录缺少产品或有效日期，无法按产品和月份归集')]
+    data = pd.DataFrame({'month': dates.dt.strftime('%Y-%m'), 'label': labels,
+                         'unit': _text(frame[cols['unit']]) if quantity else '元',
+                         'value': frame[measure].map(number)})
+    if getattr(request, 'period_type', 'all') != 'all':
+        data = data[(dates.dt.year == request.year) & dates.dt.month.between(request.start_month, request.end_month)]
+    if data.empty or data.isna().any().any() or data['value'].lt(0).any():
+        return [], [gap('需要完整的产品、单位和非负数值，缺失值未按 0 处理')]
+    candidates, gaps = [], []
+    for unit, rows in data.groupby('unit'):
+        note = f'按{unit}分组，不同数量单位分别统计' if quantity else '按产品汇总生产总成本'
+        candidate = month_trend_candidate(
+            rows, f'{key}@{unit}' if quantity else key, f'{title}（{unit}）' if quantity else title,
+            '生产' if quantity else '成本', unit, source, note + '；没有记录的产品月份留空',
+            places=None if quantity else 2)
+        if candidate is None:
+            gaps.append(gap('产品月份组合超过图表上限，请缩小期间'))
+            continue
+        if quantity:
+            candidate.setdefault('engine', {})['sourceQuantityUnit'] = unit
+        else:
+            candidate.setdefault('engine', {})['detailUnitPolicy'] = 'currency_rows'
+        candidates.append(_analysis_metadata(candidate))
+    return candidates, gaps
+
+
+def production_product_month(frame: pd.DataFrame, request: Any, source: str):
+    return _product_month(frame, request, source, quantity=True)
+
+
+def cost_product_month(frame: pd.DataFrame, request: Any, source: str, can_price: bool):
+    if not _applies(request) or frame.empty:
+        return [], []
+    if not can_price:
+        return [], [{'id': PRODUCT_COST, 'title': '各产品月度生产成本趋势', 'permission': 'amount',
+                     'missing': ['当前身份没有金额查看权限，未生成金额图表']}]
+    return _product_month(frame, request, source, quantity=False)
 
 
 def sales_product_month(frame: pd.DataFrame, request: Any, source: str, can_price: bool,

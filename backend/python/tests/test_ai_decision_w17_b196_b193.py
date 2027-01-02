@@ -37,10 +37,10 @@ def test_factory_config_agent_and_shipment_stats_scopes_disambiguate():
     cfg_text = intent_text(cfg)
     ship_text = intent_text(ship)
     assert "销售/采购统计口径" in cfg_text and "需预览确认" in cfg_text
-    assert "不修改工厂销售统计口径配置" in ship_text
+    assert "按出货日期统计" in ship_text and "不修改销售统计口径配置" in ship_text
     labels = _local_labels([cfg, ship])
     assert any("销售/采购统计口径" in lbl for lbl in labels)
-    assert any("不修改工厂销售统计口径配置" in lbl for lbl in labels)
+    assert any("不修改销售统计口径配置" in lbl for lbl in labels)
 
 
 @pytest.mark.asyncio

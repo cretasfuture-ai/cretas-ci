@@ -819,7 +819,7 @@ async def answer(
         decided = period_mode.get("mode") == "ai" and "periods" in period_mode
         if unsupported := period_mode.get("unsupported"):
             filt = str(period_mode.get("unsupportedFilter") or "").strip()
-            if filt and (_has_period_reference(filt) or native_period.has_token(filt)):
+            if filt and re.fullmatch(r"(?:20\d{2}\s*年\s*)?(?:1[0-2]|0?[1-9])\s*月|20\d{2}-\d{2}(?:-\d{2})?", filt):
                 decided = False
             else:
                 text = conversation.unsupported_scope_message(unsupported, locale, filt)

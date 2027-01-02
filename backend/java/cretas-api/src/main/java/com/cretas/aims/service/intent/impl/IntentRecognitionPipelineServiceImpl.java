@@ -490,6 +490,18 @@ public class IntentRecognitionPipelineServiceImpl implements IntentRecognitionPi
         }
     }
 
+    @Override
+    public IntentMatchResult recognizeAuthorizedRead(String userInput, String factoryId,
+                                                     List<AIIntentConfig> reads, Long userId, String userRole) {
+        try (var scope = com.cretas.aims.service.consent.LlmEgressGuard.analysing(factoryId)) {
+            if (userInput == null || userInput.isBlank() || reads.isEmpty()) return IntentMatchResult.empty(userInput);
+            String input = stripHtmlTags(userInput);
+            var veto = earlyVetoGateResultOrNull(detectVetoKind(input), input);
+            if (veto != null) return veto;
+            return tryLlmFallback(input, input, factoryId, reads, null, ActionType.UNKNOWN, userId, userRole);
+        }
+    }
+
     private IntentMatchResult recognizeIntentWithConfidenceInScope(String userInput, String factoryId, int topN,
                                                                    Long userId, String userRole, String sessionId) {
         // This method body is identical to the original AIIntentServiceImpl.recognizeIntentWithConfidence.

@@ -350,7 +350,7 @@ public class IntentConfigManagementServiceImpl implements IntentConfigManagement
 
     // ==================== Private ====================
 
-    private boolean checkRolePermission(AIIntentConfig config, String userRole) {
+    public static boolean checkRolePermission(AIIntentConfig config, String userRole) {
         if (config == null || userRole == null) {
             return false;
         }

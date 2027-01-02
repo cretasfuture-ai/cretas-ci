@@ -200,6 +200,8 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "REPORT_EFFICIENCY": "某一时段（昨天、本周）的效率报表；跨时期对比用效率对比。",
     "SHIPMENT_CREATE": "新建发货单：登记客户、产品、数量；按订单确认发货用确认发货。",
     "SHIPMENT_CONFIRM_CREATE": "按销售订单确认发货并建发货单；说确认发货、按订单发货时选它。",
+    "INVENTORY_INBOUND_PERIOD_SUMMARY": "按期间汇总原料入库重量、成品入库总重量或入库批次数，无需批次号。",
+    "ABACA_WEIGHT_SUMMARY": "仅查单个抄码品批次的逐箱称重汇总，需要批次号或批次 ID。",
     "MATERIAL_BATCH_QUERY": "按品名查原料或批次还剩多少（含包装材料）及库存金额排名。能定位就直接查询即可。",
     "REPORT_FINISHED_GOODS_STOCK": "仅汇总全厂已制成产品的库存、可用及冻结数量，不支持按指定品名筛选。",
     # B883: WORK_PROCESS_TASK_COMPLETE 原描述含「报工」「产量」而 REPORT_PRODUCTION 未提及, 易把产量统计误判为写操作。
@@ -406,7 +408,7 @@ _LOCAL_SCOPE = {
     "ATTENDANCE_MONTHLY": "个人整月考勤统计，汇总出勤与缺勤天数、迟到早退次数和加班时长",
     "REPORT_INVENTORY": "当前原料库存汇总、库存金额与总货值、库龄和周转",
     "REPORT_FINISHED_GOODS_STOCK": "成品仓现有、可用、冻结的成品数量",
-    "MATERIAL_BATCH_QUERY": "查原辅料或包装材料余量、批次明细、库存金额排名",
+    "MATERIAL_BATCH_QUERY": "查原料入库批次列表、原辅料或包装材料还剩多少、库存金额排名",
     "MATERIAL_LOW_STOCK_ALERT": "仓库安全库存预警，只看余量和安全线，不提供补货建议",
     "STOCK_ALERT": "物料短缺量、建议补货数量，采购计划补货清单",
     "LINEAGE_QUERY": "原料批次谱系关系、上游各批次及下游生产批次和客户影响范围",

@@ -128,9 +128,11 @@ class InventoryInboundSummaryEntryContractTest {
         assertThat(response.at("/resultData/appliedTimeRange/to").asText()).isEqualTo(range[1].toString());
     }
 
-    @Test
-    void rawInboundWeightThisMonthIsSummedPerUnitNotListed() throws Exception {
-        JsonNode response = execute("本月原料入库重量是多少？", Map.of());
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"本月原料入库重量", "本月原料入库重量是多少？"})
+    void rawInboundWeightThisMonthIsSummedPerUnitNotListed(String question) throws Exception {
+        JsonNode response = execute(question, Map.of());
+        assertThat(response.path("status").asText()).isEqualTo("SUCCESS");
 
         String text = bodyText(response);
         assertThat(text).contains("145.5 kg", "10 箱", "共 4 批").doesNotContain("155.5", "批次号");

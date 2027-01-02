@@ -102,6 +102,10 @@ public class AIIntentServiceImpl implements AIIntentService {
     @Autowired(required = false)
     private com.cretas.aims.service.intent.IntentAccessModeFilter accessModeFilter;
 
+    @Autowired
+    @org.springframework.context.annotation.Lazy
+    private com.cretas.aims.service.execution.ClarificationCandidateService readVisibility;
+
     /**
      * 2026-10-07: 选中的意图执行门会拒绝这个人时, 在他能用的读意图里按同一句话重选
      * (仓库员「查库存」被短语表选成库存报表 → 没权限)。三个来源 (缓存 / Python / 旧管线) 的出口都过它。
@@ -412,7 +416,12 @@ public class AIIntentServiceImpl implements AIIntentService {
         List<Map<String, String>> turns = history == null ? Collections.emptyList() : history;
         Map<String, Object> taskSummary = taskState == null ? Map.of() : taskState;
         boolean contextual = !turns.isEmpty() || !taskSummary.isEmpty();
-        List<String> phraseCodes = pipelineService.phraseCandidateCodes(userInput, factoryId);
+        List<AIIntentConfig> reads = "READ".equalsIgnoreCase(mode) && readVisibility != null
+                && factoryId != null && userId != null
+                ? readVisibility.visibleReads(factoryId, userId, userRole, userPermissions) : null;
+        List<String> allowed = reads == null ? null : reads.stream().map(AIIntentConfig::getIntentCode).toList();
+        List<String> phraseCodes = pipelineService.phraseCandidateCodes(userInput, factoryId).stream()
+                .filter(code -> allowed == null || allowed.contains(code)).toList();
         boolean hasPhraseCandidates = !phraseCodes.isEmpty();
         // ===== Phase 2B-α: optional Python matcher branch =====
         // shouldUsePythonMatcher(factoryId) honours both the master flag and
@@ -518,6 +527,7 @@ public class AIIntentServiceImpl implements AIIntentService {
                         // ("READ=剔除写意图候选 | OPERATE=按 userPermissions 剔除无权限写意图"),
                         // 但在此之前全仓库没有任何一处给它们赋过值 —— Python 侧目录过滤一直是死的。
                         .mode(mode)
+                        .allowedReadIntentCodes(allowed)
                         .userPermissions(userPermissions == null ? null : List.copyOf(userPermissions))
                         .fallbackAcceptThreshold(askPolicyResolver == null ? null
                                 : askPolicyResolver.fallbackAcceptThreshold(factoryId))
@@ -545,13 +555,16 @@ public class AIIntentServiceImpl implements AIIntentService {
                         pyResult = withCatalogAccess(pythonClient.match(req), factoryId);
                     }
                 }
+                if (allowed != null && !withinReadOptions(pyResult, allowed, verifiedUploadId)) {
+                    return unavailableRead(userInput);
+                }
                 Map<String, Object> pythonTrace = pyResult == null ? null : pyResult.getDecisionTrace();
                 fallbackLevelEvidence = pythonTrace != null && pythonTrace.get("aiLevel") instanceof Map<?, ?> level
                         ? level : null;
                 // A worker can drop an assignment one refresh earlier than Java.
                 // A legacy response from that worker follows the legacy fallback.
                 legacyLevelAllowed = pythonTrace != null && !pythonTrace.containsKey("aiLevel");
-                if (levelResolutionRequired && !contextual && !hasPhraseCandidates && verifiedUploadId == null && pythonTrace != null
+                if (allowed == null && levelResolutionRequired && !contextual && !hasPhraseCandidates && verifiedUploadId == null && pythonTrace != null
                         && (fallbackLevelEvidence == null
                             || "config_unavailable".equals(fallbackLevelEvidence.get("reason")))) {
                     IntentMatchResult cached = intentResultCache.get(userInput, factoryId, role, businessType);
@@ -609,6 +622,9 @@ public class AIIntentServiceImpl implements AIIntentService {
                     recordStageHit("PYTHON_MATCH");
                     exitPass(com.cretas.aims.service.intent.LegacyIntentExitMetrics.SITE_RECOGNIZE_PIPELINE);
                     // The cache key omits user ID and mode. Keep permission-specific results out of it.
+                    if (allowed != null) {
+                        return applyAccessModeFilter(pyResult, factoryId, mode, userPermissions, userRole);
+                    }
                     IntentMatchResult selected = verifiedUploadId == null
                             && needsAuthorizedReadDecision(pyResult, userId, userRole)
                             ? retryForAuthorizedRead(pyResult, req, userId, userRole, userInput, redacted)
@@ -679,6 +695,16 @@ public class AIIntentServiceImpl implements AIIntentService {
                     factoryId, mode, userPermissions, userRole);
         }
 
+        // The unscoped Java pipeline can expand its own candidates from historical matches.
+        // For READ pass the same admitted catalog directly to its LLM fallback.
+        if (reads != null) {
+            if (reads.isEmpty()) return unavailableRead(userInput);
+            IntentMatchResult scoped = pipelineService.recognizeAuthorizedRead(userInput, factoryId, reads, userId, userRole);
+            if (scoped == null || !withinReadOptions(scoped, allowed, null)) return unavailableRead(userInput);
+            return applyAccessModeFilter(withLevelEvidence(scoped, fallbackLevelEvidence),
+                    factoryId, mode, userPermissions, userRole);
+        }
+
         // Legacy in-process pipeline (unchanged behavior — authoritative fallback path)
         IntentMatchResult legacyResult = pipelineService.recognizeIntentWithConfidence(
                 userInput, factoryId, topN, userId, userRole, sessionId);
@@ -701,6 +727,22 @@ public class AIIntentServiceImpl implements AIIntentService {
                 applyRoleRepick(withLevelEvidence(legacyResult, fallbackLevelEvidence),
                         userInput, factoryId, userId, userRole),
                 factoryId, mode, userPermissions, userRole);
+    }
+
+    private static boolean withinReadOptions(IntentMatchResult result, List<String> allowed, Long uploadId) {
+        if (result == null) return true;
+        java.util.function.Predicate<String> visible = code -> code != null && (allowed.contains(code)
+                || uploadId != null && com.cretas.aims.service.execution.UploadAnalysisEntryService.CODE.equals(code));
+        return (result.getBestMatch() == null || visible.test(result.getBestMatch().getIntentCode()))
+                && (result.getTopCandidates() == null || result.getTopCandidates().stream()
+                    .allMatch(candidate -> visible.test(candidate.getIntentCode())))
+                && (result.getAdditionalIntents() == null || result.getAdditionalIntents().stream()
+                    .allMatch(extra -> extra.getIntentCode() != null && allowed.contains(extra.getIntentCode())));
+    }
+
+    private static IntentMatchResult unavailableRead(String input) {
+        return IntentMatchResult.empty(input).toBuilder().requiresConfirmation(true)
+                .timingMs(Map.of("purposeConfirmationOnly", 1L)).build();
     }
 
     private static boolean isExactShortcut(IntentMatchResult result) {

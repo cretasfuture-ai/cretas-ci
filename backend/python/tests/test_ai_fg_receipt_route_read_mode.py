@@ -84,15 +84,27 @@ class CapturingOrchestrator:
         return SimpleNamespace(timingMs={})
 
 
-def _run_do_match(monkeypatch, mode, perms):
+def _run_do_match(monkeypatch, mode, perms, **options):
     monkeypatch.setattr(ai_api, "get_current_snapshot", lambda: SimpleNamespace(rows=[dict(r) for r in ROWS]))
     orch = CapturingOrchestrator()
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(ai_orchestrator=orch)))
     body = IntentMatchRequest(query="成品入库状态", factoryId="F006", userId="1309", role="factory_super_admin",
-                              businessType="FACTORY", mode=mode, userPermissions=perms)
+                              businessType="FACTORY", mode=mode, userPermissions=perms, **options)
     asyncio.run(ai_api._do_match(request, body))
     assert len(orch.calls) == 1
     return orch.calls[0]
+
+
+def test_initial_read_allowlist_preserves_receipt_exact_and_verified_upload(monkeypatch):
+    scoped = _run_do_match(monkeypatch, "READ", ["warehouse:read_write"], allowedReadIntentCodes=[FG])
+    assert codes(scoped["visible_intents"]) == [FG]
+    assert not scoped.get("require_decision")
+    empty = _run_do_match(monkeypatch, "READ", [], allowedReadIntentCodes=[])
+    assert not empty["visible_intents"]
+    upload = _run_do_match(monkeypatch, "READ", [], allowedReadIntentCodes=[], uploadSource={"uploadId": 1})
+    assert upload["upload_candidate"] and codes(upload["visible_intents"]) == ["UPLOAD_ANALYSIS"]
+    retry = _run_do_match(monkeypatch, "READ", [], allowedReadIntentCodes=[FG], requireDecision=True)
+    assert retry["require_decision"]
 
 
 def test_do_match_read_mode_passes_target_to_decision_candidates(monkeypatch):

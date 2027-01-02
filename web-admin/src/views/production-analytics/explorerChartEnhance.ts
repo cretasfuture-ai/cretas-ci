@@ -58,11 +58,17 @@ function formatValue(value: unknown, percent = false) {
   return formatExplorerCell(value) + (percent && typeof value === 'number' && Number.isFinite(value) ? '%' : '');
 }
 
+export interface EnhanceExplorerExtras {
+  showMeanLine?: boolean;
+  enableZoom?: boolean;
+}
+
 export function enhanceExplorerOption(
   option: Fields,
   spec: FactoryChartSpec,
   narrow: boolean,
   reducedMotion = false,
+  extras?: EnhanceExplorerExtras,
 ): Fields {
   const enhanced: ChartOption = structuredClone(option);
   const series = enhanced.series ?? [];
@@ -70,6 +76,8 @@ export function enhanceExplorerOption(
   const y = axes(enhanced.yAxis);
   const type = resolvedType(spec);
   const category = x?.type === 'category' && ['bar', 'stacked_bar', 'line', 'combo'].includes(type);
+  const count = category && Array.isArray(x.data) ? x.data.length : 0;
+  const hasZoom = Boolean(extras?.enableZoom && category && count > 8);
   const hasLegend = enhanced.legend ? enhanced.legend.show !== false : series.length > 1;
   const isRate = (i: number) => spec.y[i]?.metric.endsWith('_rate') ?? false;
   const percentAxis = (axis: Axis, i: number) => axis.name === '%' || axis.position === 'right' || i === 1
@@ -90,16 +98,22 @@ export function enhanceExplorerOption(
     enhanced.legend = { ...enhanced.legend, type: 'scroll', top: 6, itemGap: 14 };
   }
   if (category) {
-    const count = Array.isArray(x.data) ? x.data.length : 0;
     x.axisLabel = {
       ...x.axisLabel, interval: count > 16 && narrow ? 'auto' : 0, rotate: count > 5 ? 24 : 0,
       width: narrow ? 72 : 112, overflow: 'truncate', ellipsis: '…', fontSize: 12, color: '#475569',
     };
+    const baseBottom = count > 5 ? 92 : 64;
     enhanced.grid = {
       ...enhanced.grid, containLabel: true, left: narrow ? 8 : 20, right: narrow ? 20 : 48,
-      top: hasLegend ? 46 : 28, bottom: count > 5 ? 92 : 64,
+      top: hasLegend ? 46 : 28, bottom: hasZoom ? baseBottom + 34 : baseBottom,
     };
     enhanced.tooltip.axisPointer = { type: type === 'bar' || type === 'stacked_bar' ? 'shadow' : 'cross' };
+    if (hasZoom) {
+      enhanced.dataZoom = [
+        { type: 'inside', xAxisIndex: 0 },
+        { type: 'slider', xAxisIndex: 0, height: 18, bottom: 8, borderColor: '#cbd5e1', fillerColor: 'rgba(37, 99, 235, 0.14)' },
+      ];
+    }
   } else if (type === 'scatter' || type === 'heatmap') {
     enhanced.grid = {
       ...enhanced.grid, containLabel: true, left: type === 'scatter' ? 48 : 16,
@@ -120,7 +134,24 @@ export function enhanceExplorerOption(
     axis.axisLabel = { ...axis.axisLabel, formatter: (v: number) => formatValue(v, percent) };
   });
 
+  const nonCompSeries = series.filter(s => !s.isComparison);
   series.forEach((s, i) => {
+    if (s.isComparison) {
+      s.cursor = 'default';
+      s.symbolSize = 5;
+      s.lineStyle = { width: 2, type: 'dashed', opacity: 0.78, color: '#64748b', ...s.lineStyle };
+      s.itemStyle = { opacity: 0.78, color: '#64748b', ...s.itemStyle };
+      s.connectNulls = false;
+      if (!reducedMotion) {
+        s.animationDuration = 820;
+        s.animationEasing = 'cubicOut';
+        s.animationDelay = 240;
+      }
+      const compPercent = isRate(0);
+      s.tooltip = { ...s.tooltip, valueFormatter: (v: unknown) => formatValue(v, compPercent) };
+      return;
+    }
+
     s.cursor = 'pointer';
     if (s.type === 'bar') {
       const stacked = type === 'stacked_bar' || Boolean(s.stack);
@@ -149,6 +180,24 @@ export function enhanceExplorerOption(
       s.animationDuration = 640;
       s.animationDelay = (idx: number) => Math.min(idx * 16, 480);
     }
+
+    // Optional mean reference line on primary non-comparison series
+    if (extras?.showMeanLine && category && s === nonCompSeries[0]) {
+      const primaryPercent = isRate(0);
+      s.markLine = {
+        silent: true,
+        symbol: ['none', 'none'],
+        lineStyle: { type: 'dashed', color: '#f59e0b', width: 1.5 },
+        label: {
+          position: 'insideEndTop',
+          color: '#b45309',
+          fontSize: 11,
+          formatter: (p: { value?: unknown }) => formatValue(p?.value, primaryPercent),
+        },
+        data: [{ type: 'average' }],
+      };
+    }
+
     // The engine repeats the ordered metric list for each split.
     const metric = i % spec.y.length;
     const axis = s.yAxisIndex ?? (spec.y[metric]?.axis === 'right' ? 1 : 0);

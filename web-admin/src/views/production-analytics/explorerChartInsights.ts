@@ -15,7 +15,7 @@ export interface ExplorerKpiCard {
 
 export interface ExplorerFinding {
   id: string;
-  kind: 'peak' | 'low' | 'share' | 'cost' | 'trend' | 'secondary';
+  kind: 'peak' | 'low' | 'share' | 'cost' | 'trend' | 'secondary' | 'comparison';
   badge: string;
   text: string;
   xIndex?: number;
@@ -39,6 +39,14 @@ type Lang = 'zh' | 'en' | 'it';
 const COPY: Record<Lang, {
   total: string; avg: string; peak: string; low: string; top3Share: string; trendDelta: string;
   badgePeak: string; badgeLow: string; badgeShare: string; badgeCost: string; badgeTrend: string; badgeSecondary: string;
+  badgePrev: string; badgeYoy: string;
+  prevLabel: string; yoyLabel: string;
+  compNoData: (label: string, start: string, end: string) => string;
+  compUp: (label: string, pct: string, prev: string) => string;
+  compDown: (label: string, pct: string, prev: string) => string;
+  compFlat: (label: string, prev: string) => string;
+  diffOthers: string; diffCompare: string; diffExclude: string;
+  compareLabels: Record<string, string>;
   headlineEmpty: string;
   headlineCat: (dim: string, metric: string, peak: string, val: string, share?: string) => string;
   headlineTime: (metric: string, count: number, total: string, peak: string, peakVal: string) => string;
@@ -60,6 +68,14 @@ const COPY: Record<Lang, {
   zh: {
     total: '当前合计', avg: '均值', peak: '最高项', low: '最低项', top3Share: '前 3 占比', trendDelta: '前后半程变化',
     badgePeak: '峰值', badgeLow: '低谷', badgeShare: '集中度', badgeCost: '成本主力', badgeTrend: '趋势', badgeSecondary: '次指标',
+    badgePrev: '环比', badgeYoy: '同比',
+    prevLabel: '较上一周期', yoyLabel: '较去年同期',
+    compNoData: (lbl, s, e) => `${lbl}（${s} 至 ${e}）暂无可对比数据。`,
+    compUp: (lbl, pct, prev) => `${lbl}上升 ${pct}（基准 ${prev}）。`,
+    compDown: (lbl, pct, prev) => `${lbl}回落 ${pct}（基准 ${prev}）。`,
+    compFlat: (lbl, prev) => `${lbl}基本持平（基准 ${prev}）。`,
+    diffOthers: '归并其他', diffCompare: '对比', diffExclude: '排除',
+    compareLabels: { none: '无', previous_period: '环比上周期', yoy: '去年同期' },
     headlineEmpty: '当前视图暂无足够的可计算数据点。',
     headlineCat: (_, metric, peak, val, share) =>
       share
@@ -89,6 +105,14 @@ const COPY: Record<Lang, {
   en: {
     total: 'Total', avg: 'Average', peak: 'Peak', low: 'Lowest', top3Share: 'Top 3 share', trendDelta: 'Half-period shift',
     badgePeak: 'Peak', badgeLow: 'Low', badgeShare: 'Share', badgeCost: 'Cost driver', badgeTrend: 'Trend', badgeSecondary: 'Secondary',
+    badgePrev: 'Prior', badgeYoy: 'YoY',
+    prevLabel: 'vs prior period', yoyLabel: 'vs prior year',
+    compNoData: (lbl, s, e) => `No comparable data ${lbl} (${s} to ${e}).`,
+    compUp: (lbl, pct, prev) => `Up ${pct} ${lbl} (baseline ${prev}).`,
+    compDown: (lbl, pct, prev) => `Down ${pct} ${lbl} (baseline ${prev}).`,
+    compFlat: (lbl, prev) => `Essentially flat ${lbl} (baseline ${prev}).`,
+    diffOthers: 'Others', diffCompare: 'Compare', diffExclude: 'Exclude',
+    compareLabels: { none: 'Off', previous_period: 'Prior period', yoy: 'Prior year' },
     headlineEmpty: 'Not enough numeric data points for an automated summary.',
     headlineCat: (_, metric, peak, val, share) =>
       share
@@ -118,6 +142,14 @@ const COPY: Record<Lang, {
   it: {
     total: 'Totale', avg: 'Media', peak: 'Massimo', low: 'Minimo', top3Share: 'Quota primi 3', trendDelta: 'Variazione',
     badgePeak: 'Picco', badgeLow: 'Minimo', badgeShare: 'Quota', badgeCost: 'Voce chiave', badgeTrend: 'Trend', badgeSecondary: 'Secondario',
+    badgePrev: 'Prec.', badgeYoy: 'Anno prec.',
+    prevLabel: 'rispetto al periodo prec.', yoyLabel: "rispetto all'anno prec.",
+    compNoData: (lbl, s, e) => `Nessun dato ${lbl} (${s} – ${e}).`,
+    compUp: (lbl, pct, prev) => `In crescita del ${pct} ${lbl} (base ${prev}).`,
+    compDown: (lbl, pct, prev) => `In calo del ${pct} ${lbl} (base ${prev}).`,
+    compFlat: (lbl, prev) => `Sostanzialmente stabile ${lbl} (base ${prev}).`,
+    diffOthers: 'Altri', diffCompare: 'Confronto', diffExclude: 'Escludi',
+    compareLabels: { none: 'No', previous_period: 'Periodo prec.', yoy: 'Anno prec.' },
     headlineEmpty: 'Dati numerici insufficienti per generare una sintesi.',
     headlineCat: (_, metric, peak, val, share) =>
       share
@@ -190,9 +222,9 @@ export function buildExplorerAnalysis(
   }
   const opt = data.echartsOption as {
     xAxis?: { data?: unknown[] } | Array<{ data?: unknown[] }>;
-    series?: Array<{ name?: string; type?: string; data?: unknown[]; stack?: string }>;
+    series?: Array<{ name?: string; type?: string; data?: unknown[]; stack?: string; isComparison?: boolean }>;
   };
-  const series = opt.series ?? [];
+  const series = (opt.series ?? []).filter(s => !s.isComparison);
   if (!series.length) return { kpis: [], headline: c.headlineEmpty, findings: [] };
 
   const metricLabels = labelMap(catalog.metrics);
@@ -250,7 +282,9 @@ export function buildExplorerAnalysis(
 
   const sumVal = bucketPoints.reduce((a, p) => a + p.value, 0);
   const mainVal = isRate ? sumVal / bucketPoints.length : sumVal;
-  const sortedDesc = [...bucketPoints].sort((a, b) => b.value - a.value);
+  const rankable = bucketPoints.filter(p => p.key !== '__others__');
+  const rankingPool = rankable.length ? rankable : bucketPoints;
+  const sortedDesc = [...rankingPool].sort((a, b) => b.value - a.value);
   const peak = sortedDesc[0];
   const low = sortedDesc[sortedDesc.length - 1];
 
@@ -395,6 +429,35 @@ export function buildExplorerAnalysis(
     }
   }
 
+  // Period comparison overlay finding + KPI override when backend returned comparison summary
+  if (data.comparison && data.comparison.mode !== 'none') {
+    const comp = data.comparison;
+    const isYoy = comp.mode === 'yoy';
+    const badge = isYoy ? c.badgeYoy : c.badgePrev;
+    const lbl = isYoy ? c.yoyLabel : c.prevLabel;
+    if (!comp.hasData || comp.previousTotal == null) {
+      findings.unshift({ id: 'comparison', kind: 'comparison', badge, text: c.compNoData(lbl, comp.startDate, comp.endDate) });
+    } else if (comp.deltaPct != null) {
+      const prevText = formatWithUnit(comp.previousTotal, primaryUnit);
+      const compText = comp.deltaPct > 0.5 ? c.compUp(lbl, fmtPct(Math.abs(comp.deltaPct)), prevText)
+        : comp.deltaPct < -0.5 ? c.compDown(lbl, fmtPct(Math.abs(comp.deltaPct)), prevText)
+          : c.compFlat(lbl, prevText);
+      findings.unshift({ id: 'comparison', kind: 'comparison', badge, text: compText });
+      const compKpi: ExplorerKpiCard = {
+        id: 'comparison',
+        label: badge,
+        rawValue: comp.deltaPct,
+        formattedValue: `${comp.deltaPct > 0 ? '+' : ''}${fmtPct(comp.deltaPct)}`,
+        unit: '%',
+        subLabel: `${comp.startDate} → ${comp.endDate}`,
+        tone: comp.deltaPct > 0.5 ? 'positive' : comp.deltaPct < -0.5 ? 'warning' : 'neutral',
+      };
+      const trendIdx = kpis.findIndex(k => k.id === 'trend');
+      if (trendIdx >= 0) kpis[trendIdx] = compKpi;
+      else kpis.push(compKpi);
+    }
+  }
+
   return { kpis: kpis.slice(0, 4), headline, findings: findings.slice(0, 4) };
 }
 
@@ -447,6 +510,19 @@ export function describeSpecDiff(
   const nextProds = (next.filters.productTypeIds ?? []).join(',');
   if (prevProds !== nextProds) {
     pills.push({ key: 'products', label: `${c.diffFilter} → ${next.filters.productTypeIds?.length || c.diffAll}` });
+  }
+  const prevEx = (prev.filters.excludeProductTypeIds ?? []).join(',') + '|' + (prev.filters.excludeProcessNames ?? []).join(',');
+  const nextEx = (next.filters.excludeProductTypeIds ?? []).join(',') + '|' + (next.filters.excludeProcessNames ?? []).join(',');
+  if (prevEx !== nextEx) {
+    const count = (next.filters.excludeProductTypeIds?.length ?? 0) + (next.filters.excludeProcessNames?.length ?? 0);
+    pills.push({ key: 'exclude', label: `${c.diffExclude} → ${count || c.diffOff}` });
+  }
+  if (Boolean(prev.includeOthers) !== Boolean(next.includeOthers)) {
+    pills.push({ key: 'includeOthers', label: `${c.diffOthers} → ${next.includeOthers ? c.diffOn : c.diffOff}` });
+  }
+  if ((prev.compareMode ?? 'none') !== (next.compareMode ?? 'none')) {
+    const mode = next.compareMode ?? 'none';
+    pills.push({ key: 'compareMode', label: `${c.diffCompare} → ${c.compareLabels[mode] || mode}` });
   }
   return pills;
 }

@@ -1,45 +1,44 @@
 <template>
-  <el-card
-    class="indicator-card"
+  <UCard
+    class="indicator-card hover:shadow-md transition-shadow"
     :class="[
       `card-${alertLevelClass}`,
       { 'card-clickable': clickable },
       { 'card-loading': loading }
     ]"
-    shadow="hover"
     @click="onClick"
   >
     <div class="card-header">
       <div class="title-block">
         <span class="indicator-name">{{ indicator.name }}</span>
-        <el-tag v-if="indicator.category" size="small" class="category-tag">
+        <CompatTag v-if="indicator.category" size="small" class="category-tag">
           {{ categoryText }}
-        </el-tag>
+        </CompatTag>
         <!-- Sprint 11 BI deep-audit Finding-2 P1: mark F999_MOCK mirror codes -->
-        <el-tag v-if="isMirrored" type="warning" size="small" class="source-tag" effect="plain">
+        <CompatTag v-if="isMirrored" type="warning" size="small" class="source-tag" effect="plain">
           示例
-        </el-tag>
-        <el-tag v-else-if="isHidden" type="info" size="small" class="source-tag" effect="plain">
+        </CompatTag>
+        <CompatTag v-else-if="isHidden" type="info" size="small" class="source-tag" effect="plain">
           无权限查看
-        </el-tag>
-        <el-tag v-else-if="isFailed" type="danger" size="small" class="source-tag" effect="plain">
+        </CompatTag>
+        <CompatTag v-else-if="isFailed" type="danger" size="small" class="source-tag" effect="plain">
           计算失败
-        </el-tag>
-        <el-tag v-else-if="isMissingData" type="warning" size="small" class="source-tag" effect="plain">
+        </CompatTag>
+        <CompatTag v-else-if="isMissingData" type="warning" size="small" class="source-tag" effect="plain">
           暂无数据
-        </el-tag>
-        <el-tag v-else-if="isUnconfigured" type="info" size="small" class="source-tag" effect="plain">
+        </CompatTag>
+        <CompatTag v-else-if="isUnconfigured" type="info" size="small" class="source-tag" effect="plain">
           待配置
-        </el-tag>
+        </CompatTag>
       </div>
-      <el-tag
+      <CompatTag
         v-if="indicator.alertLevel && !isHidden && !isFailed && !isMissingData"
         :type="alertTagType"
         size="small"
         effect="dark"
       >
         {{ alertText }}
-      </el-tag>
+      </CompatTag>
     </div>
 
     <div class="card-body">
@@ -56,36 +55,36 @@
     </div>
 
     <div v-if="indicator.lastComputedAt && !isHidden && !isFailed && !isMissingData" class="card-footer">
-      <el-icon><Clock /></el-icon>
+      <CompatIcon><Clock /></CompatIcon>
       <span>{{ relativeTime(indicator.lastComputedAt) }}</span>
       <span v-if="periodLabel" class="period-label">{{ periodLabel }}</span>
-      <el-tag
+      <CompatTag
         v-if="indicator.computeStrategy"
         size="small"
         type="info"
         effect="plain"
       >
         {{ strategyText }}
-      </el-tag>
+      </CompatTag>
     </div>
     <div v-else class="card-footer card-footer-empty">
-      <el-icon><InfoFilled /></el-icon>
+      <CompatIcon><InfoFilled /></CompatIcon>
       <span>{{ statusText }}</span>
     </div>
 
     <!-- Sprint 12 #265: next-action button (dead-end → 跳 actionable 页, fool-proof Rule 5) -->
     <div v-if="actionHint && actionHint.route" class="card-action">
-      <el-button
+      <CompatButton
         text
         type="primary"
         size="small"
         @click.stop="goAction"
       >
         {{ actionHint.label }}
-        <el-icon class="action-arrow"><ArrowRight /></el-icon>
-      </el-button>
+        <CompatIcon class="action-arrow"><ArrowRight /></CompatIcon>
+      </CompatButton>
     </div>
-  </el-card>
+  </UCard>
 </template>
 
 <script setup lang="ts">
@@ -98,6 +97,9 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { Clock, InfoFilled, ArrowRight } from '@element-plus/icons-vue';
 import type { IndicatorValueStatus } from '@/api/indicator';
+import CompatButton from '@/components/compat/CompatButton.vue';
+import CompatIcon from '@/components/compat/CompatIcon.vue';
+import CompatTag from '@/components/compat/CompatTag.vue';
 
 /** Sprint 12 #265: KPI 卡片 next-action 提示 (后端 config.actionHint extract). */
 interface ActionHint {

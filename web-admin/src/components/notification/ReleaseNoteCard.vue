@@ -3,6 +3,8 @@ import { computed, ref, onMounted } from 'vue';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { fetchActiveReleaseNotes, type ReleaseNote } from '@/api/releaseNotes';
+import CompatButton from '@/components/compat/CompatButton.vue';
+import CompatTag from '@/components/compat/CompatTag.vue';
 
 /**
  * U-FEED-1 — in-app release-note feed. Mounted at app root so a fresh login
@@ -76,30 +78,29 @@ function renderMarkdown(md: string): string {
 
 <template>
   <div v-if="visibleNotes.length" class="release-note-stack" aria-live="polite">
-    <el-card
+    <UCard
       v-for="note in visibleNotes"
       :key="note.id"
-      class="release-note-card"
-      shadow="hover"
+      class="release-note-card hover:shadow-md transition-shadow"
     >
       <template #header>
         <div class="release-note-header">
           <div class="release-note-meta">
-            <el-tag size="small" :type="severityType(note.severity)">
+            <CompatTag size="small" :type="severityType(note.severity)">
               {{ note.version }}
-            </el-tag>
+            </CompatTag>
             <span class="release-note-title">{{ note.title }}</span>
           </div>
-          <el-button text :icon="undefined" size="small" @click="dismiss(note.id)">
+          <CompatButton text :icon="undefined" size="small" @click="dismiss(note.id)">
  
-          </el-button>
+          </CompatButton>
         </div>
       </template>
       <div class="release-note-body" v-html="renderMarkdown(note.body)" />
       <div class="release-note-footer">
         发布于 {{ note.publishedAt }}
       </div>
-    </el-card>
+    </UCard>
   </div>
 </template>
 

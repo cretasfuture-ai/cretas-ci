@@ -10,6 +10,9 @@ import type { EChartsOption, ECharts } from 'echarts';
 import type { TrendDataPoint, TimeGranularity } from '@/types/calibration';
 import { useChartInsight } from '@/composables/useChartInsight';
 import ChartInsight from '@/views/smart-bi/components/ChartInsight.vue';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
+import CompatRadioButton from '@/components/compat/CompatRadioButton.vue';
+import CompatRadioGroup from '@/components/compat/CompatRadioGroup.vue';
 
 interface Props {
   title?: string;
@@ -192,8 +195,8 @@ function handleResize() {
   });
 }
 
-function onGranularityChange(value: TimeGranularity) {
-  emit('granularityChange', value);
+function onGranularityChange(value: string | number | boolean) {
+  emit('granularityChange', value as TimeGranularity);
 }
 
 // Lifecycle
@@ -255,25 +258,25 @@ defineExpose({
   <div class="metrics-trend-chart" v-loading="loading">
     <div v-if="title || showGranularity" class="chart-header">
       <h3 v-if="title">{{ title }}</h3>
-      <el-radio-group
+      <CompatRadioGroup
         v-if="showGranularity"
         v-model="granularity"
         size="small"
         @change="onGranularityChange"
       >
-        <el-radio-button
+        <CompatRadioButton
           v-for="opt in granularityOptions"
           :key="opt.value"
           :value="opt.value"
         >
           {{ opt.label }}
-        </el-radio-button>
-      </el-radio-group>
+        </CompatRadioButton>
+      </CompatRadioGroup>
     </div>
     <div class="chart-wrapper">
       <div ref="chartRef" :style="{ width: '100%', height: height + 'px' }"></div>
       <div v-if="!data || data.length === 0" class="no-data">
-        <el-empty description="暂无数据" :image-size="80" />
+        <CompatEmpty description="暂无数据" :image-size="80" />
       </div>
     </div>
     <ChartInsight :insight="metricsInsight" :loading="metricsInsightLoading" depth="detailed" />

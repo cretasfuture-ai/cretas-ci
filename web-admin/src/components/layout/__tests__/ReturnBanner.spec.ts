@@ -15,8 +15,8 @@ vi.mock('vue-router', () => ({
 import ReturnBanner from '../ReturnBanner.vue';
 
 const stubs = {
-  'el-icon': { template: '<i><slot/></i>' },
-  'el-button': { template: '<button @click="$emit(\'click\')"><slot/></button>' },
+  UButton: { template: '<button @click="$emit(\'click\')"><slot name="leading"/><slot/></button>' },
+  UIcon: true,
   ArrowLeft: { template: '<span/>' },
   Close: { template: '<span/>' },
 };

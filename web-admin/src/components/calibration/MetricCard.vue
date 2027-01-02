@@ -6,6 +6,8 @@ import { CS_TOKENS } from '@/styles/csTokens'
  */
 import { computed } from 'vue';
 import { ArrowUp, ArrowDown, Minus } from '@element-plus/icons-vue';
+import CompatIcon from '@/components/compat/CompatIcon.vue';
+import CompatTooltip from '@/components/compat/CompatTooltip.vue';
 
 export type TrendDirection = 'up' | 'down' | 'flat';
 export type StatusType = 'success' | 'warning' | 'danger' | 'info';
@@ -107,9 +109,9 @@ function handleClick() {
     <!-- Header -->
     <div class="metric-header">
       <span class="metric-label">{{ label }}</span>
-      <el-tooltip v-if="description" :content="description" placement="top">
-        <el-icon class="info-icon"><InfoFilled /></el-icon>
-      </el-tooltip>
+      <CompatTooltip v-if="description" :content="description" placement="top">
+        <CompatIcon class="info-icon"><InfoFilled /></CompatIcon>
+      </CompatTooltip>
     </div>
 
     <!-- Value -->
@@ -120,11 +122,11 @@ function handleClick() {
 
     <!-- Trend -->
     <div class="metric-trend" :style="{ color: trendColors[trend] }">
-      <el-icon class="trend-icon">
+      <CompatIcon class="trend-icon">
         <ArrowUp v-if="trend === 'up'" />
         <ArrowDown v-else-if="trend === 'down'" />
         <Minus v-else />
-      </el-icon>
+      </CompatIcon>
       <span class="trend-value">{{ formattedChange }}</span>
       <span class="trend-label">{{ changeLabel }}</span>
     </div>

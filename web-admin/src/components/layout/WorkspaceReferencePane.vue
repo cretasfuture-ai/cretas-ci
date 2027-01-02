@@ -3,6 +3,7 @@ import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { navigationLabel, translateNavigation as t } from '@/i18n/navigation';
 import { Close } from '@element-plus/icons-vue';
 import type { WorkspaceTab } from '@/store/modules/workspace';
+import CompatButton from '@/components/compat/CompatButton.vue';
 
 const props = defineProps<{ tab: WorkspaceTab }>();
 defineEmits<{ close: [] }>();
@@ -73,8 +74,8 @@ const referenceUrl = computed(() => {
         <strong>{{ t('nav.reference.heading', { title: navigationLabel(tab.title) }) }}</strong>
         <span>{{ t('nav.reference.hint') }}</span>
       </div>
-      <el-button text :aria-pressed="synchronized" @click="toggleSync">{{ synchronized ? t('nav.reference.sync') : t('nav.reference.independent') }}</el-button>
-      <el-button :icon="Close" text :aria-label="t('nav.reference.close')" @click="$emit('close')" />
+      <CompatButton text :aria-pressed="synchronized" @click="toggleSync">{{ synchronized ? t('nav.reference.sync') : t('nav.reference.independent') }}</CompatButton>
+      <CompatButton :icon="Close" text :aria-label="t('nav.reference.close')" @click="$emit('close')" />
     </header>
     <div class="reference-frame-wrap">
       <iframe ref="frame" :src="referenceUrl" :title="t('nav.reference.frame', { title: navigationLabel(tab.title) })" tabindex="-1" @load="syncScroll()" />

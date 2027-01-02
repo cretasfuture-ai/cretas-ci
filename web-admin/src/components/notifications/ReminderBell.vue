@@ -6,6 +6,9 @@ import { Bell } from '@element-plus/icons-vue';
 import { getReminderBadge } from '@/api/reminder';
 import { ApiError } from '@/types/api';
 import { usePermissionStore } from '@/store/modules/permission';
+import CompatBadge from '@/components/compat/CompatBadge.vue';
+import CompatIcon from '@/components/compat/CompatIcon.vue';
+import CompatTooltip from '@/components/compat/CompatTooltip.vue';
 
 const router = useRouter();
 const { t } = useI18n();
@@ -60,13 +63,13 @@ onBeforeUnmount(stop);
 </script>
 
 <template>
-  <el-tooltip v-if="canSeeReminders && !forbidden" :content="t('common.notifications.reminders')" placement="bottom">
-    <el-badge :value="pending" :hidden="pending === 0" :max="99" class="reminder-bell">
-      <el-icon class="header-action" @click="goToReminders">
+  <CompatTooltip v-if="canSeeReminders && !forbidden" :content="t('common.notifications.reminders')" placement="bottom">
+    <CompatBadge :value="pending" :hidden="pending === 0" :max="99" class="reminder-bell">
+      <CompatIcon class="header-action" @click="goToReminders">
         <Bell />
-      </el-icon>
-    </el-badge>
-  </el-tooltip>
+      </CompatIcon>
+    </CompatBadge>
+  </CompatTooltip>
 </template>
 
 <style lang="scss" scoped>

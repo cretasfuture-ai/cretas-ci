@@ -12,7 +12,7 @@ describe('WorkflowBar compact status summary', () => {
   it('renders rectangular status items without circles or flow arrows', () => {
     const wrapper = mount(WorkflowBar, {
       props: { title: '生产计划状态', nodes },
-      global: { stubs: { 'el-icon': { template: '<i><slot /></i>' } } },
+      global: { stubs: { UIcon: true } },
     });
 
     expect(wrapper.text()).toContain('生产计划状态');
@@ -27,7 +27,7 @@ describe('WorkflowBar compact status summary', () => {
   it('keeps every status item keyboard-clickable through its native button', async () => {
     const wrapper = mount(WorkflowBar, {
       props: { nodes },
-      global: { stubs: { 'el-icon': { template: '<i><slot /></i>' } } },
+      global: { stubs: { UIcon: true } },
     });
 
     const first = wrapper.find('button.status-summary-item');

@@ -16,12 +16,12 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 import ReminderBell from '../ReminderBell.vue';
 
 const stubs = {
-  'el-tooltip': { template: '<div class="tip"><slot /></div>' },
-  'el-badge': {
-    props: ['value', 'hidden'],
-    template: '<div class="badge" :data-value="value"><slot /></div>',
+  UTooltip: { template: '<div class="tip"><slot /></div>' },
+  UChip: {
+    props: ['show', 'text', 'color'],
+    template: '<div class="badge" :data-value="text"><slot /></div>',
   },
-  'el-icon': { template: '<i class="icon"><slot /></i>' },
+  UIcon: true,
   Bell: { template: '<span />' },
 };
 

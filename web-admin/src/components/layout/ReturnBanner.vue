@@ -12,6 +12,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, Close } from '@element-plus/icons-vue';
 import { useAuthStore } from '@/store/modules/auth';
 import { periodReturnTarget } from '@/utils/accountingPeriodRecovery';
+import CompatButton from '@/components/compat/CompatButton.vue';
+import CompatIcon from '@/components/compat/CompatIcon.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -68,31 +70,31 @@ const handleDismiss = () => {
 
 <template>
   <div v-if="returnTo" class="return-banner" role="status" aria-live="polite">
-    <el-icon class="return-banner__icon"><ArrowLeft /></el-icon>
+    <CompatIcon class="return-banner__icon"><ArrowLeft /></CompatIcon>
     <span class="return-banner__text">
       处理完毕后，点击返回
       <strong v-if="returnTitle">「{{ returnTitle }}」</strong>
       <strong v-else>原页面</strong>
     </span>
     <div class="return-banner__actions">
-      <el-button
+      <CompatButton
         type="primary"
         size="small"
         plain
         @click="handleReturn"
       >
-        <el-icon><ArrowLeft /></el-icon>
+        <CompatIcon><ArrowLeft /></CompatIcon>
         返回原页面
-      </el-button>
-      <el-button
+      </CompatButton>
+      <CompatButton
         text
         size="small"
         class="return-banner__close"
         aria-label="关闭提示"
         @click="handleDismiss"
       >
-        <el-icon><Close /></el-icon>
-      </el-button>
+        <CompatIcon><Close /></CompatIcon>
+      </CompatButton>
     </div>
   </div>
 </template>

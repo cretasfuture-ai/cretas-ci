@@ -47,6 +47,7 @@ describe('IndicatorValueCard valueHidden', () => {
   it('says 无权限查看 instead of 未计算 / 待配置 when the value was withheld', () => {
     const wrapper = shallowMount(Card, {
       props: { indicator: { ...base, lastValue: null, lastComputedAt: '2026-11-16T08:00:00', valueHidden: true } },
+      global: { renderStubDefaultSlot: true, stubs: { UCard: { template: '<div><slot /></div>' } } },
     });
     expect(wrapper.find('.value-num').text()).toBe('无权限查看');
     expect(wrapper.text()).toContain('需要价格查看权限');
@@ -56,7 +57,10 @@ describe('IndicatorValueCard valueHidden', () => {
   });
 
   it('keeps 待配置 for a genuinely uncomputed indicator (negative control)', () => {
-    const wrapper = shallowMount(Card, { props: { indicator: { ...base, lastValue: null, lastComputedAt: null } } });
+    const wrapper = shallowMount(Card, {
+      props: { indicator: { ...base, lastValue: null, lastComputedAt: null } },
+      global: { renderStubDefaultSlot: true, stubs: { UCard: { template: '<div><slot /></div>' } } },
+    });
     expect(wrapper.text()).toContain('待配置');
     expect(wrapper.text()).not.toContain('无权限查看');
   });

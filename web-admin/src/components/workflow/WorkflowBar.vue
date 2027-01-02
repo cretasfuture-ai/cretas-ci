@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import { Loading } from '@element-plus/icons-vue';
 import type { WorkflowNode as WorkflowNodeData } from '@/types/workflow';
 import WorkflowNode from './WorkflowNode.vue';
+import CompatIcon from '@/components/compat/CompatIcon.vue';
 
 const { t: localize } = useT();
 
@@ -53,7 +54,7 @@ const showHeader = computed(
     </header>
 
     <div v-if="loading" class="workflow-bar-state">
-      <el-icon class="is-loading"><Loading /></el-icon>
+      <CompatIcon class="is-loading"><Loading /></CompatIcon>
       <span>{{ localize('common.workflowbar.text_4927a53bcc88') }}</span>
     </div>
 

@@ -5,6 +5,7 @@ import request from '@/api/request'
 import { serializeSandboxLifecycle } from '@/demo/f006SandboxLifecycle'
 import { refreshSandbox, sandboxSession } from '@/demo/f006Sandbox'
 import { endNativeDemo, finishNativeCleanup, installNativeDemoRuntime, nativePlayback, nativeProgram, nextNativeModule, pauseNativeDemo, startNativeDemo } from '@/demo/f006NativeRuntime'
+import CompatButton from '@/components/compat/CompatButton.vue'
 
 const dispose=installNativeDemoRuntime(useRouter())
 const props=withDefaults(defineProps<{bootstrapReady?:boolean}>(),{bootstrapReady:false})
@@ -30,10 +31,10 @@ onBeforeUnmount(()=>{live=false;if(timer)clearTimeout(timer);dispose();document.
     <section v-if="active" class="f006-native-toolbar" data-native-demo-toolbar data-testid="native-demo-toolbar" :data-demo-step="nativePlayback.index" :data-demo-running="nativePlayback.running" :data-demo-paused="nativePlayback.paused" :data-demo-awaiting-next="nativePlayback.awaitingNext" :data-demo-complete="nativePlayback.complete" :data-demo-error="nativePlayback.error || undefined" aria-label="原生页面演示控制">
       <strong>正在演示</strong>
       <span class="native-status" :title="nativePlayback.error || nativePlayback.stage" aria-live="polite">{{ nativePlayback.error || (nativePlayback.preparing ? '正在准备隔离演示，请稍候' : `${nativePlayback.index+1}/${nativeProgram.length} · ${nativePlayback.label} · ${nativePlayback.stage}`) }}<b v-if="nativePlayback.remaining && !nativePlayback.paused"> · {{ nativePlayback.remaining }}秒</b></span>
-      <el-button size="small" type="primary" :loading="nativePlayback.preparing" :disabled="!props.bootstrapReady || nativePlayback.ending || nativePlayback.preparing || nativePlayback.atomicRequests>0 || nativePlayback.awaitingNext || nativePlayback.complete || (nativePlayback.running&&!nativePlayback.paused)" @click="startNativeDemo">{{ startLabel }}</el-button>
-      <el-button size="small" :disabled="!nativePlayback.running || nativePlayback.paused" @click="pauseNativeDemo()">暂停</el-button>
-      <el-button size="small" type="success" :disabled="!nativePlayback.awaitingNext || nativePlayback.running" @click="nextNativeModule">下一模块</el-button>
-      <el-button size="small" type="warning" plain :loading="nativePlayback.ending" :disabled="nativePlayback.ending||nativePlayback.preparing||nativePlayback.atomicRequests>0" @click="end">结束并清空</el-button>
+      <CompatButton size="small" type="primary" :loading="nativePlayback.preparing" :disabled="!props.bootstrapReady || nativePlayback.ending || nativePlayback.preparing || nativePlayback.atomicRequests>0 || nativePlayback.awaitingNext || nativePlayback.complete || (nativePlayback.running&&!nativePlayback.paused)" @click="startNativeDemo">{{ startLabel }}</CompatButton>
+      <CompatButton size="small" :disabled="!nativePlayback.running || nativePlayback.paused" @click="pauseNativeDemo()">暂停</CompatButton>
+      <CompatButton size="small" type="success" :disabled="!nativePlayback.awaitingNext || nativePlayback.running" @click="nextNativeModule">下一模块</CompatButton>
+      <CompatButton size="small" type="warning" plain :loading="nativePlayback.ending" :disabled="nativePlayback.ending||nativePlayback.preparing||nativePlayback.atomicRequests>0" @click="end">结束并清空</CompatButton>
     </section>
   </Teleport>
 </template>

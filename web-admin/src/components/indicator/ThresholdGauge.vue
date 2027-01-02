@@ -8,9 +8,9 @@
         </span>
         <span v-if="unit" class="value-unit">{{ unit }}</span>
       </div>
-      <el-tag v-if="alertLevel" :type="alertTagType" effect="dark" size="small">
+      <CompatTag v-if="alertLevel" :type="alertTagType" effect="dark" size="small">
         {{ alertText }}
-      </el-tag>
+      </CompatTag>
     </div>
 
     <!-- 阈值色带 -->
@@ -59,7 +59,7 @@
     </div>
 
     <div v-else-if="!loading" class="no-thresholds">
-      <el-empty :image-size="40" description="暂未配置阈值" />
+      <CompatEmpty :image-size="40" description="暂未配置阈值" />
     </div>
   </div>
 </template>
@@ -79,6 +79,8 @@
  */
 import { computed } from 'vue';
 import type { ThresholdResponse, AlertLevel } from '@/api/indicator';
+import CompatEmpty from '@/components/compat/CompatEmpty.vue';
+import CompatTag from '@/components/compat/CompatTag.vue';
 
 interface Props {
   currentValue?: number | null;

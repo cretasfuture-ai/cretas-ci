@@ -2,8 +2,8 @@
  "version": 1,
  "batch": "INTENT-DISTILL-20261111",
  "generated_by": "scripts/finetune/build_clarify_rubric.py",
- "source_head": "07aa28e5d126b0c7c18bec785f2868439a9bfe6a",
- "fingerprint": "28db54f44819c9663edc537ea79a7e61aa74cc9813188c3c4bbfbb3e07676efc",
+ "source_head": "c73f51369623cec306f62ea1f191983dff50cf74",
+ "fingerprint": "fe4d0c72797f5b007b9ee605537fdb97e9a7443eea994bf7c5dec2e11fd91b90",
  "purpose": "Luna 与 Terra 各自独立依据本标准判断 NEED_CLARIFY；只读意图的参数来自 Java Tool 源码。老师一致仍只是银标。",
  "rules": [
   {
@@ -21,7 +21,7 @@
    "label": "NEED_CLARIFY",
    "rule": "候选里有两个以上功能都说得通、含义不同，state 也无法排除其中之一：先问用户要哪一个。",
    "source": [
-    "backend/python/ai/matcher/decision.py:696"
+    "backend/python/ai/matcher/decision.py:700"
    ],
    "brief": "两个以上候选都说得通、含义不同，state 也排除不了 → 问"
   },
@@ -39,7 +39,7 @@
    "label": "NEED_CLARIFY",
    "rule": "功能已经确定，但该功能 intents[*].must_ask 里的参数（必填且无默认值）在当前句和 state 里都拿不到：先问这个参数。只看 must_ask；defaults 和 optional 里的参数缺了不问。",
    "source": [
-    "backend/python/ai/matcher/decision.py:699",
+    "backend/python/ai/matcher/decision.py:703",
     "backend/python/ai/matcher/decision.py:137"
    ],
    "brief": "功能已定，但它的 must_ask 参数在句子和 state 里都没有 → 问；defaults/其余参数缺了不问"
@@ -76,7 +76,7 @@
    "label": "NEED_CLARIFY",
    "rule": "state.pending_fields 不为空（系统正在等用户回答这些字段），而当前句没有给出其中任何一个字段的值，只是含糊地催促或重复任务（如“这个先弄一下”“看一下”“帮我处理”），也没有换任务或取消：是 NEED_CLARIFY（继续追问该字段），不是 CHANGE_PARAM——CHANGE_PARAM 要求句子里真的有新参数值。",
    "source": [
-    "backend/python/ai/matcher/decision.py:697",
+    "backend/python/ai/matcher/decision.py:701",
     "scripts/finetune/distill_pipeline.py:33"
    ],
    "brief": "pending_fields 不为空，句子没给出其中任何字段的值，只是含糊催促/重复任务 → NEED_CLARIFY（不是 CHANGE_PARAM）"
@@ -1620,22 +1620,28 @@
     {
      "param": "endDate",
      "description": "结束日期，格式：YYYY-MM-DD，默认今天",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:58",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:64",
      "default": "见描述"
     },
     {
      "param": "startDate",
      "description": "开始日期，格式：YYYY-MM-DD，默认本月1号",
-     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:52",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:58",
      "default": "见描述"
     }
    ],
-   "optional": [],
+   "optional": [
+    {
+     "param": "date",
+     "description": "单日统计日期，格式：YYYY-MM-DD；传入后同时作为开始和结束日期",
+     "source": "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:52"
+    }
+   ],
    "schema_source": [
     "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:42"
    ],
    "required_source": [
-    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:67"
+    "backend/java/cretas-api/src/main/java/com/cretas/aims/ai/tool/impl/hr/AttendanceStatsByDeptTool.java:73"
    ]
   },
   "ATTENDANCE_STATUS": {

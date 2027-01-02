@@ -208,6 +208,8 @@ _ORDER_OPTION_DESCRIPTIONS = {
     "WORK_PROCESS_TASK_COMPLETE": "写入操作：登记、提交或完成工序任务报工；只查报工或产量统计用生产报表。",
     "BATCH_TRACE_BY_CUSTOMER": "按客户名和出货日期反查生产批次及所用原料批次，不需批次号。",
     "LINEAGE_QUERY": "仅已知具体批次号时查原料批次谱系及下游生产批次，按客户日期反查用按客户日期追溯批次。",
+    "ATTENDANCE_STATS_BY_DEPT": "按各部门/各班组分别统计今日或指定区间的出勤人数，供多个部门比较（非查个人打卡）",
+    "ATTENDANCE_TODAY": "仅限今天的个人到岗和离岗时间、打卡记录及工时，默认查本人，历史日期不适用，不查各部门或各班组人数汇总",
 }
 
 # 仅注入 Choice / write_vs_read 的 intent_text(), 保持 _catalog_line() 的 shortlist 格式不变。
@@ -265,6 +267,8 @@ _SHORT_SCOPES = {
     "SHIPMENT_STATS": "按期间汇总出货单总数和各状态单数，按出货日期统计，不修改销售统计口径配置。",
     "BATCH_TRACE_BY_CUSTOMER": "按客户名和出货日期反查生产批次及所用原料批次，不需批次号。",
     "LINEAGE_QUERY": "仅已知具体批次号时查原料批次谱系及下游生产批次，按客户日期反查用按客户日期追溯批次。",
+    "ATTENDANCE_STATS_BY_DEPT": "按各部门/各班组分别统计今日或指定区间的出勤人数，供多个部门比较（非查个人打卡）",
+    "ATTENDANCE_TODAY": "仅限今天的个人到岗和离岗时间、打卡记录及工时，默认查本人，历史日期不适用，不查各部门或各班组人数汇总",
 }
 
 
@@ -463,10 +467,10 @@ _LOCAL_SCOPE = {
     "FACTORY_CONFIG_AGENT": _SHORT_SCOPES["FACTORY_CONFIG_AGENT"],
     "SHIPMENT_STATS": _SHORT_SCOPES["SHIPMENT_STATS"],
     "ATTENDANCE_DEPARTMENT": "指定一个部门的出勤人数、缺勤和迟到早退汇总",
-    "ATTENDANCE_STATS_BY_DEPT": "按部门分别统计各部门出勤，供多个部门之间比较",
+    "ATTENDANCE_STATS_BY_DEPT": _SHORT_SCOPES["ATTENDANCE_STATS_BY_DEPT"],
     "ATTENDANCE_STATS": "考勤总体指标，如出勤率、迟到率和平均工时",
     "ATTENDANCE_STATUS": "指定员工此刻的在岗状态",
-    "ATTENDANCE_TODAY": "仅限今天的员工到岗和离岗时间、打卡记录及工时，默认查本人，历史日期不适用",
+    "ATTENDANCE_TODAY": _SHORT_SCOPES["ATTENDANCE_TODAY"],
     "BATCH_CONSUMPTION_ADJUST": "修改生产批次实际用料数量",
     "BATCH_CONSUMPTION_QUERY": "查生产批次耗料明细和物料清单完成情况",
     "FACTORY_MR_CLOSE": "关闭领料单并计算应退物料",

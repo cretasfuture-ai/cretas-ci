@@ -113,6 +113,7 @@ function Start-StageReranker($State, $Run, $Environment, $Python, $Source) {
     $key = Get-StageSecret 'stage-rerank'
     Start-StageProcess reranker $Python @('-B','-m','uvicorn','app:app','--host','127.0.0.1',
         '--port','18191','--no-access-log') $source $Run $State @{
+        RERANK_PACKED_XLMR = (Get-StageSetting CRETAS_STAGE_RERANK_PACKED) ?? '1'
         RERANK_KEY = $key; MODEL_DIR = $folder; HF_HUB_OFFLINE = '1'; TRANSFORMERS_OFFLINE = '1'
     }
     Wait-StageListener $State.processes.reranker 18191

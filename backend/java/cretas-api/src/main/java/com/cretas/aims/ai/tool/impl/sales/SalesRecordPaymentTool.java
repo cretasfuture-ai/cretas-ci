@@ -2,8 +2,10 @@ package com.cretas.aims.ai.tool.impl.sales;
 
 import com.cretas.aims.ai.tool.AbstractBusinessTool;
 import com.cretas.aims.security.ActorIdentityGuard;
+import com.cretas.aims.entity.Customer;
 import com.cretas.aims.entity.enums.PaymentMethod;
 import com.cretas.aims.entity.finance.ArApTransaction;
+import com.cretas.aims.repository.CustomerRepository;
 import com.cretas.aims.service.finance.ArApService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +20,9 @@ public class SalesRecordPaymentTool extends AbstractBusinessTool {
 
     @Autowired
     private ArApService arApService;
+
+    @Autowired(required = false)
+    private CustomerRepository customerRepository;
 
     @Override
     public String getToolName() {
@@ -124,6 +129,106 @@ public class SalesRecordPaymentTool extends AbstractBusinessTool {
     @Override
     public AccessMode getAccessMode() {
         return AccessMode.WRITE;
+    }
+
+    @Override
+    public boolean supportsPreview() {
+        return true;
+    }
+
+    @Override
+    public boolean previewCreatesNewRecordOnly() {
+        return true;
+    }
+
+    @Override
+    protected Map<String, Object> doPreview(String factoryId, Map<String, Object> params, Map<String, Object> context) {
+        ActorIdentityGuard.requireFactoryToolActor(factoryId, context);
+        String counterpartyId = getString(params, "counterpartyId");
+        BigDecimal amount = getBigDecimal(params, "amount");
+        String paymentReference = getString(params, "paymentReference");
+        String salesOrderId = getString(params, "salesOrderId");
+        String remark = getString(params, "remark");
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("status", "PREVIEW");
+        result.put("action", "CREATE");
+        result.put("factoryId", factoryId);
+        result.put("counterpartyId", counterpartyId);
+        result.put("salesOrderId", salesOrderId);
+        result.put("amount", amount);
+        result.put("paymentReference", paymentReference);
+        result.put("remark", remark);
+
+        if (counterpartyId == null || counterpartyId.isBlank()) {
+            result.put("canDo", false);
+            result.put("status", "PREVIEW_BLOCKED");
+            result.put("message", "缺少客户ID，无法预览收款。");
+            return result;
+        }
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            result.put("canDo", false);
+            result.put("status", "PREVIEW_BLOCKED");
+            result.put("message", "收款金额必须大于 0。");
+            return result;
+        }
+        PaymentMethod parsedMethod;
+        try {
+            parsedMethod = method(params);
+        } catch (IllegalArgumentException e) {
+            result.put("canDo", false);
+            result.put("status", "PREVIEW_BLOCKED");
+            result.put("message", "付款方式无效，请使用 BANK_TRANSFER、CASH、WECHAT、ALIPAY 或 CHECK。");
+            return result;
+        }
+        result.put("paymentMethod", parsedMethod.name());
+
+        if (paymentReference != null && !paymentReference.isBlank()
+                && arApService != null
+                && arApService.existsPaymentReference(factoryId, paymentReference)) {
+            result.put("canDo", false);
+            result.put("status", "PREVIEW_BLOCKED");
+            result.put("message", "收款单号已存在，请勿重复提交: " + paymentReference);
+            return result;
+        }
+
+        Map<String, Object> currentValues = new LinkedHashMap<>();
+        if (customerRepository != null) {
+            Optional<Customer> customerOpt = customerRepository.findByIdAndFactoryId(counterpartyId, factoryId);
+            if (customerOpt.isEmpty()) {
+                result.put("canDo", false);
+                result.put("status", "PREVIEW_BLOCKED");
+                result.put("message", "未找到该工厂下的客户: " + counterpartyId);
+                return result;
+            }
+            BigDecimal balance = customerOpt.get().getCurrentBalance();
+            currentValues.put("currentBalance", balance != null ? balance : BigDecimal.ZERO);
+        }
+
+        Map<String, Object> newValues = new LinkedHashMap<>();
+        newValues.put("counterpartyId", counterpartyId);
+        newValues.put("amount", amount);
+        newValues.put("paymentMethod", parsedMethod.name());
+        if (salesOrderId != null && !salesOrderId.isBlank()) {
+            newValues.put("salesOrderId", salesOrderId);
+        }
+        if (paymentReference != null && !paymentReference.isBlank()) {
+            newValues.put("paymentReference", paymentReference);
+        }
+        if (remark != null && !remark.isBlank()) {
+            newValues.put("remark", remark);
+        }
+
+        result.put("canDo", true);
+        result.put("currentValues", currentValues);
+        result.put("newValues", newValues);
+        result.put("message", String.format(
+                "即将记录客户 %s 收款 %s 元（方式=%s%s）。确认后执行。",
+                counterpartyId,
+                amount.stripTrailingZeros().toPlainString(),
+                parsedMethod.name(),
+                salesOrderId != null && !salesOrderId.isBlank() ? ", 订单=" + salesOrderId : ""));
+        return result;
     }
 
     /**

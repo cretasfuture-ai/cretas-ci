@@ -547,6 +547,13 @@ public class ArApServiceImpl implements ArApService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean existsPaymentReference(String factoryId, String paymentReference) {
+        return paymentReference != null && !paymentReference.isBlank()
+                && transactionRepository.existsByFactoryIdAndPaymentReference(factoryId, paymentReference);
+    }
+
+    @Override
     @Transactional
     public ArApTransaction recordArPayment(String factoryId, String customerId,
                                             String salesOrderId, BigDecimal amount,

@@ -3519,9 +3519,9 @@ descriptors:
   - toolName: "sales_record_payment"
     implementationClass: "com.cretas.aims.ai.tool.impl.sales.SalesRecordPaymentTool"
     provenance: LEGACY_INFERRED
-    actionType: READ
-    riskLevel: LOW
-    supportsPreview: false
+    actionType: WRITE
+    riskLevel: MEDIUM
+    supportsPreview: true
     requiresPermission: false
     requiredPermissions: ["finance:read_write"]
     version: "1.0.0"
@@ -3529,7 +3529,7 @@ descriptors:
     overrideFlags:
       actionType: false
       riskLevel: false
-      supportsPreview: false
+      supportsPreview: true
       requiresPermission: false
       hasPermission: false
       requiredPermissions: true

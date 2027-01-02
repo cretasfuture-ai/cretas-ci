@@ -62,43 +62,43 @@ type NavigationProp = NativeStackNavigationProp<FAManagementStackParamList, 'Int
 type RouteType = RouteProp<FAManagementStackParamList, 'IntentConfigDetail'>;
 
 // 分类配置
-const CATEGORY_CONFIG: Record<string, { label: string; color: string; icon: string }> = {
-  ANALYSIS: { label: '分析类', color: '#1890ff', icon: 'chart-line' },
-  DATA_OP: { label: '数据操作', color: '#52c41a', icon: 'database-edit' },
-  FORM: { label: '表单类', color: '#722ed1', icon: 'form-select' },
-  SCHEDULE: { label: '排程类', color: '#fa8c16', icon: 'calendar-clock' },
-  SYSTEM: { label: '系统类', color: '#8c8c8c', icon: 'cog' },
-  QUERY: { label: '查询类', color: '#13c2c2', icon: 'magnify' },
-  EQUIPMENT: { label: '设备类', color: '#eb2f96', icon: 'chip' },
-  HR: { label: '人事类', color: '#f5222d', icon: 'badge-account' },
+const CATEGORY_CONFIG: Record<string, { color: string; icon: string }> = {
+  ANALYSIS: { color: '#1890ff', icon: 'chart-line' },
+  DATA_OP: { color: '#52c41a', icon: 'database-edit' },
+  FORM: { color: '#722ed1', icon: 'form-select' },
+  SCHEDULE: { color: '#fa8c16', icon: 'calendar-clock' },
+  SYSTEM: { color: '#8c8c8c', icon: 'cog' },
+  QUERY: { color: '#13c2c2', icon: 'magnify' },
+  EQUIPMENT: { color: '#eb2f96', icon: 'chip' },
+  HR: { color: '#f5222d', icon: 'badge-account' },
 };
 
 // 敏感度配置
-const SENSITIVITY_CONFIG: Record<SensitivityLevel, { label: string; color: string }> = {
-  LOW: { label: '低', color: '#52c41a' },
-  MEDIUM: { label: '中', color: '#fa8c16' },
-  HIGH: { label: '高', color: '#f5222d' },
-  CRITICAL: { label: '严重', color: '#722ed1' },
+const SENSITIVITY_CONFIG: Record<SensitivityLevel, { color: string }> = {
+  LOW: { color: '#52c41a' },
+  MEDIUM: { color: '#fa8c16' },
+  HIGH: { color: '#f5222d' },
+  CRITICAL: { color: '#722ed1' },
 };
 
 // 规则类型配置
-const RULE_TYPE_CONFIG: Record<string, { label: string; color: string }> = {
-  REGEX: { label: '正则表达式', color: '#1890ff' },
-  KEYWORD: { label: '关键词', color: '#52c41a' },
-  CONDITION: { label: '条件判断', color: '#fa8c16' },
-  SCRIPT: { label: '脚本', color: '#722ed1' },
+const RULE_TYPE_CONFIG: Record<string, { color: string }> = {
+  REGEX: { color: '#1890ff' },
+  KEYWORD: { color: '#52c41a' },
+  CONDITION: { color: '#fa8c16' },
+  SCRIPT: { color: '#722ed1' },
 };
 
 // 参数类型配置
-const PARAMETER_TYPE_CONFIG: Record<ParameterDataType, { label: string; color: string }> = {
-  STRING: { label: '字符串', color: '#1890ff' },
-  NUMBER: { label: '数字', color: '#52c41a' },
-  BOOLEAN: { label: '布尔值', color: '#fa8c16' },
-  DATE: { label: '日期', color: '#722ed1' },
-  DATETIME: { label: '日期时间', color: '#eb2f96' },
-  ENUM: { label: '枚举', color: '#13c2c2' },
-  ARRAY: { label: '数组', color: '#f5222d' },
-  OBJECT: { label: '对象', color: '#8c8c8c' },
+const PARAMETER_TYPE_CONFIG: Record<ParameterDataType, { color: string }> = {
+  STRING: { color: '#1890ff' },
+  NUMBER: { color: '#52c41a' },
+  BOOLEAN: { color: '#fa8c16' },
+  DATE: { color: '#722ed1' },
+  DATETIME: { color: '#eb2f96' },
+  ENUM: { color: '#13c2c2' },
+  ARRAY: { color: '#f5222d' },
+  OBJECT: { color: '#8c8c8c' },
 };
 
 // Tab 类型
@@ -165,12 +165,12 @@ export function IntentConfigDetailScreen() {
       setRules(rulesData);
     } catch (error) {
       console.error('加载意图配置失败:', error);
-      Alert.alert('加载失败', '无法加载意图配置详情');
+      Alert.alert(t('intentConfigDetail.alerts.loadFailedTitle'), t('intentConfigDetail.alerts.loadFailedMessage'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [intentCode, factoryId]);
+  }, [intentCode, factoryId, t]);
 
   useEffect(() => {
     loadData();
@@ -188,12 +188,12 @@ export function IntentConfigDetailScreen() {
     try {
       setSaving(true);
       await intentConfigApiClient.updateIntent(intentCode, editedConfig, factoryId);
-      Alert.alert('保存成功', '意图配置已更新');
+      Alert.alert(t('intentConfigDetail.alerts.saveSuccessTitle'), t('intentConfigDetail.alerts.saveConfigSuccess'));
       setHasChanges(false);
       loadData();
     } catch (error) {
       console.error('保存失败:', error);
-      Alert.alert('保存失败', '无法保存意图配置');
+      Alert.alert(t('intentConfigDetail.alerts.saveFailedTitle'), t('intentConfigDetail.alerts.saveConfigFailed'));
     } finally {
       setSaving(false);
     }
@@ -208,14 +208,14 @@ export function IntentConfigDetailScreen() {
       loadData();
     } catch (error) {
       console.error('切换状态失败:', error);
-      Alert.alert('操作失败', '无法切换启用状态');
+      Alert.alert(t('intentConfigDetail.alerts.toggleFailedTitle'), t('intentConfigDetail.alerts.toggleFailedMessage'));
     }
   };
 
   // 执行测试
   const handleTest = async () => {
     if (!testInput.trim()) {
-      Alert.alert('请输入测试文本');
+      Alert.alert(t('intentConfigDetail.alerts.testInputRequired'));
       return;
     }
 
@@ -226,7 +226,7 @@ export function IntentConfigDetailScreen() {
       setTestResult(result);
     } catch (error) {
       console.error('测试失败:', error);
-      Alert.alert('测试失败', '意图测试执行失败');
+      Alert.alert(t('intentConfigDetail.alerts.testFailedTitle'), t('intentConfigDetail.alerts.testFailedMessage'));
     } finally {
       setTesting(false);
     }
@@ -243,19 +243,19 @@ export function IntentConfigDetailScreen() {
       setParameterModalVisible(false);
       setEditingParameter(null);
       loadData();
-      Alert.alert('保存成功', '参数配置已更新');
+      Alert.alert(t('intentConfigDetail.alerts.saveSuccessTitle'), t('intentConfigDetail.alerts.saveParamSuccess'));
     } catch (error) {
       console.error('保存参数失败:', error);
-      Alert.alert('保存失败', '无法保存参数配置');
+      Alert.alert(t('intentConfigDetail.alerts.saveFailedTitle'), t('intentConfigDetail.alerts.saveParamFailed'));
     }
   };
 
   // 删除参数
   const handleDeleteParameter = (param: IntentParameter) => {
-    Alert.alert('确认删除', `确定要删除参数 "${param.displayName}" 吗？`, [
-      { text: '取消', style: 'cancel' },
+    Alert.alert(t('intentConfigDetail.alerts.confirmDeleteTitle'), t('intentConfigDetail.alerts.confirmDeleteParam', { name: param.displayName }), [
+      { text: t('intentConfigDetail.alerts.cancel'), style: 'cancel' },
       {
-        text: '删除',
+        text: t('intentConfigDetail.alerts.delete'),
         style: 'destructive',
         onPress: async () => {
           try {
@@ -264,7 +264,7 @@ export function IntentConfigDetailScreen() {
             loadData();
           } catch (error) {
             console.error('删除参数失败:', error);
-            Alert.alert('删除失败', '无法删除参数');
+            Alert.alert(t('intentConfigDetail.alerts.deleteParamFailedTitle'), t('intentConfigDetail.alerts.deleteParamFailed'));
           }
         },
       },
@@ -282,19 +282,19 @@ export function IntentConfigDetailScreen() {
       setRuleModalVisible(false);
       setEditingRule(null);
       loadData();
-      Alert.alert('保存成功', '规则配置已更新');
+      Alert.alert(t('intentConfigDetail.alerts.saveSuccessTitle'), t('intentConfigDetail.alerts.saveRuleSuccess'));
     } catch (error) {
       console.error('保存规则失败:', error);
-      Alert.alert('保存失败', '无法保存规则配置');
+      Alert.alert(t('intentConfigDetail.alerts.saveFailedTitle'), t('intentConfigDetail.alerts.saveRuleFailed'));
     }
   };
 
   // 删除规则
   const handleDeleteRule = (rule: IntentRule) => {
-    Alert.alert('确认删除', `确定要删除规则 "${rule.ruleName}" 吗？`, [
-      { text: '取消', style: 'cancel' },
+    Alert.alert(t('intentConfigDetail.alerts.confirmDeleteTitle'), t('intentConfigDetail.alerts.confirmDeleteRule', { name: rule.ruleName }), [
+      { text: t('intentConfigDetail.alerts.cancel'), style: 'cancel' },
       {
-        text: '删除',
+        text: t('intentConfigDetail.alerts.delete'),
         style: 'destructive',
         onPress: async () => {
           try {
@@ -303,7 +303,7 @@ export function IntentConfigDetailScreen() {
             loadData();
           } catch (error) {
             console.error('删除规则失败:', error);
-            Alert.alert('删除失败', '无法删除规则');
+            Alert.alert(t('intentConfigDetail.alerts.deleteRuleFailedTitle'), t('intentConfigDetail.alerts.deleteRuleFailed'));
           }
         },
       },
@@ -320,27 +320,29 @@ export function IntentConfigDetailScreen() {
   const renderBasicTab = () => {
     if (!intentConfig) return null;
 
-    const categoryConfig = CATEGORY_CONFIG[intentConfig.intentCategory] || { label: intentConfig.intentCategory, color: '#8c8c8c', icon: 'help-circle' };
-    const sensitivityConfig = SENSITIVITY_CONFIG[intentConfig.sensitivityLevel] || { label: '未知', color: '#8c8c8c' };
+    const categoryConfig = CATEGORY_CONFIG[intentConfig.intentCategory] || { color: '#8c8c8c', icon: 'help-circle' };
+    const categoryLabel = t(`intentConfigDetail.categories.${intentConfig.intentCategory}`, { defaultValue: intentConfig.intentCategory });
+    const sensitivityConfig = SENSITIVITY_CONFIG[intentConfig.sensitivityLevel] || { color: '#8c8c8c' };
+    const sensitivityLabel = t(`intentConfigDetail.sensitivity.${intentConfig.sensitivityLevel}`, { defaultValue: t('intentConfigDetail.sensitivity.unknown') });
 
     return (
       <ScrollView style={styles.tabContent}>
         {/* 基本信息卡片 */}
         <Card style={styles.card}>
           <Card.Title
-            title="基本信息"
+            title={t('intentConfigDetail.basicInfo')}
             left={(props) => <IconButton {...props} icon="information" />}
           />
           <Card.Content>
             <View style={styles.infoRow}>
-              <Text style={styles.label}>意图代码</Text>
+              <Text style={styles.label}>{t('intentConfigDetail.intentCode')}</Text>
               <Text style={styles.codeValue}>{intentConfig.intentCode}</Text>
             </View>
 
             <Divider style={styles.divider} />
 
             <TextInput
-              label="意图名称"
+              label={t('intentConfigDetail.intentName')}
               value={editedConfig.intentName || ''}
               onChangeText={(text) => updateEditedConfig('intentName', text)}
               style={styles.input}
@@ -348,7 +350,7 @@ export function IntentConfigDetailScreen() {
             />
 
             <TextInput
-              label="描述"
+              label={t('intentConfigDetail.description')}
               value={editedConfig.description || ''}
               onChangeText={(text) => updateEditedConfig('description', text)}
               style={styles.input}
@@ -358,32 +360,32 @@ export function IntentConfigDetailScreen() {
             />
 
             <View style={styles.infoRow}>
-              <Text style={styles.label}>分类</Text>
+              <Text style={styles.label}>{t('intentConfigDetail.category')}</Text>
               <Chip
                 style={[styles.categoryChip, { backgroundColor: categoryConfig.color + '20' }]}
                 textStyle={{ color: categoryConfig.color }}
                 icon={categoryConfig.icon}
               >
-                {categoryConfig.label}
+                {categoryLabel}
               </Chip>
             </View>
 
             <Divider style={styles.divider} />
 
             <View style={styles.infoRow}>
-              <Text style={styles.label}>敏感度</Text>
+              <Text style={styles.label}>{t('intentConfigDetail.sensitivityLabel')}</Text>
               <Chip
                 style={[styles.sensitivityChip, { backgroundColor: sensitivityConfig.color + '20' }]}
                 textStyle={{ color: sensitivityConfig.color }}
               >
-                {sensitivityConfig.label}
+                {sensitivityLabel}
               </Chip>
             </View>
 
             <Divider style={styles.divider} />
 
             <View style={styles.infoRow}>
-              <Text style={styles.label}>优先级</Text>
+              <Text style={styles.label}>{t('intentConfigDetail.priority')}</Text>
               <TextInput
                 value={String(editedConfig.priority || 50)}
                 onChangeText={(text) => updateEditedConfig('priority', parseInt(text) || 50)}
@@ -398,8 +400,8 @@ export function IntentConfigDetailScreen() {
 
             <View style={styles.switchRow}>
               <View style={styles.switchLabel}>
-                <Text style={styles.label}>启用状态</Text>
-                <Text style={styles.hint}>控制意图是否可被识别和执行</Text>
+                <Text style={styles.label}>{t('intentConfigDetail.enabledStatus')}</Text>
+                <Text style={styles.hint}>{t('intentConfigDetail.enabledHint')}</Text>
               </View>
               <Switch
                 value={intentConfig.enabled}
@@ -412,8 +414,8 @@ export function IntentConfigDetailScreen() {
         {/* 关键词卡片 */}
         <Card style={styles.card}>
           <Card.Title
-            title="匹配关键词"
-            subtitle={`${intentConfig.keywords?.length || 0} 个关键词`}
+            title={t('intentConfigDetail.keywordsTitle')}
+            subtitle={t('intentConfigDetail.keywordsCount', { count: intentConfig.keywords?.length || 0 })}
             left={(props) => <IconButton {...props} icon="tag-multiple" />}
           />
           <Card.Content>
@@ -432,8 +434,8 @@ export function IntentConfigDetailScreen() {
               ))}
             </View>
             <TextInput
-              label="添加关键词"
-              placeholder="输入后按回车添加"
+              label={t('intentConfigDetail.addKeywordLabel')}
+              placeholder={t('intentConfigDetail.addKeywordPlaceholder')}
               style={styles.input}
               mode="outlined"
               dense
@@ -450,8 +452,8 @@ export function IntentConfigDetailScreen() {
         {/* 正则表达式卡片 */}
         <Card style={styles.card}>
           <Card.Title
-            title="匹配正则"
-            subtitle={`${intentConfig.regexPatterns?.length || 0} 个正则表达式`}
+            title={t('intentConfigDetail.regexTitle')}
+            subtitle={t('intentConfigDetail.regexCount', { count: intentConfig.regexPatterns?.length || 0 })}
             left={(props) => <IconButton {...props} icon="regex" />}
           />
           <Card.Content>
@@ -471,8 +473,8 @@ export function IntentConfigDetailScreen() {
               </View>
             ))}
             <TextInput
-              label="添加正则表达式"
-              placeholder="输入正则表达式"
+              label={t('intentConfigDetail.addRegexLabel')}
+              placeholder={t('intentConfigDetail.addRegexPlaceholder')}
               style={styles.input}
               mode="outlined"
               dense
@@ -493,7 +495,7 @@ export function IntentConfigDetailScreen() {
             loading={saving}
             style={styles.saveButton}
           >
-            保存更改
+            {t('intentConfigDetail.saveChanges')}
           </Button>
         )}
 
@@ -510,8 +512,8 @@ export function IntentConfigDetailScreen() {
           <Card style={styles.emptyCard}>
             <Card.Content style={styles.emptyContent}>
               <IconButton icon="format-list-bulleted" size={48} />
-              <Text style={styles.emptyText}>暂无参数配置</Text>
-              <Text style={styles.emptyHint}>点击右下角按钮添加参数</Text>
+              <Text style={styles.emptyText}>{t('intentConfigDetail.noParams')}</Text>
+              <Text style={styles.emptyHint}>{t('intentConfigDetail.noParamsHint')}</Text>
             </Card.Content>
           </Card>
         ) : (
@@ -547,16 +549,16 @@ export function IntentConfigDetailScreen() {
                     style={[styles.typeChip, { backgroundColor: (PARAMETER_TYPE_CONFIG[param.dataType]?.color || '#8c8c8c') + '20' }]}
                     textStyle={{ color: PARAMETER_TYPE_CONFIG[param.dataType]?.color || '#8c8c8c', fontSize: 11 }}
                   >
-                    {PARAMETER_TYPE_CONFIG[param.dataType]?.label || param.dataType}
+                    {t(`intentConfigDetail.paramTypes.${param.dataType}`, { defaultValue: param.dataType })}
                   </Chip>
                   {param.required && (
                     <Chip compact style={styles.requiredChip} textStyle={styles.requiredChipText}>
-                      必填
+                      {t('intentConfigDetail.requiredChip')}
                     </Chip>
                   )}
                   {!param.enabled && (
                     <Chip compact style={styles.disabledChip} textStyle={styles.disabledChipText}>
-                      已禁用
+                      {t('intentConfigDetail.disabledChip')}
                     </Chip>
                   )}
                 </View>
@@ -566,7 +568,7 @@ export function IntentConfigDetailScreen() {
                 )}
 
                 {param.defaultValue && (
-                  <Text style={styles.defaultValue}>默认值: {param.defaultValue}</Text>
+                  <Text style={styles.defaultValue}>{t('intentConfigDetail.defaultValue', { value: param.defaultValue })}</Text>
                 )}
               </Card.Content>
             </Card>
@@ -594,8 +596,8 @@ export function IntentConfigDetailScreen() {
           <Card style={styles.emptyCard}>
             <Card.Content style={styles.emptyContent}>
               <IconButton icon="script-text" size={48} />
-              <Text style={styles.emptyText}>暂无规则配置</Text>
-              <Text style={styles.emptyHint}>点击右下角按钮添加规则</Text>
+              <Text style={styles.emptyText}>{t('intentConfigDetail.noRules')}</Text>
+              <Text style={styles.emptyHint}>{t('intentConfigDetail.noRulesHint')}</Text>
             </Card.Content>
           </Card>
         ) : (
@@ -605,7 +607,7 @@ export function IntentConfigDetailScreen() {
                 <View style={styles.itemHeader}>
                   <View style={styles.itemInfo}>
                     <Text style={styles.itemTitle}>{rule.ruleName}</Text>
-                    <Text style={styles.itemCode}>优先级: {rule.priority}</Text>
+                    <Text style={styles.itemCode}>{t('intentConfigDetail.priorityValue', { priority: rule.priority })}</Text>
                   </View>
                   <View style={styles.itemActions}>
                     <IconButton
@@ -631,11 +633,11 @@ export function IntentConfigDetailScreen() {
                     style={[styles.typeChip, { backgroundColor: (RULE_TYPE_CONFIG[rule.ruleType]?.color || '#8c8c8c') + '20' }]}
                     textStyle={{ color: RULE_TYPE_CONFIG[rule.ruleType]?.color || '#8c8c8c', fontSize: 11 }}
                   >
-                    {RULE_TYPE_CONFIG[rule.ruleType]?.label || rule.ruleType}
+                    {t(`intentConfigDetail.ruleTypes.${rule.ruleType}`, { defaultValue: rule.ruleType })}
                   </Chip>
                   {!rule.enabled && (
                     <Chip compact style={styles.disabledChip} textStyle={styles.disabledChipText}>
-                      已禁用
+                      {t('intentConfigDetail.disabledChip')}
                     </Chip>
                   )}
                 </View>
@@ -676,14 +678,14 @@ export function IntentConfigDetailScreen() {
       <ScrollView>
         <Card style={styles.card}>
           <Card.Title
-            title="意图测试"
-            subtitle="输入测试文本验证意图匹配"
+            title={t('intentConfigDetail.testTitle')}
+            subtitle={t('intentConfigDetail.testSubtitle')}
             left={(props) => <IconButton {...props} icon="play-circle" />}
           />
           <Card.Content>
             <TextInput
-              label="测试输入"
-              placeholder="输入要测试的文本..."
+              label={t('intentConfigDetail.testInputLabel')}
+              placeholder={t('intentConfigDetail.testInputPlaceholder')}
               value={testInput}
               onChangeText={setTestInput}
               style={styles.input}
@@ -699,7 +701,7 @@ export function IntentConfigDetailScreen() {
               style={styles.testButton}
               icon="play"
             >
-              执行测试
+              {t('intentConfigDetail.runTest')}
             </Button>
           </Card.Content>
         </Card>
@@ -707,7 +709,7 @@ export function IntentConfigDetailScreen() {
         {testResult && (
           <Card style={styles.resultCard}>
             <Card.Title
-              title="测试结果"
+              title={t('intentConfigDetail.testResultTitle')}
               left={(props) => (
                 <IconButton
                   {...props}
@@ -718,7 +720,7 @@ export function IntentConfigDetailScreen() {
             />
             <Card.Content>
               <View style={styles.resultRow}>
-                <Text style={styles.resultLabel}>匹配状态</Text>
+                <Text style={styles.resultLabel}>{t('intentConfigDetail.matchStatus')}</Text>
                 <Chip
                   style={[
                     styles.resultChip,
@@ -726,14 +728,14 @@ export function IntentConfigDetailScreen() {
                   ]}
                   textStyle={{ color: testResult.matched ? '#52c41a' : '#f5222d' }}
                 >
-                  {testResult.matched ? '匹配成功' : '未匹配'}
+                  {testResult.matched ? t('intentConfigDetail.matched') : t('intentConfigDetail.unmatched')}
                 </Chip>
               </View>
 
               <Divider style={styles.divider} />
 
               <View style={styles.resultRow}>
-                <Text style={styles.resultLabel}>置信度</Text>
+                <Text style={styles.resultLabel}>{t('intentConfigDetail.confidence')}</Text>
                 <View style={styles.confidenceContainer}>
                   <ProgressBar
                     progress={testResult.confidence}
@@ -749,21 +751,21 @@ export function IntentConfigDetailScreen() {
               <Divider style={styles.divider} />
 
               <View style={styles.resultRow}>
-                <Text style={styles.resultLabel}>匹配方法</Text>
+                <Text style={styles.resultLabel}>{t('intentConfigDetail.matchMethod')}</Text>
                 <Chip compact>{testResult.matchMethod}</Chip>
               </View>
 
               <Divider style={styles.divider} />
 
               <View style={styles.resultRow}>
-                <Text style={styles.resultLabel}>执行耗时</Text>
+                <Text style={styles.resultLabel}>{t('intentConfigDetail.executionTime')}</Text>
                 <Text style={styles.resultValue}>{testResult.executionTimeMs}ms</Text>
               </View>
 
               {testResult.matchedKeywords && testResult.matchedKeywords.length > 0 && (
                 <>
                   <Divider style={styles.divider} />
-                  <Text style={styles.resultLabel}>匹配关键词</Text>
+                  <Text style={styles.resultLabel}>{t('intentConfigDetail.matchedKeywords')}</Text>
                   <View style={styles.keywordsContainer}>
                     {testResult.matchedKeywords.map((kw, index) => (
                       <Chip key={index} compact style={styles.matchedKeywordChip}>
@@ -777,7 +779,7 @@ export function IntentConfigDetailScreen() {
               {testResult.extractedParameters && Object.keys(testResult.extractedParameters).length > 0 && (
                 <>
                   <Divider style={styles.divider} />
-                  <Text style={styles.resultLabel}>提取参数</Text>
+                  <Text style={styles.resultLabel}>{t('intentConfigDetail.extractedParams')}</Text>
                   <View style={styles.paramsContainer}>
                     {Object.entries(testResult.extractedParameters).map(([key, value]) => (
                       <View key={key} style={styles.paramRow}>
@@ -792,7 +794,7 @@ export function IntentConfigDetailScreen() {
               {testResult.executionResult && (
                 <>
                   <Divider style={styles.divider} />
-                  <Text style={styles.resultLabel}>执行结果</Text>
+                  <Text style={styles.resultLabel}>{t('intentConfigDetail.executionResult')}</Text>
                   <Surface style={styles.executionResultBox}>
                     <Text style={styles.executionResultText}>
                       {testResult.executionResult.message || JSON.stringify(testResult.executionResult.data, null, 2)}
@@ -856,11 +858,11 @@ export function IntentConfigDetailScreen() {
         >
           <ScrollView>
             <Text style={styles.modalTitle}>
-              {editingParameter ? '编辑参数' : '添加参数'}
+              {editingParameter ? t('intentConfigDetail.editParamTitle') : t('intentConfigDetail.addParamTitle')}
             </Text>
 
             <TextInput
-              label="参数名称 *"
+              label={t('intentConfigDetail.paramNameLabel')}
               value={formData.parameterName || ''}
               onChangeText={(text) => setFormData({ ...formData, parameterName: text })}
               style={styles.input}
@@ -868,29 +870,29 @@ export function IntentConfigDetailScreen() {
             />
 
             <TextInput
-              label="显示名称 *"
+              label={t('intentConfigDetail.displayNameLabel')}
               value={formData.displayName || ''}
               onChangeText={(text) => setFormData({ ...formData, displayName: text })}
               style={styles.input}
               mode="outlined"
             />
 
-            <Text style={styles.sectionLabel}>数据类型</Text>
+            <Text style={styles.sectionLabel}>{t('intentConfigDetail.dataType')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-              {Object.entries(PARAMETER_TYPE_CONFIG).map(([type, config]) => (
+              {Object.keys(PARAMETER_TYPE_CONFIG).map((type) => (
                 <Chip
                   key={type}
                   selected={formData.dataType === type}
                   onPress={() => setFormData({ ...formData, dataType: type as ParameterDataType })}
                   style={styles.selectionChip}
                 >
-                  {config.label}
+                  {t(`intentConfigDetail.paramTypes.${type}`)}
                 </Chip>
               ))}
             </ScrollView>
 
             <TextInput
-              label="描述"
+              label={t('intentConfigDetail.description')}
               value={formData.description || ''}
               onChangeText={(text) => setFormData({ ...formData, description: text })}
               style={styles.input}
@@ -899,7 +901,7 @@ export function IntentConfigDetailScreen() {
             />
 
             <TextInput
-              label="默认值"
+              label={t('intentConfigDetail.defaultValueLabel')}
               value={formData.defaultValue || ''}
               onChangeText={(text) => setFormData({ ...formData, defaultValue: text })}
               style={styles.input}
@@ -907,16 +909,16 @@ export function IntentConfigDetailScreen() {
             />
 
             <TextInput
-              label="验证规则"
+              label={t('intentConfigDetail.validationRuleLabel')}
               value={formData.validationRule || ''}
               onChangeText={(text) => setFormData({ ...formData, validationRule: text })}
               style={styles.input}
               mode="outlined"
-              placeholder="例如: ^[a-zA-Z]+$"
+              placeholder={t('intentConfigDetail.validationRulePlaceholder')}
             />
 
             <List.Item
-              title="必填参数"
+              title={t('intentConfigDetail.requiredParam')}
               right={() => (
                 <Switch
                   value={formData.required || false}
@@ -926,7 +928,7 @@ export function IntentConfigDetailScreen() {
             />
 
             <List.Item
-              title="启用"
+              title={t('intentConfigDetail.enabled')}
               right={() => (
                 <Switch
                   value={formData.enabled !== false}
@@ -943,14 +945,14 @@ export function IntentConfigDetailScreen() {
                   setEditingParameter(null);
                 }}
               >
-                取消
+                {t('intentConfigDetail.cancel')}
               </Button>
               <Button
                 mode="contained"
                 onPress={() => handleSaveParameter(formData as IntentParameter)}
                 disabled={!formData.parameterName || !formData.displayName}
               >
-                保存
+                {t('intentConfigDetail.save')}
               </Button>
             </View>
           </ScrollView>
@@ -995,33 +997,33 @@ export function IntentConfigDetailScreen() {
         >
           <ScrollView>
             <Text style={styles.modalTitle}>
-              {editingRule ? '编辑规则' : '添加规则'}
+              {editingRule ? t('intentConfigDetail.editRuleTitle') : t('intentConfigDetail.addRuleTitle')}
             </Text>
 
             <TextInput
-              label="规则名称 *"
+              label={t('intentConfigDetail.ruleNameLabel')}
               value={formData.ruleName || ''}
               onChangeText={(text) => setFormData({ ...formData, ruleName: text })}
               style={styles.input}
               mode="outlined"
             />
 
-            <Text style={styles.sectionLabel}>规则类型</Text>
+            <Text style={styles.sectionLabel}>{t('intentConfigDetail.ruleType')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-              {Object.entries(RULE_TYPE_CONFIG).map(([type, config]) => (
+              {Object.keys(RULE_TYPE_CONFIG).map((type) => (
                 <Chip
                   key={type}
                   selected={formData.ruleType === type}
                   onPress={() => setFormData({ ...formData, ruleType: type as IntentRule['ruleType'] })}
                   style={styles.selectionChip}
                 >
-                  {config.label}
+                  {t(`intentConfigDetail.ruleTypes.${type}`)}
                 </Chip>
               ))}
             </ScrollView>
 
             <TextInput
-              label="规则表达式 *"
+              label={t('intentConfigDetail.ruleExpressionLabel')}
               value={formData.ruleExpression || ''}
               onChangeText={(text) => setFormData({ ...formData, ruleExpression: text })}
               style={styles.input}
@@ -1030,15 +1032,15 @@ export function IntentConfigDetailScreen() {
               numberOfLines={4}
               placeholder={
                 formData.ruleType === 'REGEX'
-                  ? '输入正则表达式，如: ^查询(.+)批次$'
+                  ? t('intentConfigDetail.ruleExpressionPlaceholderRegex')
                   : formData.ruleType === 'KEYWORD'
-                    ? '输入关键词，多个用逗号分隔'
-                    : '输入规则表达式'
+                    ? t('intentConfigDetail.ruleExpressionPlaceholderKeyword')
+                    : t('intentConfigDetail.ruleExpressionPlaceholderDefault')
               }
             />
 
             <TextInput
-              label="优先级"
+              label={t('intentConfigDetail.priority')}
               value={String(formData.priority || 0)}
               onChangeText={(text) => setFormData({ ...formData, priority: parseInt(text) || 0 })}
               style={styles.input}
@@ -1047,7 +1049,7 @@ export function IntentConfigDetailScreen() {
             />
 
             <TextInput
-              label="描述"
+              label={t('intentConfigDetail.description')}
               value={formData.description || ''}
               onChangeText={(text) => setFormData({ ...formData, description: text })}
               style={styles.input}
@@ -1056,7 +1058,7 @@ export function IntentConfigDetailScreen() {
             />
 
             <List.Item
-              title="启用"
+              title={t('intentConfigDetail.enabled')}
               right={() => (
                 <Switch
                   value={formData.enabled !== false}
@@ -1073,14 +1075,14 @@ export function IntentConfigDetailScreen() {
                   setEditingRule(null);
                 }}
               >
-                取消
+                {t('intentConfigDetail.cancel')}
               </Button>
               <Button
                 mode="contained"
                 onPress={() => handleSaveRule(formData as IntentRule)}
                 disabled={!formData.ruleName || !formData.ruleExpression}
               >
-                保存
+                {t('intentConfigDetail.save')}
               </Button>
             </View>
           </ScrollView>
@@ -1093,7 +1095,7 @@ export function IntentConfigDetailScreen() {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#1890ff" />
-        <Text style={styles.loadingText}>加载中...</Text>
+        <Text style={styles.loadingText}>{t('intentConfigDetail.loading')}</Text>
       </View>
     );
   }
@@ -1102,9 +1104,9 @@ export function IntentConfigDetailScreen() {
     return (
       <View style={styles.errorContainer}>
         <IconButton icon="alert-circle" size={48} iconColor="#f5222d" />
-        <Text style={styles.errorText}>意图配置不存在</Text>
+        <Text style={styles.errorText}>{t('intentConfigDetail.notFound')}</Text>
         <Button mode="outlined" onPress={() => navigation.goBack()}>
-          返回
+          {t('intentConfigDetail.back')}
         </Button>
       </View>
     );
@@ -1117,10 +1119,10 @@ export function IntentConfigDetailScreen() {
         value={activeTab}
         onValueChange={(value) => setActiveTab(value as TabType)}
         buttons={[
-          { value: 'basic', label: '基本信息', icon: 'information' },
-          { value: 'parameters', label: '参数', icon: 'format-list-bulleted' },
-          { value: 'rules', label: '规则', icon: 'script-text' },
-          { value: 'test', label: '测试', icon: 'play-circle' },
+          { value: 'basic', label: t('intentConfigDetail.tabs.basic'), icon: 'information' },
+          { value: 'parameters', label: t('intentConfigDetail.tabs.parameters'), icon: 'format-list-bulleted' },
+          { value: 'rules', label: t('intentConfigDetail.tabs.rules'), icon: 'script-text' },
+          { value: 'test', label: t('intentConfigDetail.tabs.test'), icon: 'play-circle' },
         ]}
         style={styles.tabSelector}
       />

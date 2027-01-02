@@ -134,7 +134,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
       });
     } catch (err) {
       console.error('加载质检项详情失败:', err);
-      setError(t('qualityCheckItemDetail.loadFailed', '加载质检项详情失败'));
+      setError(t('qualityCheckItemDetail.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -225,12 +225,12 @@ const QualityCheckItemDetailScreen: React.FC = () => {
     try {
       setSaving(true);
       await qualityCheckItemApi.update(factoryId, item.id, editForm);
-      Alert.alert(t('common.success'), t('qualityCheckItemDetail.updateSuccess', '更新成功'));
+      Alert.alert(t('common.success'), t('qualityCheckItemDetail.updateSuccess'));
       setIsEditing(false);
       loadItem();
     } catch (err) {
       console.error('保存失败:', err);
-      Alert.alert(t('common.error'), t('qualityCheckItemDetail.updateFailed', '保存失败'));
+      Alert.alert(t('common.error'), t('qualityCheckItemDetail.updateFailed'));
     } finally {
       setSaving(false);
     }
@@ -246,7 +246,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
       loadItem();
     } catch (err) {
       console.error('切换状态失败:', err);
-      Alert.alert(t('common.error'), t('qualityCheckItemDetail.toggleFailed', '切换状态失败'));
+      Alert.alert(t('common.error'), t('qualityCheckItemDetail.toggleFailed'));
     } finally {
       setSaving(false);
     }
@@ -257,8 +257,8 @@ const QualityCheckItemDetailScreen: React.FC = () => {
     if (!item) return;
 
     Alert.alert(
-      t('qualityCheckItemDetail.confirmDelete', '确认删除'),
-      t('qualityCheckItemDetail.confirmDeleteMessage', '确定要删除此质检项吗？此操作不可撤销。'),
+      t('qualityCheckItemDetail.confirmDelete'),
+      t('qualityCheckItemDetail.confirmDeleteMessage'),
       [
         { text: t('common.cancel'), style: 'cancel' },
         {
@@ -268,11 +268,11 @@ const QualityCheckItemDetailScreen: React.FC = () => {
             try {
               setSaving(true);
               await qualityCheckItemApi.delete(factoryId, item.id);
-              Alert.alert(t('common.success'), t('qualityCheckItemDetail.deleteSuccess', '删除成功'));
+              Alert.alert(t('common.success'), t('qualityCheckItemDetail.deleteSuccess'));
               navigation.goBack();
             } catch (err) {
               console.error('删除失败:', err);
-              Alert.alert(t('common.error'), t('qualityCheckItemDetail.deleteFailed', '删除失败'));
+              Alert.alert(t('common.error'), t('qualityCheckItemDetail.deleteFailed'));
             } finally {
               setSaving(false);
             }
@@ -300,14 +300,14 @@ const QualityCheckItemDetailScreen: React.FC = () => {
         enabled: true,
       };
       await qualityCheckItemApi.bind(factoryId, request);
-      Alert.alert(t('common.success'), t('qualityCheckItemDetail.bindSuccess', '绑定成功'));
+      Alert.alert(t('common.success'), t('qualityCheckItemDetail.bindSuccess'));
       setBindModalVisible(false);
       setSelectedProductId(null);
       loadBindings();
       loadItem(); // 更新 bindingCount
     } catch (err) {
       console.error('绑定失败:', err);
-      Alert.alert(t('common.error'), t('qualityCheckItemDetail.bindFailed', '绑定失败'));
+      Alert.alert(t('common.error'), t('qualityCheckItemDetail.bindFailed'));
     } finally {
       setSaving(false);
     }
@@ -316,8 +316,8 @@ const QualityCheckItemDetailScreen: React.FC = () => {
   // 解除绑定
   const handleUnbind = (binding: QualityCheckItemBinding) => {
     Alert.alert(
-      t('qualityCheckItemDetail.confirmUnbind', '确认解除绑定'),
-      t('qualityCheckItemDetail.confirmUnbindMessage', '确定要解除与此产品的绑定吗？'),
+      t('qualityCheckItemDetail.confirmUnbind'),
+      t('qualityCheckItemDetail.confirmUnbindMessage'),
       [
         { text: t('common.cancel'), style: 'cancel' },
         {
@@ -326,12 +326,12 @@ const QualityCheckItemDetailScreen: React.FC = () => {
             try {
               setSaving(true);
               await qualityCheckItemApi.unbind(factoryId, binding.id);
-              Alert.alert(t('common.success'), t('qualityCheckItemDetail.unbindSuccess', '解除绑定成功'));
+              Alert.alert(t('common.success'), t('qualityCheckItemDetail.unbindSuccess'));
               loadBindings();
               loadItem();
             } catch (err) {
               console.error('解除绑定失败:', err);
-              Alert.alert(t('common.error'), t('qualityCheckItemDetail.unbindFailed', '解除绑定失败'));
+              Alert.alert(t('common.error'), t('qualityCheckItemDetail.unbindFailed'));
             } finally {
               setSaving(false);
             }
@@ -386,7 +386,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#1976D2" />
-          <Text style={styles.loadingText}>{t('common.loading', '加载中...')}</Text>
+          <Text style={styles.loadingText}>{t('common.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -400,12 +400,12 @@ const QualityCheckItemDetailScreen: React.FC = () => {
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
             <Icon source="arrow-left" size={24} color="#333" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>{t('qualityCheckItemDetail.title', '质检项详情')}</Text>
+          <Text style={styles.headerTitle}>{t('qualityCheckItemDetail.title')}</Text>
           <View style={{ width: 40 }} />
         </View>
         <View style={styles.errorContainer}>
           <Icon source="alert-circle" size={48} color="#e53e3e" />
-          <Text style={styles.errorText}>{error || t('qualityCheckItemDetail.notFound', '质检项不存在')}</Text>
+          <Text style={styles.errorText}>{error || t('qualityCheckItemDetail.notFound')}</Text>
           <TouchableOpacity style={styles.retryBtn} onPress={loadItem}>
             <Text style={styles.retryText}>{t('common:screenActions.qualityCheckRetry')}</Text>
           </TouchableOpacity>
@@ -437,7 +437,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
       <Card style={styles.card}>
         <Card.Content>
           <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.basicInfo', '基本信息')}</Text>
+            <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.basicInfo')}</Text>
             <IconButton
               icon={isEditing ? 'close' : 'pencil'}
               size={20}
@@ -446,15 +446,15 @@ const QualityCheckItemDetailScreen: React.FC = () => {
           </View>
 
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.itemCode', '编码')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.itemCode')}</Text>
             <Text style={styles.infoValue}>{item.itemCode}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.itemName', '名称')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.itemName')}</Text>
             <Text style={styles.infoValue}>{item.itemName}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.category', '类别')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.category')}</Text>
             <Chip
               compact
               style={[styles.chip, { backgroundColor: getCategoryColor(item.category) }]}
@@ -464,7 +464,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
             </Chip>
           </View>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.severity', '严重程度')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.severity')}</Text>
             <Chip
               compact
               style={[styles.chip, { backgroundColor: getSeverityColor(item.severity) }]}
@@ -475,7 +475,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
           </View>
           {item.description && (
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.description', '描述')}</Text>
+              <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.description')}</Text>
               <Text style={[styles.infoValue, { flex: 1 }]}>{item.description}</Text>
             </View>
           )}
@@ -485,21 +485,21 @@ const QualityCheckItemDetailScreen: React.FC = () => {
       {/* 检验配置卡片 */}
       <Card style={styles.card}>
         <Card.Content>
-          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.inspectionConfig', '检验配置')}</Text>
+          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.inspectionConfig')}</Text>
 
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.valueType', '值类型')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.valueType')}</Text>
             <Text style={styles.infoValue}>{getValueTypeDescription(item.valueType)}</Text>
           </View>
           {item.standardValue && (
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.standardValue', '标准值')}</Text>
+              <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.standardValue')}</Text>
               <Text style={styles.infoValue}>{item.standardValue}</Text>
             </View>
           )}
           {(item.minValue !== undefined || item.maxValue !== undefined) && (
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.range', '范围')}</Text>
+              <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.range')}</Text>
               <Text style={styles.infoValue}>
                 {item.minValue ?? '-'} ~ {item.maxValue ?? '-'} {item.unit ?? ''}
               </Text>
@@ -507,7 +507,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
           )}
           {item.tolerance !== undefined && (
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.tolerance', '允差')}</Text>
+              <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.tolerance')}</Text>
               <Text style={styles.infoValue}>{item.tolerance}{item.unit ?? ''}</Text>
             </View>
           )}
@@ -517,18 +517,18 @@ const QualityCheckItemDetailScreen: React.FC = () => {
       {/* 抽样配置卡片 */}
       <Card style={styles.card}>
         <Card.Content>
-          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.samplingConfig', '抽样配置')}</Text>
+          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.samplingConfig')}</Text>
 
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.samplingStrategy', '抽样策略')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.samplingStrategy')}</Text>
             <Text style={styles.infoValue}>{getSamplingDescription(item.samplingStrategy)}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.samplingRatio', '抽样比例')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.samplingRatio')}</Text>
             <Text style={styles.infoValue}>{item.samplingRatio}%</Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.minSampleSize', '最小样本数')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.minSampleSize')}</Text>
             <Text style={styles.infoValue}>{item.minSampleSize}</Text>
           </View>
         </Card.Content>
@@ -537,41 +537,41 @@ const QualityCheckItemDetailScreen: React.FC = () => {
       {/* 控制选项卡片 */}
       <Card style={styles.card}>
         <Card.Content>
-          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.controlOptions', '控制选项')}</Text>
+          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.controlOptions')}</Text>
 
           <List.Item
-            title={t('qualityCheckItemDetail.isRequired', '必检项')}
-            description={t('qualityCheckItemDetail.isRequiredDesc', '此项检验是否为强制性')}
+            title={t('qualityCheckItemDetail.isRequired')}
+            description={t('qualityCheckItemDetail.isRequiredDesc')}
             right={() => (
               <Chip compact style={item.isRequired ? styles.activeChip : styles.inactiveChip}>
-                {item.isRequired ? t('common.yes', '是') : t('common.no', '否')}
+                {item.isRequired ? t('qualityCheckItemDetail.yes') : t('qualityCheckItemDetail.no')}
               </Chip>
             )}
           />
           <Divider />
           <List.Item
-            title={t('qualityCheckItemDetail.requirePhotoOnFail', '失败需拍照')}
-            description={t('qualityCheckItemDetail.requirePhotoOnFailDesc', '检验不合格时是否需要拍照')}
+            title={t('qualityCheckItemDetail.requirePhotoOnFail')}
+            description={t('qualityCheckItemDetail.requirePhotoOnFailDesc')}
             right={() => (
               <Chip compact style={item.requirePhotoOnFail ? styles.activeChip : styles.inactiveChip}>
-                {item.requirePhotoOnFail ? t('common.yes', '是') : t('common.no', '否')}
+                {item.requirePhotoOnFail ? t('qualityCheckItemDetail.yes') : t('qualityCheckItemDetail.no')}
               </Chip>
             )}
           />
           <Divider />
           <List.Item
-            title={t('qualityCheckItemDetail.requireNoteOnFail', '失败需备注')}
-            description={t('qualityCheckItemDetail.requireNoteOnFailDesc', '检验不合格时是否需要填写备注')}
+            title={t('qualityCheckItemDetail.requireNoteOnFail')}
+            description={t('qualityCheckItemDetail.requireNoteOnFailDesc')}
             right={() => (
               <Chip compact style={item.requireNoteOnFail ? styles.activeChip : styles.inactiveChip}>
-                {item.requireNoteOnFail ? t('common.yes', '是') : t('common.no', '否')}
+                {item.requireNoteOnFail ? t('qualityCheckItemDetail.yes') : t('qualityCheckItemDetail.no')}
               </Chip>
             )}
           />
           <Divider />
           <List.Item
-            title={t('qualityCheckItemDetail.enabled', '启用状态')}
-            description={t('qualityCheckItemDetail.enabledDesc', '此质检项是否启用')}
+            title={t('qualityCheckItemDetail.enabled')}
+            description={t('qualityCheckItemDetail.enabledDesc')}
             right={() => (
               <Switch value={item.enabled} onValueChange={handleToggleEnabled} disabled={saving} />
             )}
@@ -582,22 +582,22 @@ const QualityCheckItemDetailScreen: React.FC = () => {
       {/* 元数据卡片 */}
       <Card style={styles.card}>
         <Card.Content>
-          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.metadata', '元数据')}</Text>
+          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.metadata')}</Text>
 
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.version', '版本')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.version')}</Text>
             <Text style={styles.infoValue}>{item.version}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.bindingCount', '绑定产品数')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.bindingCount')}</Text>
             <Text style={styles.infoValue}>{item.bindingCount}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.createdAt', '创建时间')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.createdAt')}</Text>
             <Text style={styles.infoValue}>{formatDate(item.createdAt)}</Text>
           </View>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.updatedAt', '更新时间')}</Text>
+            <Text style={styles.infoLabel}>{t('qualityCheckItemDetail.updatedAt')}</Text>
             <Text style={styles.infoValue}>{formatDate(item.updatedAt)}</Text>
           </View>
         </Card.Content>
@@ -607,12 +607,12 @@ const QualityCheckItemDetailScreen: React.FC = () => {
       <Card style={[styles.card, styles.dangerCard]}>
         <Card.Content>
           <Text style={[styles.cardTitle, styles.dangerTitle]}>
-            {t('qualityCheckItemDetail.dangerZone', '危险操作')}
+            {t('qualityCheckItemDetail.dangerZone')}
           </Text>
           <TouchableOpacity style={styles.deleteButton} onPress={handleDelete}>
             <Icon source="delete" size={20} color="#e53e3e" />
             <Text style={styles.deleteButtonText}>
-              {t('qualityCheckItemDetail.deleteItem', '删除质检项')}
+              {t('qualityCheckItemDetail.deleteItem')}
             </Text>
           </TouchableOpacity>
         </Card.Content>
@@ -627,26 +627,26 @@ const QualityCheckItemDetailScreen: React.FC = () => {
         <Card.Content>
           <View style={styles.cardHeader}>
             <Text style={styles.cardTitle}>
-              {t('qualityCheckItemDetail.boundProducts', '绑定的产品')} ({bindings.length})
+              {t('qualityCheckItemDetail.boundProducts')} ({bindings.length})
             </Text>
             <Button mode="contained" compact onPress={openBindModal} icon="plus">
-              {t('qualityCheckItemDetail.addBinding', '添加绑定')}
+              {t('qualityCheckItemDetail.addBinding')}
             </Button>
           </View>
 
           {bindingsLoading ? (
             <View style={styles.loadingSection}>
               <ActivityIndicator size="small" color="#1976D2" />
-              <Text style={styles.loadingText}>{t('common.loading', '加载中...')}</Text>
+              <Text style={styles.loadingText}>{t('common.loading')}</Text>
             </View>
           ) : bindings.length === 0 ? (
             <View style={styles.emptySection}>
               <Icon source="package-variant" size={48} color="#999" />
               <Text style={styles.emptyText}>
-                {t('qualityCheckItemDetail.noBindings', '暂无绑定的产品')}
+                {t('qualityCheckItemDetail.noBindings')}
               </Text>
               <Text style={styles.emptySubtext}>
-                {t('qualityCheckItemDetail.noBindingsHint', '点击上方按钮将此质检项绑定到产品')}
+                {t('qualityCheckItemDetail.noBindingsHint')}
               </Text>
             </View>
           ) : (
@@ -660,17 +660,17 @@ const QualityCheckItemDetailScreen: React.FC = () => {
                     <View style={styles.bindingDetails}>
                       {binding.overrideIsRequired !== undefined && (
                         <Chip compact style={styles.overrideChip}>
-                          {t('qualityCheckItemDetail.requiredOverride', '必检')}: {binding.overrideIsRequired ? t('common.yes', '是') : t('common.no', '否')}
+                          {t('qualityCheckItemDetail.requiredOverride')}: {binding.overrideIsRequired ? t('qualityCheckItemDetail.yes') : t('qualityCheckItemDetail.no')}
                         </Chip>
                       )}
                       {binding.overrideSamplingRatio !== undefined && (
                         <Chip compact style={styles.overrideChip}>
-                          {t('qualityCheckItemDetail.samplingOverride', '抽样')}: {binding.overrideSamplingRatio}%
+                          {t('qualityCheckItemDetail.samplingOverride')}: {binding.overrideSamplingRatio}%
                         </Chip>
                       )}
                       {!binding.enabled && (
                         <Chip compact style={styles.disabledChip}>
-                          {t('common:disabled', '已禁用')}
+                          {t('common:disabled')}
                         </Chip>
                       )}
                     </View>
@@ -695,41 +695,41 @@ const QualityCheckItemDetailScreen: React.FC = () => {
     <View>
       <Card style={styles.card}>
         <Card.Content>
-          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.checkMethod', '检验方法')}</Text>
+          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.checkMethod')}</Text>
           <Text style={styles.standardText}>
-            {item.checkMethod || t('qualityCheckItemDetail.noCheckMethod', '未设置检验方法')}
+            {item.checkMethod || t('qualityCheckItemDetail.noCheckMethod')}
           </Text>
         </Card.Content>
       </Card>
 
       <Card style={styles.card}>
         <Card.Content>
-          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.standardReference', '参考标准')}</Text>
+          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.standardReference')}</Text>
           <Text style={styles.standardText}>
-            {item.standardReference || t('qualityCheckItemDetail.noStandardReference', '未设置参考标准')}
+            {item.standardReference || t('qualityCheckItemDetail.noStandardReference')}
           </Text>
         </Card.Content>
       </Card>
 
       <Card style={styles.card}>
         <Card.Content>
-          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.acceptanceCriteria', '合格标准')}</Text>
+          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.acceptanceCriteria')}</Text>
 
           <View style={styles.criteriaSection}>
-            <Text style={styles.criteriaLabel}>{t('qualityCheckItemDetail.valueType', '值类型')}</Text>
+            <Text style={styles.criteriaLabel}>{t('qualityCheckItemDetail.valueType')}</Text>
             <Text style={styles.criteriaValue}>{getValueTypeDescription(item.valueType)}</Text>
           </View>
 
           {item.valueType === 'NUMERIC' && (
             <>
               <View style={styles.criteriaSection}>
-                <Text style={styles.criteriaLabel}>{t('qualityCheckItemDetail.acceptableRange', '可接受范围')}</Text>
+                <Text style={styles.criteriaLabel}>{t('qualityCheckItemDetail.acceptableRange')}</Text>
                 <Text style={styles.criteriaValue}>
                   {item.minValue !== undefined && item.maxValue !== undefined
                     ? `${item.minValue} ~ ${item.maxValue} ${item.unit ?? ''}`
                     : item.standardValue
-                    ? `${item.standardValue} ${item.tolerance !== undefined ? `(允差: ${item.tolerance}${item.unit ?? ''})` : ''}`
-                    : t('qualityCheckItemDetail.notSet', '未设置')}
+                    ? `${item.standardValue} ${item.tolerance !== undefined ? `(${t('qualityCheckItemDetail.toleranceLabel', { value: `${item.tolerance}${item.unit ?? ''}` })})` : ''}`
+                    : t('qualityCheckItemDetail.notSet')}
                 </Text>
               </View>
             </>
@@ -737,18 +737,18 @@ const QualityCheckItemDetailScreen: React.FC = () => {
 
           {item.valueType === 'BOOLEAN' && (
             <View style={styles.criteriaSection}>
-              <Text style={styles.criteriaLabel}>{t('qualityCheckItemDetail.expectedResult', '期望结果')}</Text>
+              <Text style={styles.criteriaLabel}>{t('qualityCheckItemDetail.expectedResult')}</Text>
               <Text style={styles.criteriaValue}>
-                {item.standardValue || t('qualityCheckItemDetail.pass', '合格')}
+                {item.standardValue || t('qualityCheckItemDetail.pass')}
               </Text>
             </View>
           )}
 
           {item.valueType === 'TEXT' && (
             <View style={styles.criteriaSection}>
-              <Text style={styles.criteriaLabel}>{t('qualityCheckItemDetail.expectedValue', '期望值')}</Text>
+              <Text style={styles.criteriaLabel}>{t('qualityCheckItemDetail.expectedValue')}</Text>
               <Text style={styles.criteriaValue}>
-                {item.standardValue || t('qualityCheckItemDetail.notSet', '未设置')}
+                {item.standardValue || t('qualityCheckItemDetail.notSet')}
               </Text>
             </View>
           )}
@@ -763,34 +763,34 @@ const QualityCheckItemDetailScreen: React.FC = () => {
       {/* 统计卡片 */}
       <Card style={styles.card}>
         <Card.Content>
-          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.statistics', '检验统计')}</Text>
+          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.statistics')}</Text>
 
           {statistics ? (
             <View style={styles.statisticsGrid}>
               <View style={styles.statItem}>
                 <Text style={styles.statValue}>{statistics.totalInspections}</Text>
-                <Text style={styles.statLabel}>{t('qualityCheckItemDetail.totalInspections', '总检验次数')}</Text>
+                <Text style={styles.statLabel}>{t('qualityCheckItemDetail.totalInspections')}</Text>
               </View>
               <View style={styles.statItem}>
                 <Text style={[styles.statValue, { color: '#48bb78' }]}>{statistics.passCount}</Text>
-                <Text style={styles.statLabel}>{t('qualityCheckItemDetail.passCount', '合格次数')}</Text>
+                <Text style={styles.statLabel}>{t('qualityCheckItemDetail.passCount')}</Text>
               </View>
               <View style={styles.statItem}>
                 <Text style={[styles.statValue, { color: '#e53e3e' }]}>{statistics.failCount}</Text>
-                <Text style={styles.statLabel}>{t('qualityCheckItemDetail.failCount', '不合格次数')}</Text>
+                <Text style={styles.statLabel}>{t('qualityCheckItemDetail.failCount')}</Text>
               </View>
               <View style={styles.statItem}>
                 <Text style={[styles.statValue, { color: '#1976D2' }]}>
                   {(statistics.passRate * 100).toFixed(1)}%
                 </Text>
-                <Text style={styles.statLabel}>{t('qualityCheckItemDetail.passRate', '合格率')}</Text>
+                <Text style={styles.statLabel}>{t('qualityCheckItemDetail.passRate')}</Text>
               </View>
             </View>
           ) : (
             <View style={styles.emptySection}>
               <Icon source="chart-bar" size={48} color="#999" />
               <Text style={styles.emptyText}>
-                {t('qualityCheckItemDetail.noStatistics', '暂无统计数据')}
+                {t('qualityCheckItemDetail.noStatistics')}
               </Text>
             </View>
           )}
@@ -800,7 +800,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
       {/* 最近检验记录 */}
       <Card style={styles.card}>
         <Card.Content>
-          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.recentInspections', '最近检验记录')}</Text>
+          <Text style={styles.cardTitle}>{t('qualityCheckItemDetail.recentInspections')}</Text>
 
           {statistics?.recentInspections && statistics.recentInspections.length > 0 ? (
             <View style={styles.historyList}>
@@ -813,12 +813,12 @@ const QualityCheckItemDetailScreen: React.FC = () => {
                       style={inspection.result === 'PASS' ? styles.passChip : styles.failChip}
                       textStyle={styles.chipText}
                     >
-                      {inspection.result === 'PASS' ? t('common.pass', '合格') : t('common.fail', '不合格')}
+                      {inspection.result === 'PASS' ? t('qualityCheckItemDetail.pass') : t('qualityCheckItemDetail.fail')}
                     </Chip>
                   </View>
                   <View style={styles.historySecondary}>
                     <Text style={styles.historyValue}>
-                      {t('qualityCheckItemDetail.measuredValue', '检测值')}: {inspection.value}
+                      {t('qualityCheckItemDetail.measuredValue')}: {inspection.value}
                     </Text>
                     <Text style={styles.historyTime}>{formatDate(inspection.inspectedAt)}</Text>
                   </View>
@@ -829,7 +829,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
             <View style={styles.emptySection}>
               <Icon source="history" size={48} color="#999" />
               <Text style={styles.emptyText}>
-                {t('qualityCheckItemDetail.noHistory', '暂无检验记录')}
+                {t('qualityCheckItemDetail.noHistory')}
               </Text>
             </View>
           )}
@@ -854,7 +854,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
             style={[styles.statusChip, { backgroundColor: item.enabled ? '#E8F5E9' : '#FFEBEE' }]}
             textStyle={{ color: item.enabled ? '#2E7D32' : '#C62828', fontSize: 11 }}
           >
-            {item.enabled ? t('common:enabled', '启用') : t('common:disabled', '禁用')}
+            {item.enabled ? t('common:enabled') : t('common:disabled')}
           </Chip>
         </View>
       </View>
@@ -866,7 +866,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
           onPress={() => setActiveTab('info')}
         >
           <Text style={[styles.tabText, activeTab === 'info' && styles.activeTabText]}>
-            {t('qualityCheckItemDetail.tab.info', '基本信息')}
+            {t('qualityCheckItemDetail.tab.info')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -874,7 +874,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
           onPress={() => setActiveTab('bindings')}
         >
           <Text style={[styles.tabText, activeTab === 'bindings' && styles.activeTabText]}>
-            {t('qualityCheckItemDetail.tab.bindings', '绑定产品')}
+            {t('qualityCheckItemDetail.tab.bindings')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -882,7 +882,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
           onPress={() => setActiveTab('standards')}
         >
           <Text style={[styles.tabText, activeTab === 'standards' && styles.activeTabText]}>
-            {t('qualityCheckItemDetail.tab.standards', '检验标准')}
+            {t('qualityCheckItemDetail.tab.standards')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -890,7 +890,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
           onPress={() => setActiveTab('history')}
         >
           <Text style={[styles.tabText, activeTab === 'history' && styles.activeTabText]}>
-            {t('qualityCheckItemDetail.tab.history', '历史记录')}
+            {t('qualityCheckItemDetail.tab.history')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -916,11 +916,11 @@ const QualityCheckItemDetailScreen: React.FC = () => {
           contentContainerStyle={styles.modal}
         >
           <Text style={styles.modalTitle}>
-            {t('qualityCheckItemDetail.selectProduct', '选择要绑定的产品')}
+            {t('qualityCheckItemDetail.selectProduct')}
           </Text>
 
           <Searchbar
-            placeholder={t('qualityCheckItemDetail.searchProduct', '搜索产品')}
+            placeholder={t('qualityCheckItemDetail.searchProduct')}
             onChangeText={setProductSearchQuery}
             value={productSearchQuery}
             style={styles.searchbar}
@@ -929,7 +929,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
           <ScrollView style={styles.productList}>
             {filteredProducts.length === 0 ? (
               <Text style={styles.noProductsText}>
-                {t('qualityCheckItemDetail.noProducts', '没有找到产品')}
+                {t('qualityCheckItemDetail.noProducts')}
               </Text>
             ) : (
               filteredProducts.map((product) => {
@@ -950,7 +950,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
                       <Text style={styles.productCode}>{product.productCode}</Text>
                     </View>
                     {isAlreadyBound ? (
-                      <Chip compact style={styles.boundChip}>{t('common.bound', '已绑定')}</Chip>
+                      <Chip compact style={styles.boundChip}>{t('qualityCheckItemDetail.bound')}</Chip>
                     ) : selectedProductId === product.id ? (
                       <Icon source="check" size={24} color="#1976D2" />
                     ) : null}
@@ -970,7 +970,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
               }}
               style={styles.modalButton}
             >
-              {t('common.cancel', '取消')}
+              {t('common.cancel')}
             </Button>
             <Button
               mode="contained"
@@ -979,7 +979,7 @@ const QualityCheckItemDetailScreen: React.FC = () => {
               loading={saving}
               style={styles.modalButton}
             >
-              {t('common.confirm', '确定')}
+              {t('common.confirm')}
             </Button>
           </View>
         </Modal>

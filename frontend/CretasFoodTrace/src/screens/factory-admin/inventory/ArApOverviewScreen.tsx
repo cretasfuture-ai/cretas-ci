@@ -27,6 +27,7 @@ import {
   SegmentedButtons,
 } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import {
   financeApiClient,
   FinanceOverview,
@@ -45,41 +46,25 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // ==================== 常量 ====================
 
-const TX_TYPE_MAP: Record<string, { text: string; color: string }> = {
-  AR_INVOICE: { text: '应收挂账', color: '#e6a23c' },
-  AR_PAYMENT: { text: '客户回款', color: '#67c23a' },
-  AR_ADJUSTMENT: { text: '应收调整', color: '#909399' },
-  AP_INVOICE: { text: '应付挂账', color: '#f56c6c' },
-  AP_PAYMENT: { text: '供应商付款', color: '#67c23a' },
-  AP_ADJUSTMENT: { text: '应付调整', color: '#909399' },
-};
-
-const PAYMENT_METHOD_MAP: Record<string, string> = {
-  CASH: '现金',
-  BANK_TRANSFER: '银行转账',
-  WECHAT: '微信',
-  ALIPAY: '支付宝',
-  CHECK: '支票',
-  CREDIT: '赊账',
-  POS: 'POS',
-  OTHER: '其他',
+const TX_TYPE_COLOR_MAP: Record<string, string> = {
+  AR_INVOICE: '#e6a23c',
+  AR_PAYMENT: '#67c23a',
+  AR_ADJUSTMENT: '#909399',
+  AP_INVOICE: '#f56c6c',
+  AP_PAYMENT: '#67c23a',
+  AP_ADJUSTMENT: '#909399',
 };
 
 const KPI_CARD_CONFIGS = [
-  { key: 'ar', label: '应收总额', bg: '#7C3AED', accent: '#9d5cf0' },
-  { key: 'ap', label: '应付总额', bg: '#EC4899', accent: '#f06db5' },
-  { key: 'net', label: '净额', bg: '#3B82F6', accent: '#60a5fa' },
-  { key: 'overdue', label: '逾期金额', bg: '#EF4444', accent: '#f87171' },
+  { key: 'ar', bg: '#7C3AED', accent: '#9d5cf0' },
+  { key: 'ap', bg: '#EC4899', accent: '#f06db5' },
+  { key: 'net', bg: '#3B82F6', accent: '#60a5fa' },
+  { key: 'overdue', bg: '#EF4444', accent: '#f87171' },
 ] as const;
 
 type TabKey = 'overview' | 'ar' | 'ap' | 'aging';
 
-const TABS: { key: TabKey; label: string }[] = [
-  { key: 'overview', label: '概览' },
-  { key: 'ar', label: '应收' },
-  { key: 'ap', label: '应付' },
-  { key: 'aging', label: '账龄' },
-];
+const TABS: TabKey[] = ['overview', 'ar', 'ap', 'aging'];
 
 // ==================== 子组件 ====================
 
@@ -108,18 +93,22 @@ interface TxRowProps {
 }
 
 function TxRow({ tx }: TxRowProps) {
-  const typeInfo = TX_TYPE_MAP[tx.transactionType] ?? { text: tx.transactionType, color: '#909399' };
-  const paymentLabel = tx.paymentMethod ? (PAYMENT_METHOD_MAP[tx.paymentMethod] ?? tx.paymentMethod) : null;
+  const { t } = useTranslation('management');
+  const color = TX_TYPE_COLOR_MAP[tx.transactionType] ?? '#909399';
+  const typeText = t(`arApOverview.txType.${tx.transactionType}`, { defaultValue: tx.transactionType });
+  const paymentLabel = tx.paymentMethod
+    ? t(`arApOverview.paymentMethod.${tx.paymentMethod}`, { defaultValue: tx.paymentMethod })
+    : null;
 
   return (
     <View style={styles.txRow}>
       <View style={styles.txHeader}>
         <Text style={styles.txNum}>{tx.transactionNumber}</Text>
         <Chip
-          style={[styles.txChip, { backgroundColor: typeInfo.color + '20' }]}
-          textStyle={[styles.txChipText, { color: typeInfo.color }]}
+          style={[styles.txChip, { backgroundColor: color + '20' }]}
+          textStyle={[styles.txChipText, { color }]}
         >
-          {typeInfo.text}
+          {typeText}
         </Chip>
       </View>
 
@@ -127,7 +116,7 @@ function TxRow({ tx }: TxRowProps) {
         <Text style={styles.txName} numberOfLines={1}>
           {tx.counterpartyName ?? tx.counterpartyId}
         </Text>
-        <Text style={[styles.txAmount, { color: typeInfo.color }]}>
+        <Text style={[styles.txAmount, { color }]}>
           {formatVisibleOrderAmount(tx.amount)}
         </Text>
       </View>
@@ -135,7 +124,7 @@ function TxRow({ tx }: TxRowProps) {
       <View style={styles.txFooter}>
         <Text style={styles.txDate}>{tx.transactionDate}</Text>
         {tx.dueDate ? (
-          <Text style={styles.txDue}>到期：{tx.dueDate}</Text>
+          <Text style={styles.txDue}>{t('arApOverview.dueDate', { date: tx.dueDate })}</Text>
         ) : null}
         {paymentLabel ? (
           <Text style={styles.txPayment}>{paymentLabel}</Text>
@@ -144,7 +133,7 @@ function TxRow({ tx }: TxRowProps) {
 
       {tx.remark ? (
         <Text style={styles.txRemark} numberOfLines={1}>
-          备注：{tx.remark}
+          {t('arApOverview.remark', { remark: tx.remark })}
         </Text>
       ) : null}
 
@@ -159,6 +148,7 @@ interface AgingRowProps {
 }
 
 function AgingRow({ row, isCustomer: _isCustomer }: AgingRowProps) {
+  const { t } = useTranslation('management');
   const fmt = formatVisibleOrderAmount;
   return (
     <View style={styles.agingRow}>
@@ -170,13 +160,13 @@ function AgingRow({ row, isCustomer: _isCustomer }: AgingRowProps) {
       </View>
 
       <View style={styles.agingBuckets}>
-        <AgingBucket label="未到期" value={fmt(row.current)} color="#67c23a" />
-        <AgingBucket label="1-30天" value={fmt(row.days1_30)} color="#e6a23c" />
-        <AgingBucket label="31-60天" value={fmt(row.days31_60)} color="#e6a23c" />
-        <AgingBucket label="61-90天" value={fmt(row.days61_90)} color="#f56c6c" />
-        <AgingBucket label="91-120天" value={fmt(row.days91_120)} color="#f56c6c" />
+        <AgingBucket label={t('arApOverview.aging.current')} value={fmt(row.current)} color="#67c23a" />
+        <AgingBucket label={t('arApOverview.aging.days1_30')} value={fmt(row.days1_30)} color="#e6a23c" />
+        <AgingBucket label={t('arApOverview.aging.days31_60')} value={fmt(row.days31_60)} color="#e6a23c" />
+        <AgingBucket label={t('arApOverview.aging.days61_90')} value={fmt(row.days61_90)} color="#f56c6c" />
+        <AgingBucket label={t('arApOverview.aging.days91_120')} value={fmt(row.days91_120)} color="#f56c6c" />
         <AgingBucket
-          label=">120天"
+          label={t('arApOverview.aging.days120plus')}
           value={fmt(row.days120plus)}
           color={row.days120plus != null && row.days120plus > 0 ? '#f56c6c' : '#909399'}
           bold={row.days120plus != null && row.days120plus > 0}
@@ -209,19 +199,21 @@ function AgingBucket({ label, value, color, bold }: AgingBucketProps) {
 // ==================== 主页面 ====================
 
 export default function ArApOverviewScreen() {
+  const { t } = useTranslation('management');
   const user = useAuthStore(state => state.user);
   const navigation = useNavigation();
   const scope = getMobileFinancialScope(user, 'finance');
   if (!scope) return (
     <View style={styles.container}>
-      <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title="应收应付管理" /></Appbar.Header>
-      <Text style={styles.emptyText}>当前账号无权查看应收应付</Text>
+      <Appbar.Header><Appbar.BackAction onPress={() => navigation.goBack()} /><Appbar.Content title={t('arApOverview.title')} /></Appbar.Header>
+      <Text style={styles.emptyText}>{t('arApOverview.noAccess')}</Text>
     </View>
   );
   return <AuthorizedArApScreen key={scope.key} scope={scope} />;
 }
 
 function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
+  const { t } = useTranslation('management');
   const navigation = useNavigation();
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -258,9 +250,9 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
       if (!res.success) throw new Error('Overview failed');
       if (res.success) setOverview(res.data);
     } catch {
-      if (isCurrent()) { setOverview(null); void appAlert('错误', '加载财务概览失败'); }
+      if (isCurrent()) { setOverview(null); void appAlert(t('arApOverview.alerts.errorTitle'), t('arApOverview.alerts.loadOverviewFailed')); }
     }
-  }, [isCurrent, scope.factoryId]);
+  }, [isCurrent, scope.factoryId, t]);
 
   const loadArTransactions = useCallback(async (page: number, append = false) => {
     if (!isCurrent()) return;
@@ -278,11 +270,11 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
         setArTotal(res.data.totalElements ?? 0);
       }
     } catch {
-      if (isCurrent() && !append) Alert.alert('错误', '加载应收记录失败');
+      if (isCurrent() && !append) Alert.alert(t('arApOverview.alerts.errorTitle'), t('arApOverview.alerts.loadArFailed'));
     } finally {
       if (isCurrent()) setArLoadingMore(false);
     }
-  }, [isCurrent, scope.factoryId]);
+  }, [isCurrent, scope.factoryId, t]);
 
   const loadApTransactions = useCallback(async (page: number, append = false) => {
     if (!isCurrent()) return;
@@ -300,11 +292,11 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
         setApTotal(res.data.totalElements ?? 0);
       }
     } catch {
-      if (isCurrent() && !append) Alert.alert('错误', '加载应付记录失败');
+      if (isCurrent() && !append) Alert.alert(t('arApOverview.alerts.errorTitle'), t('arApOverview.alerts.loadApFailed'));
     } finally {
       if (isCurrent()) setApLoadingMore(false);
     }
-  }, [isCurrent, scope.factoryId]);
+  }, [isCurrent, scope.factoryId, t]);
 
   const loadAging = useCallback(
     async (type: CounterpartyType) => {
@@ -325,11 +317,11 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
           setAgingDenied(true);
           setAgingData([]);
         } else {
-          Alert.alert('错误', '加载账龄失败');
+          Alert.alert(t('arApOverview.alerts.errorTitle'), t('arApOverview.alerts.loadAgingFailed'));
         }
       }
     },
-    [isCurrent, scope.factoryId]
+    [isCurrent, scope.factoryId, t]
   );
 
   const loadAll = useCallback(async () => {
@@ -388,19 +380,19 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
   const kpiValues: Record<string, { value: string; sub: string }> = {
     ar: {
       value: fmt(overview?.totalReceivable),
-      sub: overview?.receivableCount != null ? `${overview.receivableCount} 家未结` : '未结家数未提供',
+      sub: overview?.receivableCount != null ? t('arApOverview.kpi.openCount', { count: overview.receivableCount }) : t('arApOverview.kpi.openCountUnavailable'),
     },
     ap: {
       value: fmt(overview?.totalPayable),
-      sub: overview?.payableCount != null ? `${overview.payableCount} 家未结` : '未结家数未提供',
+      sub: overview?.payableCount != null ? t('arApOverview.kpi.openCount', { count: overview.payableCount }) : t('arApOverview.kpi.openCountUnavailable'),
     },
     net: {
       value: fmt(netAmount),
-      sub: netAmount == null ? '金额未提供' : netAmount >= 0 ? '净应收' : '净应付',
+      sub: netAmount == null ? t('arApOverview.kpi.amountUnavailable') : netAmount >= 0 ? t('arApOverview.kpi.netReceivable') : t('arApOverview.kpi.netPayable'),
     },
     overdue: {
       value: fmt(overdueAmount),
-      sub: overdueCount != null ? `${overdueCount} 笔逾期` : '逾期笔数未提供',
+      sub: overdueCount != null ? t('arApOverview.kpi.overdueCount', { count: overdueCount }) : t('arApOverview.kpi.overdueCountUnavailable'),
     },
   };
 
@@ -415,14 +407,14 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
   const [paymentRemark, setPaymentRemark] = useState('');
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
 
-  const PAYMENT_METHOD_OPTIONS: { value: PaymentMethod; label: string }[] = [
-    { value: 'CASH', label: '现金' },
-    { value: 'BANK_TRANSFER', label: '银行转账' },
-    { value: 'WECHAT', label: '微信' },
-    { value: 'ALIPAY', label: '支付宝' },
-    { value: 'CHECK', label: '支票' },
-    { value: 'POS', label: 'POS' },
-    { value: 'OTHER', label: '其他' },
+  const PAYMENT_METHOD_OPTIONS: PaymentMethod[] = [
+    'CASH',
+    'BANK_TRANSFER',
+    'WECHAT',
+    'ALIPAY',
+    'CHECK',
+    'POS',
+    'OTHER',
   ];
 
   const openPaymentModal = () => {
@@ -439,12 +431,12 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
   const handlePaymentSubmit = async () => {
     if (!isCurrent() || !scope.canWrite || !paymentVisible || paymentSubmitting) return;
     if (!paymentCounterpartyId.trim()) {
-      Alert.alert('提示', '请输入交易对手ID');
+      Alert.alert(t('arApOverview.alerts.tipTitle'), t('arApOverview.alerts.counterpartyRequired'));
       return;
     }
     const amount = Number(paymentAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
-      Alert.alert('提示', '请输入有效金额');
+      Alert.alert(t('arApOverview.alerts.tipTitle'), t('arApOverview.alerts.amountInvalid'));
       return;
     }
 
@@ -464,14 +456,17 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
       if (!isCurrent()) return;
 
       if (res.success) {
-        Alert.alert('成功', paymentType === 'ar' ? '收款记录已创建' : '付款记录已创建');
+        Alert.alert(
+          t('arApOverview.alerts.successTitle'),
+          paymentType === 'ar' ? t('arApOverview.alerts.arPaymentCreated') : t('arApOverview.alerts.apPaymentCreated'),
+        );
         setPaymentVisible(false);
         onRefresh();
       } else {
-        Alert.alert('失败', res.message || '操作失败');
+        Alert.alert(t('arApOverview.alerts.failedTitle'), res.message || t('arApOverview.alerts.operationFailed'));
       }
     } catch {
-      if (isCurrent()) Alert.alert('错误', '请求失败');
+      if (isCurrent()) Alert.alert(t('arApOverview.alerts.errorTitle'), t('arApOverview.alerts.requestFailed'));
     } finally {
       if (isCurrent()) setPaymentSubmitting(false);
     }
@@ -486,7 +481,7 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
         return (
           <KpiCard
             key={cfg.key}
-            label={cfg.label}
+            label={t(`arApOverview.kpi.${cfg.key}`)}
             value={data?.value ?? '-'}
             sub={data?.sub ?? ''}
             bg={cfg.bg}
@@ -527,7 +522,7 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
               agingType === 'CUSTOMER' && styles.agingToggleBtnTextActive,
             ]}
           >
-            应收账龄
+            {t('arApOverview.aging.customerTab')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -543,14 +538,14 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
               agingType === 'SUPPLIER' && styles.agingToggleBtnTextActive,
             ]}
           >
-            应付账龄
+            {t('arApOverview.aging.supplierTab')}
           </Text>
         </TouchableOpacity>
       </View>
 
       {agingData.length === 0 ? (
         <Text style={styles.emptyText}>
-          暂无{agingType === 'CUSTOMER' ? '应收' : '应付'}账龄数据
+          {agingType === 'CUSTOMER' ? t('arApOverview.aging.emptyCustomer') : t('arApOverview.aging.emptySupplier')}
         </Text>
       ) : (
         <Card style={styles.agingCard}>
@@ -575,12 +570,12 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
 
       {/* 最近交易 */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>最近交易</Text>
+        <Text style={styles.sectionTitle}>{t('arApOverview.recentTransactions')}</Text>
       </View>
       <Card style={styles.card}>
         <Card.Content>
           {arTransactions.length === 0 && apTransactions.length === 0 ? (
-            <Text style={styles.emptyText}>暂无交易记录</Text>
+            <Text style={styles.emptyText}>{t('arApOverview.noTransactions')}</Text>
           ) : (
             [...arTransactions, ...apTransactions]
               .sort((a, b) => {
@@ -608,12 +603,12 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
       ListHeaderComponent={
         <View style={styles.listHeader}>
           <Text style={styles.listHeaderText}>
-            共 {arTotal} 条应收记录
+            {t('arApOverview.arCount', { count: arTotal })}
           </Text>
         </View>
       }
       ListEmptyComponent={
-        <Text style={styles.emptyText}>暂无应收账款记录</Text>
+        <Text style={styles.emptyText}>{t('arApOverview.arEmpty')}</Text>
       }
       ListFooterComponent={renderArFooter}
       onEndReached={handleArLoadMore}
@@ -631,12 +626,12 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
       ListHeaderComponent={
         <View style={styles.listHeader}>
           <Text style={styles.listHeaderText}>
-            共 {apTotal} 条应付记录
+            {t('arApOverview.apCount', { count: apTotal })}
           </Text>
         </View>
       }
       ListEmptyComponent={
-        <Text style={styles.emptyText}>暂无应付账款记录</Text>
+        <Text style={styles.emptyText}>{t('arApOverview.apEmpty')}</Text>
       }
       ListFooterComponent={renderApFooter}
       onEndReached={handleApLoadMore}
@@ -650,7 +645,7 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       {overview?.arApAmountNotice || agingDenied
-        ? <Text style={styles.emptyText}>{overview?.arApAmountNotice ?? '没有查看往来金额的权限'}</Text>
+        ? <Text style={styles.emptyText}>{overview?.arApAmountNotice ?? t('arApOverview.aging.noPermission')}</Text>
         : renderAgingSection()}
       <View style={styles.bottomPad} />
     </ScrollView>
@@ -661,24 +656,24 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
       {/* Header */}
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="应收应付管理" />
+        <Appbar.Content title={t('arApOverview.title')} />
         <Appbar.Action icon="refresh" onPress={onRefresh} />
       </Appbar.Header>
 
       {/* Tab Bar */}
       <Surface style={styles.tabBar} elevation={1}>
-        {TABS.map(tab => (
+        {TABS.map(tabKey => (
           <TouchableOpacity
-            key={tab.key}
-            style={[styles.tabItem, activeTab === tab.key && styles.tabItemActive]}
-            onPress={() => setActiveTab(tab.key)}
+            key={tabKey}
+            style={[styles.tabItem, activeTab === tabKey && styles.tabItemActive]}
+            onPress={() => setActiveTab(tabKey)}
           >
             <Text
-              style={[styles.tabLabel, activeTab === tab.key && styles.tabLabelActive]}
+              style={[styles.tabLabel, activeTab === tabKey && styles.tabLabelActive]}
             >
-              {tab.label}
+              {t(`arApOverview.tabs.${tabKey}`)}
             </Text>
-            {activeTab === tab.key && <View style={styles.tabUnderline} />}
+            {activeTab === tabKey && <View style={styles.tabUnderline} />}
           </TouchableOpacity>
         ))}
       </Surface>
@@ -687,7 +682,7 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
       {loading ? (
         <View style={styles.loaderContainer}>
           <ActivityIndicator size="large" />
-          <Text style={styles.loaderText}>加载中...</Text>
+          <Text style={styles.loaderText}>{t('arApOverview.loading')}</Text>
         </View>
       ) : (
         <>
@@ -704,7 +699,7 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
         icon="plus"
         style={styles.fab}
         onPress={openPaymentModal}
-        label={activeTab === 'ap' ? '付款' : '收款'}
+        label={activeTab === 'ap' ? t('arApOverview.fabPay') : t('arApOverview.fabReceive')}
       />}
 
       {/* 收付款弹窗 */}
@@ -716,21 +711,21 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
         >
           <ScrollView>
             <Text variant="titleMedium" style={styles.modalTitle}>
-              {paymentType === 'ar' ? '记录收款' : '记录付款'}
+              {paymentType === 'ar' ? t('arApOverview.modal.titleReceive') : t('arApOverview.modal.titlePay')}
             </Text>
 
             <SegmentedButtons
               value={paymentType}
               onValueChange={(v) => setPaymentType(v as 'ar' | 'ap')}
               buttons={[
-                { value: 'ar', label: '收款(应收)' },
-                { value: 'ap', label: '付款(应付)' },
+                { value: 'ar', label: t('arApOverview.modal.typeReceive') },
+                { value: 'ap', label: t('arApOverview.modal.typePay') },
               ]}
               style={styles.modalSegmented}
             />
 
             <TextInput
-              label={paymentType === 'ar' ? '客户ID' : '供应商ID'}
+              label={paymentType === 'ar' ? t('arApOverview.modal.customerIdLabel') : t('arApOverview.modal.supplierIdLabel')}
               value={paymentCounterpartyId}
               onChangeText={setPaymentCounterpartyId}
               mode="outlined"
@@ -738,7 +733,7 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
             />
 
             <TextInput
-              label="金额"
+              label={t('arApOverview.modal.amountLabel')}
               value={paymentAmount}
               onChangeText={setPaymentAmount}
               mode="outlined"
@@ -746,22 +741,22 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
               style={styles.modalInput}
             />
 
-            <Text style={styles.modalLabel}>支付方式</Text>
+            <Text style={styles.modalLabel}>{t('arApOverview.modal.paymentMethodLabel')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.methodScroll}>
               {PAYMENT_METHOD_OPTIONS.map(opt => (
                 <Chip
-                  key={opt.value}
-                  selected={paymentMethodVal === opt.value}
-                  onPress={() => setPaymentMethodVal(opt.value)}
+                  key={opt}
+                  selected={paymentMethodVal === opt}
+                  onPress={() => setPaymentMethodVal(opt)}
                   style={styles.methodChip}
                 >
-                  {opt.label}
+                  {t(`arApOverview.paymentMethod.${opt}`)}
                 </Chip>
               ))}
             </ScrollView>
 
             <TextInput
-              label="付款凭证号（选填）"
+              label={t('arApOverview.modal.referenceLabel')}
               value={paymentReference}
               onChangeText={setPaymentReference}
               mode="outlined"
@@ -769,7 +764,7 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
             />
 
             <TextInput
-              label="备注（选填）"
+              label={t('arApOverview.modal.remarkLabel')}
               value={paymentRemark}
               onChangeText={setPaymentRemark}
               mode="outlined"
@@ -782,7 +777,7 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
                 onPress={() => setPaymentVisible(false)}
                 style={styles.modalBtn}
               >
-                取消
+                {t('arApOverview.modal.cancel')}
               </Button>
             <Button
               testID="finance-payment-submit"
@@ -792,7 +787,7 @@ function AuthorizedArApScreen({ scope }: { scope: MobileFinancialScope }) {
                 disabled={paymentSubmitting}
                 style={styles.modalBtn}
               >
-                确认
+                {t('arApOverview.modal.confirm')}
               </Button>
             </View>
           </ScrollView>

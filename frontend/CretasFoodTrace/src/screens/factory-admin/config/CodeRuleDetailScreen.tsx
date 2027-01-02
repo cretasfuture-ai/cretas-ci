@@ -62,19 +62,13 @@ type RouteProps = RouteProp<FAManagementStackParamList, 'CodeRuleDetail'>;
 type TabType = 'info' | 'config' | 'test';
 
 // 重置周期选项
-const RESET_CYCLE_OPTIONS: { value: ResetCycle; label: string; labelEn: string }[] = [
-  { value: 'DAILY', label: '每日', labelEn: 'Daily' },
-  { value: 'MONTHLY', label: '每月', labelEn: 'Monthly' },
-  { value: 'YEARLY', label: '每年', labelEn: 'Yearly' },
-  { value: 'NEVER', label: '永不', labelEn: 'Never' },
-];
+const RESET_CYCLE_OPTIONS: ResetCycle[] = ['DAILY', 'MONTHLY', 'YEARLY', 'NEVER'];
 
 export function CodeRuleDetailScreen() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const { ruleId, isNew } = route.params;
-  const { t, i18n } = useTranslation('home');
-  const isZh = i18n.language.startsWith('zh');
+  const { t } = useTranslation('home');
   const user = useAuthStore((state) => state.user);
   const factoryId = getFactoryId(user);
 
@@ -133,15 +127,15 @@ export function CodeRuleDetailScreen() {
         setFormEnabled(ruleData.enabled);
         configLogger.info('规则数据加载完成', { ruleName: ruleData.ruleName });
       } else {
-        Alert.alert(isZh ? '错误' : 'Error', isZh ? '规则不存在' : 'Rule not found');
+        Alert.alert(t('codeRuleDetail.alerts.errorTitle'), t('codeRuleDetail.alerts.ruleNotFound'));
         navigation.goBack();
       }
     } catch (error: unknown) {
       configLogger.error('加载规则失败', error);
-      const errorMessage = error instanceof Error ? error.message : isZh ? '加载失败' : 'Load failed';
-      Alert.alert(isZh ? '错误' : 'Error', errorMessage);
+      const errorMessage = error instanceof Error ? error.message : t('codeRuleDetail.alerts.loadFailed');
+      Alert.alert(t('codeRuleDetail.alerts.errorTitle'), errorMessage);
     }
-  }, [ruleId, isNew, factoryId, isZh, navigation]);
+  }, [ruleId, isNew, factoryId, t, navigation]);
 
   /**
    * 加载元数据
@@ -193,8 +187,7 @@ export function CodeRuleDetailScreen() {
    * 获取重置周期名称
    */
   const getResetCycleName = (cycle: ResetCycle): string => {
-    const found = RESET_CYCLE_OPTIONS.find((o) => o.value === cycle);
-    return isZh ? (found?.label ?? cycle) : (found?.labelEn ?? cycle);
+    return t(`codeRuleDetail.resetCycle.${cycle}`, { defaultValue: cycle });
   };
 
   /**
@@ -211,8 +204,8 @@ export function CodeRuleDetailScreen() {
       );
       setPreviewCode(code);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : isZh ? '预览失败' : 'Preview failed';
-      setPreviewCode(isZh ? `预览失败: ${errorMessage}` : `Failed: ${errorMessage}`);
+      const errorMessage = error instanceof Error ? error.message : t('codeRuleDetail.alerts.previewFailed');
+      setPreviewCode(t('codeRuleDetail.previewError', { message: errorMessage }));
     } finally {
       setPreviewLoading(false);
     }
@@ -223,17 +216,17 @@ export function CodeRuleDetailScreen() {
    */
   const handleGenerateCode = async () => {
     if (!rule?.entityType) {
-      Alert.alert(isZh ? '提示' : 'Note', isZh ? '请先保存规则' : 'Please save the rule first');
+      Alert.alert(t('codeRuleDetail.alerts.tipTitle'), t('codeRuleDetail.alerts.saveRuleFirst'));
       return;
     }
 
     Alert.alert(
-      isZh ? '确认生成' : 'Confirm Generate',
-      isZh ? '生成编码将消耗一个序列号，确定继续？' : 'This will consume a sequence number. Continue?',
+      t('codeRuleDetail.alerts.confirmGenerateTitle'),
+      t('codeRuleDetail.alerts.confirmGenerateMessage'),
       [
-        { text: isZh ? '取消' : 'Cancel', style: 'cancel' },
+        { text: t('codeRuleDetail.alerts.cancel'), style: 'cancel' },
         {
-          text: isZh ? '确定' : 'Confirm',
+          text: t('codeRuleDetail.alerts.confirm'),
           onPress: async () => {
             try {
               setGenerateLoading(true);
@@ -246,8 +239,8 @@ export function CodeRuleDetailScreen() {
               // 刷新规则数据以更新序列号
               loadRule();
             } catch (error: unknown) {
-              const errorMessage = error instanceof Error ? error.message : isZh ? '生成失败' : 'Generate failed';
-              Alert.alert(isZh ? '错误' : 'Error', errorMessage);
+              const errorMessage = error instanceof Error ? error.message : t('codeRuleDetail.alerts.generateFailed');
+              Alert.alert(t('codeRuleDetail.alerts.errorTitle'), errorMessage);
             } finally {
               setGenerateLoading(false);
             }
@@ -262,11 +255,11 @@ export function CodeRuleDetailScreen() {
    */
   const handleSave = async () => {
     if (!formRuleName.trim()) {
-      Alert.alert(isZh ? '提示' : 'Note', isZh ? '请输入规则名称' : 'Please enter rule name');
+      Alert.alert(t('codeRuleDetail.alerts.tipTitle'), t('codeRuleDetail.alerts.ruleNameRequired'));
       return;
     }
     if (!formPattern.trim()) {
-      Alert.alert(isZh ? '提示' : 'Note', isZh ? '请输入编码模板' : 'Please enter encoding pattern');
+      Alert.alert(t('codeRuleDetail.alerts.tipTitle'), t('codeRuleDetail.alerts.patternRequired'));
       return;
     }
 
@@ -289,7 +282,7 @@ export function CodeRuleDetailScreen() {
           },
           factoryId ?? undefined
         );
-        Alert.alert(isZh ? '成功' : 'Success', isZh ? '规则创建成功' : 'Rule created successfully');
+        Alert.alert(t('codeRuleDetail.alerts.successTitle'), t('codeRuleDetail.alerts.createSuccess'));
         navigation.goBack();
       } else if (ruleId) {
         // 更新现有规则
@@ -306,12 +299,12 @@ export function CodeRuleDetailScreen() {
 
         await encodingRuleApiClient.updateRule(ruleId, updateRequest, factoryId ?? undefined);
         setHasChanges(false);
-        Alert.alert(isZh ? '成功' : 'Success', isZh ? '规则更新成功' : 'Rule updated successfully');
+        Alert.alert(t('codeRuleDetail.alerts.successTitle'), t('codeRuleDetail.alerts.updateSuccess'));
         loadRule();
       }
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : isZh ? '保存失败' : 'Save failed';
-      Alert.alert(isZh ? '错误' : 'Error', errorMessage);
+      const errorMessage = error instanceof Error ? error.message : t('codeRuleDetail.alerts.saveFailed');
+      Alert.alert(t('codeRuleDetail.alerts.errorTitle'), errorMessage);
     } finally {
       setSaving(false);
     }
@@ -330,8 +323,8 @@ export function CodeRuleDetailScreen() {
         setRule({ ...rule, enabled });
       }
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : isZh ? '操作失败' : 'Operation failed';
-      Alert.alert(isZh ? '错误' : 'Error', errorMessage);
+      const errorMessage = error instanceof Error ? error.message : t('codeRuleDetail.alerts.operationFailed');
+      Alert.alert(t('codeRuleDetail.alerts.errorTitle'), errorMessage);
     }
   };
 
@@ -342,21 +335,21 @@ export function CodeRuleDetailScreen() {
     if (!ruleId) return;
 
     Alert.alert(
-      isZh ? '确认重置' : 'Confirm Reset',
-      isZh ? '重置后序列号将从1开始，此操作不可撤销。确定继续？' : 'Sequence will reset to 1. This cannot be undone. Continue?',
+      t('codeRuleDetail.alerts.confirmResetTitle'),
+      t('codeRuleDetail.alerts.confirmResetMessage'),
       [
-        { text: isZh ? '取消' : 'Cancel', style: 'cancel' },
+        { text: t('codeRuleDetail.alerts.cancel'), style: 'cancel' },
         {
-          text: isZh ? '确定重置' : 'Reset',
+          text: t('codeRuleDetail.alerts.confirmResetAction'),
           style: 'destructive',
           onPress: async () => {
             try {
               await encodingRuleApiClient.resetSequence(ruleId, factoryId ?? undefined);
-              Alert.alert(isZh ? '成功' : 'Success', isZh ? '序列号已重置' : 'Sequence reset successfully');
+              Alert.alert(t('codeRuleDetail.alerts.successTitle'), t('codeRuleDetail.alerts.resetSuccess'));
               loadRule();
             } catch (error: unknown) {
-              const errorMessage = error instanceof Error ? error.message : isZh ? '重置失败' : 'Reset failed';
-              Alert.alert(isZh ? '错误' : 'Error', errorMessage);
+              const errorMessage = error instanceof Error ? error.message : t('codeRuleDetail.alerts.resetFailed');
+              Alert.alert(t('codeRuleDetail.alerts.errorTitle'), errorMessage);
             }
           },
         },
@@ -371,21 +364,21 @@ export function CodeRuleDetailScreen() {
     if (!ruleId) return;
 
     Alert.alert(
-      isZh ? '确认删除' : 'Confirm Delete',
-      isZh ? `确定删除规则"${formRuleName}"吗？此操作不可撤销。` : `Delete rule "${formRuleName}"? This cannot be undone.`,
+      t('codeRuleDetail.alerts.confirmDeleteTitle'),
+      t('codeRuleDetail.alerts.confirmDeleteMessage', { name: formRuleName }),
       [
-        { text: isZh ? '取消' : 'Cancel', style: 'cancel' },
+        { text: t('codeRuleDetail.alerts.cancel'), style: 'cancel' },
         {
-          text: isZh ? '删除' : 'Delete',
+          text: t('codeRuleDetail.alerts.delete'),
           style: 'destructive',
           onPress: async () => {
             try {
               await encodingRuleApiClient.deleteRule(ruleId, factoryId ?? undefined);
-              Alert.alert(isZh ? '成功' : 'Success', isZh ? '规则已删除' : 'Rule deleted');
+              Alert.alert(t('codeRuleDetail.alerts.successTitle'), t('codeRuleDetail.alerts.deleteSuccess'));
               navigation.goBack();
             } catch (error: unknown) {
-              const errorMessage = error instanceof Error ? error.message : isZh ? '删除失败' : 'Delete failed';
-              Alert.alert(isZh ? '错误' : 'Error', errorMessage);
+              const errorMessage = error instanceof Error ? error.message : t('codeRuleDetail.alerts.deleteFailed');
+              Alert.alert(t('codeRuleDetail.alerts.errorTitle'), errorMessage);
             }
           },
         },
@@ -399,11 +392,11 @@ export function CodeRuleDetailScreen() {
   const handleGoBack = () => {
     if (hasChanges) {
       Alert.alert(
-        isZh ? '未保存的更改' : 'Unsaved Changes',
-        isZh ? '您有未保存的更改，确定离开？' : 'You have unsaved changes. Leave anyway?',
+        t('codeRuleDetail.alerts.unsavedTitle'),
+        t('codeRuleDetail.alerts.unsavedMessage'),
         [
-          { text: isZh ? '取消' : 'Cancel', style: 'cancel' },
-          { text: isZh ? '离开' : 'Leave', style: 'destructive', onPress: () => navigation.goBack() },
+          { text: t('codeRuleDetail.alerts.cancel'), style: 'cancel' },
+          { text: t('codeRuleDetail.alerts.leave'), style: 'destructive', onPress: () => navigation.goBack() },
         ]
       );
     } else {
@@ -448,7 +441,7 @@ export function CodeRuleDetailScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#667eea" />
-          <Text style={styles.loadingText}>{isZh ? '加载中...' : 'Loading...'}</Text>
+          <Text style={styles.loadingText}>{t('codeRuleDetail.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -463,7 +456,7 @@ export function CodeRuleDetailScreen() {
         </TouchableOpacity>
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>
-            {isNew ? (isZh ? '新建编码规则' : 'New Code Rule') : (isZh ? '编码规则详情' : 'Code Rule Details')}
+            {isNew ? t('codeRuleDetail.titleNew') : t('codeRuleDetail.titleDetail')}
           </Text>
           {!isNew && rule && (
             <View style={styles.headerMeta}>
@@ -471,7 +464,7 @@ export function CodeRuleDetailScreen() {
                 style={[styles.statusChip, { backgroundColor: formEnabled ? '#f6ffed' : '#fff2e8' }]}
                 textStyle={{ fontSize: 11, color: formEnabled ? '#52c41a' : '#fa8c16' }}
               >
-                {formEnabled ? (isZh ? '已启用' : 'Enabled') : (isZh ? '已禁用' : 'Disabled')}
+                {formEnabled ? t('codeRuleDetail.statusEnabled') : t('codeRuleDetail.statusDisabled')}
               </Chip>
               <Text style={styles.versionBadge}>v{rule.version}</Text>
             </View>
@@ -495,7 +488,7 @@ export function CodeRuleDetailScreen() {
           onPress={() => setActiveTab('info')}
         >
           <Text style={[styles.tabText, activeTab === 'info' && styles.tabTextActive]}>
-            {isZh ? '基本信息' : 'Info'}
+            {t('codeRuleDetail.tabs.info')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -503,7 +496,7 @@ export function CodeRuleDetailScreen() {
           onPress={() => setActiveTab('config')}
         >
           <Text style={[styles.tabText, activeTab === 'config' && styles.tabTextActive]}>
-            {isZh ? '编码配置' : 'Config'}
+            {t('codeRuleDetail.tabs.config')}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -518,7 +511,7 @@ export function CodeRuleDetailScreen() {
               isNew && styles.tabTextDisabled,
             ]}
           >
-            {isZh ? '测试生成' : 'Test'}
+            {t('codeRuleDetail.tabs.test')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -540,7 +533,7 @@ export function CodeRuleDetailScreen() {
               {/* 实体类型 (仅新建时可选) */}
               {isNew && (
                 <View style={styles.formSection}>
-                  <Text style={styles.sectionTitle}>{isZh ? '实体类型' : 'Entity Type'} *</Text>
+                  <Text style={styles.sectionTitle}>{t('codeRuleDetail.entityType')} *</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     <View style={styles.entityTypeGrid}>
                       {entityTypes.map((type) => (
@@ -574,7 +567,7 @@ export function CodeRuleDetailScreen() {
 
               {/* 规则名称 */}
               <View style={styles.formSection}>
-                <Text style={styles.sectionTitle}>{isZh ? '规则名称' : 'Rule Name'} *</Text>
+                <Text style={styles.sectionTitle}>{t('codeRuleDetail.ruleName')} *</Text>
                 <TextInput
                   value={formRuleName}
                   onChangeText={(text) => {
@@ -583,7 +576,7 @@ export function CodeRuleDetailScreen() {
                   }}
                   mode="outlined"
                   style={styles.textInput}
-                  placeholder={isZh ? '如: 原材料批次编码规则' : 'e.g. Material Batch Code Rule'}
+                  placeholder={t('codeRuleDetail.ruleNamePlaceholder')}
                   outlineColor="#e0e0e0"
                   activeOutlineColor="#667eea"
                 />
@@ -591,7 +584,7 @@ export function CodeRuleDetailScreen() {
 
               {/* 规则描述 */}
               <View style={styles.formSection}>
-                <Text style={styles.sectionTitle}>{isZh ? '规则描述' : 'Description'}</Text>
+                <Text style={styles.sectionTitle}>{t('codeRuleDetail.description')}</Text>
                 <TextInput
                   value={formDescription}
                   onChangeText={(text) => {
@@ -600,7 +593,7 @@ export function CodeRuleDetailScreen() {
                   }}
                   mode="outlined"
                   style={styles.textInput}
-                  placeholder={isZh ? '描述规则的用途和特点' : 'Describe the purpose and features'}
+                  placeholder={t('codeRuleDetail.descriptionPlaceholder')}
                   multiline
                   numberOfLines={3}
                   outlineColor="#e0e0e0"
@@ -611,28 +604,28 @@ export function CodeRuleDetailScreen() {
               {/* 当前状态 (仅查看模式) */}
               {!isNew && rule && (
                 <Surface style={styles.statusCard} elevation={1}>
-                  <Text style={styles.statusCardTitle}>{isZh ? '当前状态' : 'Current Status'}</Text>
+                  <Text style={styles.statusCardTitle}>{t('codeRuleDetail.currentStatus')}</Text>
                   <View style={styles.statusGrid}>
                     <View style={styles.statusItem}>
                       <Text style={styles.statusValue}>{rule.currentSequence}</Text>
-                      <Text style={styles.statusLabel}>{isZh ? '当前序号' : 'Current Seq'}</Text>
+                      <Text style={styles.statusLabel}>{t('codeRuleDetail.currentSeq')}</Text>
                     </View>
                     <View style={styles.statusItem}>
                       <Text style={styles.statusValue}>{getResetCycleName(rule.resetCycle)}</Text>
-                      <Text style={styles.statusLabel}>{isZh ? '重置周期' : 'Reset Cycle'}</Text>
+                      <Text style={styles.statusLabel}>{t('codeRuleDetail.resetCycleLabel')}</Text>
                     </View>
                     <View style={styles.statusItem}>
-                      <Text style={styles.statusValue}>{rule.sequenceLength}{isZh ? '位' : ' digits'}</Text>
-                      <Text style={styles.statusLabel}>{isZh ? '序号长度' : 'Seq Length'}</Text>
+                      <Text style={styles.statusValue}>{t('codeRuleDetail.seqLengthValue', { length: rule.sequenceLength })}</Text>
+                      <Text style={styles.statusLabel}>{t('codeRuleDetail.seqLength')}</Text>
                     </View>
                     <View style={styles.statusItem}>
                       <Text style={styles.statusValue}>v{rule.version}</Text>
-                      <Text style={styles.statusLabel}>{isZh ? '版本' : 'Version'}</Text>
+                      <Text style={styles.statusLabel}>{t('codeRuleDetail.version')}</Text>
                     </View>
                   </View>
                   {rule.lastResetDate && (
                     <Text style={styles.lastResetText}>
-                      {isZh ? '上次重置: ' : 'Last Reset: '}{new Date(rule.lastResetDate).toLocaleString()}
+                      {t('codeRuleDetail.lastReset', { time: new Date(rule.lastResetDate).toLocaleString() })}
                     </Text>
                   )}
                 </Surface>
@@ -646,13 +639,13 @@ export function CodeRuleDetailScreen() {
               {/* 编码模板 */}
               <View style={styles.formSection}>
                 <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>{isZh ? '编码模板' : 'Encoding Pattern'} *</Text>
+                  <Text style={styles.sectionTitle}>{t('codeRuleDetail.pattern')} *</Text>
                   <TouchableOpacity
                     style={styles.helpButton}
                     onPress={() => setPlaceholderHelpVisible(true)}
                   >
                     <Icon source="help-circle" size={20} color="#667eea" />
-                    <Text style={styles.helpButtonText}>{isZh ? '占位符' : 'Placeholders'}</Text>
+                    <Text style={styles.helpButtonText}>{t('codeRuleDetail.placeholders')}</Text>
                   </TouchableOpacity>
                 </View>
                 <TextInput
@@ -668,7 +661,7 @@ export function CodeRuleDetailScreen() {
                   activeOutlineColor="#667eea"
                 />
                 <Surface style={styles.previewBox} elevation={1}>
-                  <Text style={styles.previewLabel}>{isZh ? '预览效果:' : 'Preview:'}</Text>
+                  <Text style={styles.previewLabel}>{t('codeRuleDetail.previewLabel')}</Text>
                   <Text style={styles.previewValue}>{computedPreview}</Text>
                 </Surface>
               </View>
@@ -676,7 +669,7 @@ export function CodeRuleDetailScreen() {
               {/* 前缀和序号长度 */}
               <View style={styles.formRow}>
                 <View style={[styles.formSection, styles.halfSection]}>
-                  <Text style={styles.sectionTitle}>{isZh ? '固定前缀' : 'Prefix'}</Text>
+                  <Text style={styles.sectionTitle}>{t('codeRuleDetail.prefix')}</Text>
                   <TextInput
                     value={formPrefix}
                     onChangeText={(text) => {
@@ -692,7 +685,7 @@ export function CodeRuleDetailScreen() {
                   />
                 </View>
                 <View style={[styles.formSection, styles.halfSection]}>
-                  <Text style={styles.sectionTitle}>{isZh ? '序号长度' : 'Seq Length'}</Text>
+                  <Text style={styles.sectionTitle}>{t('codeRuleDetail.seqLength')}</Text>
                   <TextInput
                     value={formSeqLength}
                     onChangeText={(text) => {
@@ -712,7 +705,7 @@ export function CodeRuleDetailScreen() {
 
               {/* 分隔符 */}
               <View style={styles.formSection}>
-                <Text style={styles.sectionTitle}>{isZh ? '分隔符' : 'Separator'}</Text>
+                <Text style={styles.sectionTitle}>{t('codeRuleDetail.separator')}</Text>
                 <SegmentedButtons
                   value={formSeparator}
                   onValueChange={(value) => {
@@ -720,9 +713,9 @@ export function CodeRuleDetailScreen() {
                     setHasChanges(true);
                   }}
                   buttons={[
-                    { value: '-', label: '- (dash)' },
-                    { value: '_', label: '_ (underscore)' },
-                    { value: '', label: isZh ? '无' : 'None' },
+                    { value: '-', label: t('codeRuleDetail.separatorDash') },
+                    { value: '_', label: t('codeRuleDetail.separatorUnderscore') },
+                    { value: '', label: t('codeRuleDetail.separatorNone') },
                   ]}
                   style={styles.segmentedButtons}
                 />
@@ -730,16 +723,16 @@ export function CodeRuleDetailScreen() {
 
               {/* 重置周期 */}
               <View style={styles.formSection}>
-                <Text style={styles.sectionTitle}>{isZh ? '序号重置周期' : 'Reset Cycle'}</Text>
+                <Text style={styles.sectionTitle}>{t('codeRuleDetail.resetCycleTitle')}</Text>
                 <SegmentedButtons
                   value={formResetCycle}
                   onValueChange={(value) => {
                     setFormResetCycle(value as ResetCycle);
                     setHasChanges(true);
                   }}
-                  buttons={RESET_CYCLE_OPTIONS.map((o) => ({
-                    value: o.value,
-                    label: isZh ? o.label : o.labelEn,
+                  buttons={RESET_CYCLE_OPTIONS.map((value) => ({
+                    value,
+                    label: t(`codeRuleDetail.resetCycle.${value}`),
                   }))}
                   style={styles.segmentedButtons}
                 />
@@ -748,9 +741,9 @@ export function CodeRuleDetailScreen() {
               {/* 包含工厂代码 */}
               <View style={styles.switchRow}>
                 <View style={styles.switchInfo}>
-                  <Text style={styles.switchLabel}>{isZh ? '包含工厂代码' : 'Include Factory Code'}</Text>
+                  <Text style={styles.switchLabel}>{t('codeRuleDetail.includeFactoryCode')}</Text>
                   <Text style={styles.switchHint}>
-                    {isZh ? '在编码中包含 {FACTORY} 占位符' : 'Include {FACTORY} placeholder in code'}
+                    {t('codeRuleDetail.includeFactoryCodeHint')}
                   </Text>
                 </View>
                 <Switch
@@ -772,10 +765,10 @@ export function CodeRuleDetailScreen() {
               <Surface style={styles.testCard} elevation={1}>
                 <View style={styles.testCardHeader}>
                   <Icon source="eye" size={20} color="#667eea" />
-                  <Text style={styles.testCardTitle}>{isZh ? '预览编码' : 'Preview Code'}</Text>
+                  <Text style={styles.testCardTitle}>{t('codeRuleDetail.previewCodeTitle')}</Text>
                 </View>
                 <Text style={styles.testCardHint}>
-                  {isZh ? '预览下一个编码，不消耗序号' : 'Preview next code without consuming sequence'}
+                  {t('codeRuleDetail.previewCodeHint')}
                 </Text>
                 <Button
                   mode="outlined"
@@ -785,11 +778,11 @@ export function CodeRuleDetailScreen() {
                   style={styles.testButton}
                   icon="eye"
                 >
-                  {isZh ? '预览' : 'Preview'}
+                  {t('codeRuleDetail.previewButton')}
                 </Button>
                 {previewCode && (
                   <View style={styles.resultBox}>
-                    <Text style={styles.resultLabel}>{isZh ? '预览结果:' : 'Result:'}</Text>
+                    <Text style={styles.resultLabel}>{t('codeRuleDetail.previewResult')}</Text>
                     <Text style={styles.resultCode}>{previewCode}</Text>
                   </View>
                 )}
@@ -799,10 +792,10 @@ export function CodeRuleDetailScreen() {
               <Surface style={styles.testCard} elevation={1}>
                 <View style={styles.testCardHeader}>
                   <Icon source="plus-circle" size={20} color="#fa8c16" />
-                  <Text style={styles.testCardTitle}>{isZh ? '生成编码' : 'Generate Code'}</Text>
+                  <Text style={styles.testCardTitle}>{t('codeRuleDetail.generateCodeTitle')}</Text>
                 </View>
                 <Text style={styles.testCardHint}>
-                  {isZh ? '生成并使用一个编码，会消耗序号' : 'Generate and use a code, consumes sequence'}
+                  {t('codeRuleDetail.generateCodeHint')}
                 </Text>
                 <Button
                   mode="contained"
@@ -813,11 +806,11 @@ export function CodeRuleDetailScreen() {
                   buttonColor="#fa8c16"
                   icon="plus"
                 >
-                  {isZh ? '生成' : 'Generate'}
+                  {t('codeRuleDetail.generateButton')}
                 </Button>
                 {generatedCode && (
                   <View style={styles.resultBox}>
-                    <Text style={styles.resultLabel}>{isZh ? '生成的编码:' : 'Generated:'}</Text>
+                    <Text style={styles.resultLabel}>{t('codeRuleDetail.generatedResult')}</Text>
                     <Text style={[styles.resultCode, styles.generatedCode]}>{generatedCode}</Text>
                   </View>
                 )}
@@ -827,10 +820,10 @@ export function CodeRuleDetailScreen() {
               <Surface style={styles.testCard} elevation={1}>
                 <View style={styles.testCardHeader}>
                   <Icon source="restore" size={20} color="#f5222d" />
-                  <Text style={styles.testCardTitle}>{isZh ? '序号管理' : 'Sequence Management'}</Text>
+                  <Text style={styles.testCardTitle}>{t('codeRuleDetail.sequenceManagement')}</Text>
                 </View>
                 <View style={styles.sequenceInfo}>
-                  <Text style={styles.sequenceLabel}>{isZh ? '当前序号:' : 'Current Sequence:'}</Text>
+                  <Text style={styles.sequenceLabel}>{t('codeRuleDetail.currentSequenceLabel')}</Text>
                   <Text style={styles.sequenceValue}>{rule?.currentSequence ?? 0}</Text>
                 </View>
                 <Button
@@ -840,7 +833,7 @@ export function CodeRuleDetailScreen() {
                   textColor="#f5222d"
                   icon="restore"
                 >
-                  {isZh ? '重置序号' : 'Reset Sequence'}
+                  {t('codeRuleDetail.resetSequenceButton')}
                 </Button>
               </Surface>
             </View>
@@ -860,7 +853,7 @@ export function CodeRuleDetailScreen() {
             textColor="#f5222d"
             icon="delete"
           >
-            {isZh ? '删除' : 'Delete'}
+            {t('codeRuleDetail.deleteButton')}
           </Button>
         )}
         <Button
@@ -872,7 +865,7 @@ export function CodeRuleDetailScreen() {
           buttonColor="#667eea"
           icon="content-save"
         >
-          {isZh ? '保存' : 'Save'}
+          {t('codeRuleDetail.saveButton')}
         </Button>
       </View>
 
@@ -883,7 +876,7 @@ export function CodeRuleDetailScreen() {
           onDismiss={() => setPlaceholderHelpVisible(false)}
           style={styles.dialog}
         >
-          <Dialog.Title>{isZh ? '支持的占位符' : 'Supported Placeholders'}</Dialog.Title>
+          <Dialog.Title>{t('codeRuleDetail.supportedPlaceholders')}</Dialog.Title>
           <Dialog.ScrollArea style={styles.dialogScrollArea}>
             <ScrollView>
               {placeholders.map((ph, index) => (
@@ -903,7 +896,7 @@ export function CodeRuleDetailScreen() {
                   </View>
                   <Text style={styles.placeholderDesc}>{ph.description}</Text>
                   <Text style={styles.placeholderExample}>
-                    {isZh ? '示例: ' : 'Example: '}{ph.example}
+                    {t('codeRuleDetail.examplePrefix', { example: ph.example })}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -911,7 +904,7 @@ export function CodeRuleDetailScreen() {
           </Dialog.ScrollArea>
           <Dialog.Actions>
             <Button onPress={() => setPlaceholderHelpVisible(false)}>
-              {isZh ? '关闭' : 'Close'}
+              {t('codeRuleDetail.close')}
             </Button>
           </Dialog.Actions>
         </Dialog>

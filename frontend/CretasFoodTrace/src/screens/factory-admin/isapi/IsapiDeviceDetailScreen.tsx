@@ -21,6 +21,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
 import { Icon } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import isapiApiClient, {
   IsapiDevice,
   IsapiStream,
@@ -63,21 +64,6 @@ function getThreatLevelColor(level: AIAnalysisResult['threatLevel']): string {
   }
 }
 
-// 获取威胁等级文本
-function getThreatLevelText(level: AIAnalysisResult['threatLevel']): string {
-  switch (level) {
-    case 'HIGH':
-      return '高危';
-    case 'MEDIUM':
-      return '中危';
-    case 'LOW':
-      return '低危';
-    case 'NONE':
-    default:
-      return '无风险';
-  }
-}
-
 type RouteParams = {
   IsapiDeviceDetail: { deviceId: string };
 };
@@ -85,6 +71,7 @@ type RouteParams = {
 type RouteType = RouteProp<RouteParams, 'IsapiDeviceDetail'>;
 
 export function IsapiDeviceDetailScreen() {
+  const { t } = useTranslation('management');
   const route = useRoute<RouteType>();
   const navigation = useNavigation();
   const { deviceId } = route.params;
@@ -126,12 +113,12 @@ export function IsapiDeviceDetailScreen() {
       setSubscribed(subStatus.activeDevices.includes(deviceId));
     } catch (err) {
       console.error('加载设备详情失败:', err);
-      Alert.alert('错误', '加载设备详情失败');
+      Alert.alert(t('isapiDeviceDetail.alerts.errorTitle'), t('isapiDeviceDetail.alerts.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [deviceId]);
+  }, [deviceId, t]);
 
   useEffect(() => {
     loadData();
@@ -147,12 +134,12 @@ export function IsapiDeviceDetailScreen() {
     try {
       const result = await isapiApiClient.testConnection(deviceId);
       Alert.alert(
-        result.connected ? '连接成功' : '连接失败',
-        result.connected ? '设备连接正常' : '无法连接到设备'
+        result.connected ? t('isapiDeviceDetail.alerts.connectSuccessTitle') : t('isapiDeviceDetail.alerts.connectFailedTitle'),
+        result.connected ? t('isapiDeviceDetail.alerts.connectSuccessMessage') : t('isapiDeviceDetail.alerts.connectFailedMessage')
       );
       loadData();
     } catch (err) {
-      Alert.alert('测试失败', '测试连接时发生错误');
+      Alert.alert(t('isapiDeviceDetail.alerts.testFailedTitle'), t('isapiDeviceDetail.alerts.testFailedMessage'));
     } finally {
       setTesting(false);
     }
@@ -162,10 +149,10 @@ export function IsapiDeviceDetailScreen() {
     setSyncing(true);
     try {
       await isapiApiClient.syncDevice(deviceId);
-      Alert.alert('同步成功', '设备信息已更新');
+      Alert.alert(t('isapiDeviceDetail.alerts.syncSuccessTitle'), t('isapiDeviceDetail.alerts.syncSuccessMessage'));
       loadData();
     } catch (err) {
-      Alert.alert('同步失败', '同步设备信息时发生错误');
+      Alert.alert(t('isapiDeviceDetail.alerts.syncFailedTitle'), t('isapiDeviceDetail.alerts.syncFailedMessage'));
     } finally {
       setSyncing(false);
     }
@@ -177,10 +164,10 @@ export function IsapiDeviceDetailScreen() {
       const result = await isapiApiClient.capturePicture(deviceId, channelId);
       setCapture(result);
       if (!result.success) {
-        Alert.alert('抓拍失败', result.error || '未知错误');
+        Alert.alert(t('isapiDeviceDetail.alerts.captureFailedTitle'), result.error || t('isapiDeviceDetail.alerts.unknownError'));
       }
     } catch (err) {
-      Alert.alert('抓拍失败', '抓拍图片时发生错误');
+      Alert.alert(t('isapiDeviceDetail.alerts.captureFailedTitle'), t('isapiDeviceDetail.alerts.captureFailedMessage'));
     } finally {
       setCapturing(false);
     }
@@ -191,33 +178,33 @@ export function IsapiDeviceDetailScreen() {
       if (subscribed) {
         await isapiApiClient.unsubscribeDevice(deviceId);
         setSubscribed(false);
-        Alert.alert('成功', '已取消订阅告警');
+        Alert.alert(t('isapiDeviceDetail.alerts.successTitle'), t('isapiDeviceDetail.alerts.unsubscribed'));
       } else {
         await isapiApiClient.subscribeDevice(deviceId);
         setSubscribed(true);
-        Alert.alert('成功', '已订阅告警');
+        Alert.alert(t('isapiDeviceDetail.alerts.successTitle'), t('isapiDeviceDetail.alerts.subscribed'));
       }
     } catch (err) {
-      Alert.alert('操作失败', '订阅操作失败');
+      Alert.alert(t('isapiDeviceDetail.alerts.operationFailedTitle'), t('isapiDeviceDetail.alerts.subscriptionFailed'));
     }
   };
 
   const handleDelete = () => {
     Alert.alert(
-      '确认删除',
-      `确定要删除设备 "${device?.deviceName}" 吗？此操作不可恢复。`,
+      t('isapiDeviceDetail.alerts.confirmDeleteTitle'),
+      t('isapiDeviceDetail.alerts.confirmDeleteMessage', { name: device?.deviceName ?? '' }),
       [
-        { text: '取消', style: 'cancel' },
+        { text: t('isapiDeviceDetail.alerts.cancel'), style: 'cancel' },
         {
-          text: '删除',
+          text: t('isapiDeviceDetail.alerts.delete'),
           style: 'destructive',
           onPress: async () => {
             try {
               await isapiApiClient.deleteIsapiDevice(deviceId);
-              Alert.alert('成功', '设备已删除');
+              Alert.alert(t('isapiDeviceDetail.alerts.successTitle'), t('isapiDeviceDetail.alerts.deleteSuccess'));
               navigation.goBack();
             } catch (err) {
-              Alert.alert('删除失败', '删除设备时发生错误');
+              Alert.alert(t('isapiDeviceDetail.alerts.deleteFailedTitle'), t('isapiDeviceDetail.alerts.deleteFailedMessage'));
             }
           },
         },
@@ -245,7 +232,7 @@ export function IsapiDeviceDetailScreen() {
       setDevicePassword(result.password);
       setShowPassword(true);
     } catch (err) {
-      Alert.alert('获取失败', '无法获取设备密码');
+      Alert.alert(t('isapiDeviceDetail.alerts.fetchPasswordFailedTitle'), t('isapiDeviceDetail.alerts.fetchPasswordFailedMessage'));
     } finally {
       setFetchingPassword(false);
     }
@@ -254,22 +241,22 @@ export function IsapiDeviceDetailScreen() {
   // 高级管理: 修改密码
   const handleChangePassword = async () => {
     if (!newPassword || !confirmPassword) {
-      Alert.alert('错误', '请输入新密码和确认密码');
+      Alert.alert(t('isapiDeviceDetail.alerts.errorTitle'), t('isapiDeviceDetail.alerts.passwordRequired'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert('错误', '两次输入的密码不一致');
+      Alert.alert(t('isapiDeviceDetail.alerts.errorTitle'), t('isapiDeviceDetail.alerts.passwordMismatch'));
       return;
     }
     if (newPassword.length < 6) {
-      Alert.alert('错误', '密码长度至少6位');
+      Alert.alert(t('isapiDeviceDetail.alerts.errorTitle'), t('isapiDeviceDetail.alerts.passwordTooShort'));
       return;
     }
 
     setChangingPassword(true);
     try {
       await isapiApiClient.changeDevicePassword(deviceId, newPassword);
-      Alert.alert('成功', '设备密码已修改');
+      Alert.alert(t('isapiDeviceDetail.alerts.successTitle'), t('isapiDeviceDetail.alerts.passwordChanged'));
       setPasswordModalVisible(false);
       setNewPassword('');
       setConfirmPassword('');
@@ -277,7 +264,7 @@ export function IsapiDeviceDetailScreen() {
       setDevicePassword(null);
       setShowPassword(false);
     } catch (err) {
-      Alert.alert('修改失败', '修改设备密码时发生错误');
+      Alert.alert(t('isapiDeviceDetail.alerts.changePasswordFailedTitle'), t('isapiDeviceDetail.alerts.changePasswordFailedMessage'));
     } finally {
       setChangingPassword(false);
     }
@@ -286,20 +273,20 @@ export function IsapiDeviceDetailScreen() {
   // 高级管理: 重启设备
   const handleReboot = () => {
     Alert.alert(
-      '确认重启',
-      '确定要重启设备吗？设备将暂时离线约1-2分钟。',
+      t('isapiDeviceDetail.alerts.confirmRebootTitle'),
+      t('isapiDeviceDetail.alerts.confirmRebootMessage'),
       [
-        { text: '取消', style: 'cancel' },
+        { text: t('isapiDeviceDetail.alerts.cancel'), style: 'cancel' },
         {
-          text: '重启',
+          text: t('isapiDeviceDetail.alerts.reboot'),
           style: 'destructive',
           onPress: async () => {
             setRebooting(true);
             try {
               await isapiApiClient.rebootDevice(deviceId);
-              Alert.alert('成功', '设备重启指令已发送，请等待设备重新上线');
+              Alert.alert(t('isapiDeviceDetail.alerts.successTitle'), t('isapiDeviceDetail.alerts.rebootSent'));
             } catch (err) {
-              Alert.alert('重启失败', '发送重启指令时发生错误');
+              Alert.alert(t('isapiDeviceDetail.alerts.rebootFailedTitle'), t('isapiDeviceDetail.alerts.rebootFailedMessage'));
             } finally {
               setRebooting(false);
             }
@@ -312,31 +299,31 @@ export function IsapiDeviceDetailScreen() {
   // 高级管理: 恢复出厂设置
   const handleFactoryReset = () => {
     Alert.alert(
-      '危险操作',
-      '恢复出厂设置将清除设备所有配置，包括网络设置、用户信息等。此操作不可恢复！\n\n确定要继续吗？',
+      t('isapiDeviceDetail.alerts.dangerTitle'),
+      t('isapiDeviceDetail.alerts.factoryResetWarning'),
       [
-        { text: '取消', style: 'cancel' },
+        { text: t('isapiDeviceDetail.alerts.cancel'), style: 'cancel' },
         {
-          text: '确认恢复',
+          text: t('isapiDeviceDetail.alerts.confirmReset'),
           style: 'destructive',
           onPress: () => {
             // 二次确认
             Alert.alert(
-              '最终确认',
-              '这是最后一次确认。设备将恢复出厂设置，所有配置将丢失。',
+              t('isapiDeviceDetail.alerts.finalConfirmTitle'),
+              t('isapiDeviceDetail.alerts.finalConfirmMessage'),
               [
-                { text: '取消', style: 'cancel' },
+                { text: t('isapiDeviceDetail.alerts.cancel'), style: 'cancel' },
                 {
-                  text: '恢复出厂设置',
+                  text: t('isapiDeviceDetail.alerts.factoryResetAction'),
                   style: 'destructive',
                   onPress: async () => {
                     setResetting(true);
                     try {
                       await isapiApiClient.factoryResetDevice(deviceId);
-                      Alert.alert('成功', '设备出厂设置指令已发送');
+                      Alert.alert(t('isapiDeviceDetail.alerts.successTitle'), t('isapiDeviceDetail.alerts.factoryResetSent'));
                       navigation.goBack();
                     } catch (err) {
-                      Alert.alert('操作失败', '发送出厂设置指令时发生错误');
+                      Alert.alert(t('isapiDeviceDetail.alerts.operationFailedTitle'), t('isapiDeviceDetail.alerts.factoryResetFailedMessage'));
                     } finally {
                       setResetting(false);
                     }
@@ -355,7 +342,7 @@ export function IsapiDeviceDetailScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#3182ce" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('isapiDeviceDetail.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -366,7 +353,7 @@ export function IsapiDeviceDetailScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.errorContainer}>
           <Icon source="alert-circle" size={48} color="#e53e3e" />
-          <Text style={styles.errorText}>设备不存在</Text>
+          <Text style={styles.errorText}>{t('isapiDeviceDetail.notFound')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -404,7 +391,7 @@ export function IsapiDeviceDetailScreen() {
               ) : (
                 <Icon source="lan-connect" size={20} color="#3182ce" />
               )}
-              <Text style={styles.actionBtnText}>测试连接</Text>
+              <Text style={styles.actionBtnText}>{t('isapiDeviceDetail.actions.testConnection')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -417,7 +404,7 @@ export function IsapiDeviceDetailScreen() {
               ) : (
                 <Icon source="sync" size={20} color="#3182ce" />
               )}
-              <Text style={styles.actionBtnText}>同步信息</Text>
+              <Text style={styles.actionBtnText}>{t('isapiDeviceDetail.actions.syncInfo')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -426,7 +413,7 @@ export function IsapiDeviceDetailScreen() {
             >
               <Icon source={subscribed ? 'bell-ring' : 'bell-outline'} size={20} color={subscribed ? '#ffffff' : '#3182ce'} />
               <Text style={[styles.actionBtnText, subscribed && styles.actionBtnTextActive]}>
-                {subscribed ? '已订阅' : '订阅告警'}
+                {subscribed ? t('isapiDeviceDetail.actions.subscribed') : t('isapiDeviceDetail.actions.subscribeAlert')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -434,20 +421,20 @@ export function IsapiDeviceDetailScreen() {
 
         {/* 设备信息 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>设备信息</Text>
+          <Text style={styles.sectionTitle}>{t('isapiDeviceDetail.sections.deviceInfo')}</Text>
           <View style={styles.infoCard}>
-            <InfoRow label="IP地址" value={`${device.ipAddress}:${device.port}`} icon="ip-network" />
-            <InfoRow label="RTSP端口" value={device.rtspPort?.toString() || '554'} icon="video" />
-            <InfoRow label="型号" value={device.deviceModel || '-'} icon="tag" />
-            <InfoRow label="序列号" value={device.serialNumber || '-'} icon="barcode" />
-            <InfoRow label="固件版本" value={device.firmwareVersion || '-'} icon="update" />
-            <InfoRow label="通道数" value={device.channelCount.toString()} icon="view-grid" />
-            <InfoRow label="用户名" value={device.username} icon="account" />
+            <InfoRow label={t('isapiDeviceDetail.info.ipAddress')} value={`${device.ipAddress}:${device.port}`} icon="ip-network" />
+            <InfoRow label={t('isapiDeviceDetail.info.rtspPort')} value={device.rtspPort?.toString() || '554'} icon="video" />
+            <InfoRow label={t('isapiDeviceDetail.info.model')} value={device.deviceModel || '-'} icon="tag" />
+            <InfoRow label={t('isapiDeviceDetail.info.serialNumber')} value={device.serialNumber || '-'} icon="barcode" />
+            <InfoRow label={t('isapiDeviceDetail.info.firmwareVersion')} value={device.firmwareVersion || '-'} icon="update" />
+            <InfoRow label={t('isapiDeviceDetail.info.channelCount')} value={device.channelCount.toString()} icon="view-grid" />
+            <InfoRow label={t('isapiDeviceDetail.info.username')} value={device.username} icon="account" />
             {/* 密码行带显示/隐藏按钮 */}
             <View style={styles.infoRow}>
               <View style={styles.infoLabel}>
                 <Icon source="lock" size={16} color="#718096" />
-                <Text style={styles.infoLabelText}>密码</Text>
+                <Text style={styles.infoLabelText}>{t('isapiDeviceDetail.info.password')}</Text>
               </View>
               <View style={styles.passwordContainer}>
                 <Text style={styles.infoValue}>
@@ -470,18 +457,18 @@ export function IsapiDeviceDetailScreen() {
                 </TouchableOpacity>
               </View>
             </View>
-            <InfoRow label="位置" value={device.locationDescription || '-'} icon="map-marker" />
+            <InfoRow label={t('isapiDeviceDetail.info.location')} value={device.locationDescription || '-'} icon="map-marker" />
           </View>
         </View>
 
         {/* 视频预览 */}
         {streams.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>视频预览</Text>
+            <Text style={styles.sectionTitle}>{t('isapiDeviceDetail.sections.videoPreview')}</Text>
             {streams.slice(0, 1).map((stream) => (
               <IsapiVideoPlayer
                 key={stream.channelId}
-                channelName={stream.channelName || `通道 ${stream.channelId}`}
+                channelName={stream.channelName || t('isapiDeviceDetail.channelFallback', { id: stream.channelId })}
                 rtspUrl={stream.mainStreamUrl}
                 height={180}
                 onError={(error) => console.warn('视频加载错误:', error)}
@@ -492,18 +479,18 @@ export function IsapiDeviceDetailScreen() {
 
         {/* 设备能力 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>设备能力</Text>
+          <Text style={styles.sectionTitle}>{t('isapiDeviceDetail.sections.capabilities')}</Text>
           <View style={styles.capabilityRow}>
-            <CapabilityBadge label="云台" enabled={device.supportsPtz} icon="pan" />
-            <CapabilityBadge label="音频" enabled={device.supportsAudio} icon="microphone" />
-            <CapabilityBadge label="智能分析" enabled={device.supportsSmart} icon="brain" />
+            <CapabilityBadge label={t('isapiDeviceDetail.capabilities.ptz')} enabled={device.supportsPtz} icon="pan" />
+            <CapabilityBadge label={t('isapiDeviceDetail.capabilities.audio')} enabled={device.supportsAudio} icon="microphone" />
+            <CapabilityBadge label={t('isapiDeviceDetail.capabilities.smart')} enabled={device.supportsSmart} icon="brain" />
           </View>
         </View>
 
         {/* 抓拍功能 */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>实时抓拍</Text>
+            <Text style={styles.sectionTitle}>{t('isapiDeviceDetail.sections.capture')}</Text>
             <TouchableOpacity
               style={[styles.captureBtn, capturing && styles.captureBtnDisabled]}
               onPress={() => handleCapture(1)}
@@ -514,7 +501,7 @@ export function IsapiDeviceDetailScreen() {
               ) : (
                 <Icon source="camera" size={18} color="#ffffff" />
               )}
-              <Text style={styles.captureBtnText}>抓拍</Text>
+              <Text style={styles.captureBtnText}>{t('isapiDeviceDetail.captureButton')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -526,7 +513,7 @@ export function IsapiDeviceDetailScreen() {
                 resizeMode="contain"
               />
               <Text style={styles.captureTime}>
-                抓拍时间: {new Date(capture.captureTime).toLocaleString()}
+                {t('isapiDeviceDetail.captureTime', { time: new Date(capture.captureTime).toLocaleString() })}
               </Text>
             </View>
           )}
@@ -535,14 +522,14 @@ export function IsapiDeviceDetailScreen() {
         {/* 流媒体地址 */}
         {streams.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>流媒体地址</Text>
+            <Text style={styles.sectionTitle}>{t('isapiDeviceDetail.sections.streams')}</Text>
             {streams.map((stream) => (
               <View key={stream.channelId} style={styles.streamCard}>
-                <Text style={styles.streamChannel}>通道 {stream.channelId}: {stream.channelName}</Text>
+                <Text style={styles.streamChannel}>{t('isapiDeviceDetail.channelTitle', { id: stream.channelId, name: stream.channelName })}</Text>
                 <View style={styles.streamUrls}>
-                  <Text style={styles.streamLabel}>主码流:</Text>
+                  <Text style={styles.streamLabel}>{t('isapiDeviceDetail.mainStream')}</Text>
                   <Text style={styles.streamUrl} numberOfLines={1}>{stream.mainStreamUrl}</Text>
-                  <Text style={styles.streamLabel}>子码流:</Text>
+                  <Text style={styles.streamLabel}>{t('isapiDeviceDetail.subStream')}</Text>
                   <Text style={styles.streamUrl} numberOfLines={1}>{stream.subStreamUrl}</Text>
                 </View>
               </View>
@@ -553,7 +540,7 @@ export function IsapiDeviceDetailScreen() {
         {/* 最近告警 */}
         {recentEvents.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>最近告警</Text>
+            <Text style={styles.sectionTitle}>{t('isapiDeviceDetail.sections.recentAlerts')}</Text>
             {recentEvents.map((event) => (
               <View key={event.id} style={styles.eventCard}>
                 {/* 告警头部信息 */}
@@ -569,7 +556,7 @@ export function IsapiDeviceDetailScreen() {
                           { backgroundColor: getThreatLevelColor(event.aiAnalysisResult.threatLevel) }
                         ]}>
                           <Text style={styles.threatLevelText}>
-                            {getThreatLevelText(event.aiAnalysisResult.threatLevel)}
+                            {t(`isapiDeviceDetail.threat.${event.aiAnalysisResult.threatLevel}`, { defaultValue: t('isapiDeviceDetail.threat.NONE') })}
                           </Text>
                         </View>
                       )}
@@ -599,13 +586,13 @@ export function IsapiDeviceDetailScreen() {
                   <View style={styles.aiAnalysisSection}>
                     <View style={styles.aiAnalysisHeader}>
                       <Icon source="brain" size={14} color="#3182ce" />
-                      <Text style={styles.aiAnalysisTitle}>AI分析</Text>
+                      <Text style={styles.aiAnalysisTitle}>{t('isapiDeviceDetail.aiAnalysis')}</Text>
                     </View>
 
                     {/* 检测对象chips */}
                     {event.aiAnalysisResult.detectedObjects.length > 0 && (
                       <View style={styles.detectedObjectsRow}>
-                        <Text style={styles.detectedObjectsLabel}>检测对象:</Text>
+                        <Text style={styles.detectedObjectsLabel}>{t('isapiDeviceDetail.detectedObjects')}</Text>
                         <View style={styles.objectChipsContainer}>
                           {event.aiAnalysisResult.detectedObjects.map((obj, index) => (
                             <View key={index} style={styles.objectChip}>
@@ -619,7 +606,7 @@ export function IsapiDeviceDetailScreen() {
                     {/* 风险评估描述 */}
                     {event.aiAnalysisResult.riskAssessment && (
                       <View style={styles.riskAssessmentRow}>
-                        <Text style={styles.riskAssessmentLabel}>风险评估:</Text>
+                        <Text style={styles.riskAssessmentLabel}>{t('isapiDeviceDetail.riskAssessment')}</Text>
                         <Text style={styles.riskAssessmentText} numberOfLines={2}>
                           {event.aiAnalysisResult.riskAssessment}
                         </Text>
@@ -634,7 +621,7 @@ export function IsapiDeviceDetailScreen() {
 
         {/* 高级管理 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>高级管理</Text>
+          <Text style={styles.sectionTitle}>{t('isapiDeviceDetail.sections.advanced')}</Text>
           <View style={styles.advancedCard}>
             {/* 修改密码 */}
             <TouchableOpacity
@@ -645,8 +632,8 @@ export function IsapiDeviceDetailScreen() {
                 <Icon source="key-variant" size={20} color="#3182ce" />
               </View>
               <View style={styles.advancedBtnContent}>
-                <Text style={styles.advancedBtnTitle}>修改设备密码</Text>
-                <Text style={styles.advancedBtnDesc}>更改摄像头登录密码</Text>
+                <Text style={styles.advancedBtnTitle}>{t('isapiDeviceDetail.advanced.changePasswordTitle')}</Text>
+                <Text style={styles.advancedBtnDesc}>{t('isapiDeviceDetail.advanced.changePasswordDesc')}</Text>
               </View>
               <Icon source="chevron-right" size={20} color="#a0aec0" />
             </TouchableOpacity>
@@ -665,8 +652,8 @@ export function IsapiDeviceDetailScreen() {
                 )}
               </View>
               <View style={styles.advancedBtnContent}>
-                <Text style={styles.advancedBtnTitle}>重启设备</Text>
-                <Text style={styles.advancedBtnDesc}>设备将暂时离线1-2分钟</Text>
+                <Text style={styles.advancedBtnTitle}>{t('isapiDeviceDetail.advanced.rebootTitle')}</Text>
+                <Text style={styles.advancedBtnDesc}>{t('isapiDeviceDetail.advanced.rebootDesc')}</Text>
               </View>
               <Icon source="chevron-right" size={20} color="#a0aec0" />
             </TouchableOpacity>
@@ -685,8 +672,8 @@ export function IsapiDeviceDetailScreen() {
                 )}
               </View>
               <View style={styles.advancedBtnContent}>
-                <Text style={[styles.advancedBtnTitle, { color: '#e53e3e' }]}>恢复出厂设置</Text>
-                <Text style={styles.advancedBtnDesc}>清除所有配置，不可恢复</Text>
+                <Text style={[styles.advancedBtnTitle, { color: '#e53e3e' }]}>{t('isapiDeviceDetail.advanced.factoryResetTitle')}</Text>
+                <Text style={styles.advancedBtnDesc}>{t('isapiDeviceDetail.advanced.factoryResetDesc')}</Text>
               </View>
               <Icon source="chevron-right" size={20} color="#fca5a5" />
             </TouchableOpacity>
@@ -695,10 +682,10 @@ export function IsapiDeviceDetailScreen() {
 
         {/* 危险操作 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>危险操作</Text>
+          <Text style={styles.sectionTitle}>{t('isapiDeviceDetail.sections.dangerZone')}</Text>
           <TouchableOpacity style={styles.deleteBtn} onPress={handleDelete}>
             <Icon source="delete" size={20} color="#e53e3e" />
-            <Text style={styles.deleteBtnText}>删除设备</Text>
+            <Text style={styles.deleteBtnText}>{t('isapiDeviceDetail.deleteDevice')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -718,7 +705,7 @@ export function IsapiDeviceDetailScreen() {
         >
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>修改设备密码</Text>
+              <Text style={styles.modalTitle}>{t('isapiDeviceDetail.passwordModal.title')}</Text>
               <TouchableOpacity
                 onPress={() => {
                   setPasswordModalVisible(false);
@@ -732,30 +719,30 @@ export function IsapiDeviceDetailScreen() {
             </View>
 
             <View style={styles.modalBody}>
-              <Text style={styles.inputLabel}>新密码</Text>
+              <Text style={styles.inputLabel}>{t('isapiDeviceDetail.passwordModal.newPasswordLabel')}</Text>
               <TextInput
                 style={styles.textInput}
                 value={newPassword}
                 onChangeText={setNewPassword}
-                placeholder="请输入新密码"
+                placeholder={t('isapiDeviceDetail.passwordModal.newPasswordPlaceholder')}
                 placeholderTextColor="#a0aec0"
                 secureTextEntry
                 autoCapitalize="none"
               />
 
-              <Text style={[styles.inputLabel, { marginTop: 16 }]}>确认密码</Text>
+              <Text style={[styles.inputLabel, { marginTop: 16 }]}>{t('isapiDeviceDetail.passwordModal.confirmPasswordLabel')}</Text>
               <TextInput
                 style={styles.textInput}
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
-                placeholder="请再次输入新密码"
+                placeholder={t('isapiDeviceDetail.passwordModal.confirmPasswordPlaceholder')}
                 placeholderTextColor="#a0aec0"
                 secureTextEntry
                 autoCapitalize="none"
               />
 
               <Text style={styles.passwordHint}>
-                密码长度至少6位，建议包含字母和数字
+                {t('isapiDeviceDetail.passwordModal.hint')}
               </Text>
             </View>
 
@@ -768,7 +755,7 @@ export function IsapiDeviceDetailScreen() {
                   setConfirmPassword('');
                 }}
               >
-                <Text style={styles.modalCancelBtnText}>取消</Text>
+                <Text style={styles.modalCancelBtnText}>{t('isapiDeviceDetail.passwordModal.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalConfirmBtn, changingPassword && styles.modalConfirmBtnDisabled]}
@@ -778,7 +765,7 @@ export function IsapiDeviceDetailScreen() {
                 {changingPassword ? (
                   <ActivityIndicator size="small" color="#ffffff" />
                 ) : (
-                  <Text style={styles.modalConfirmBtnText}>确认修改</Text>
+                  <Text style={styles.modalConfirmBtnText}>{t('isapiDeviceDetail.passwordModal.confirm')}</Text>
                 )}
               </TouchableOpacity>
             </View>

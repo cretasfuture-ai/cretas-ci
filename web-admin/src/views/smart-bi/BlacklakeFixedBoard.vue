@@ -27,9 +27,10 @@ import AnalysisSummaryList from './components/analysis/AnalysisSummaryList.vue';
 import { blacklakeSynthesis } from './blacklakeSynthesis';
 import { chartGroup, chartGroups, chartsForModule, featuredCharts, issueValueChart } from './blacklakeChartGroups';
 
-const props = defineProps<{ factoryId: string; module: FixedBiModule; defaultPeriod: Period | null; overview: ExternalProductionOverview | null }>();
+const props = defineProps<{ factoryId: string; module: FixedBiModule; defaultPeriod: Period | null; overview: ExternalProductionOverview | null; canViewPrice?: boolean }>();
 const { t } = useT();
 const FactoryAnalysisChat = defineAsyncComponent(() => import('./FactoryAnalysisChat.vue'));
+const FactoryChartExplorer = defineAsyncComponent(() => import('@/views/production-analytics/FactoryChartExplorer.vue'));
 const aiPanelOpen = ref(false);
 const aiSeed = ref('');
 const aiAutoSend = ref(false);
@@ -41,8 +42,10 @@ const hasPageAiHost = inject(pageAiRegistryKey, null) !== null;
 const expanded = ref<string[]>([]);
 const history = shallowRef<NonNullable<Snapshot['production']>['rows']>([]);
 const historyAvailable = ref(true);
-const costTab = ref<'summary' | 'labor'>('summary');
-const showingLabor = computed(() => props.module === 'cost' && costTab.value === 'labor');
+const boardTab = ref<'summary' | 'labor' | 'explorer'>('summary');
+const supportsExplorer = computed(() => props.module === 'production' || props.module === 'cost');
+const showingLabor = computed(() => props.module === 'cost' && boardTab.value === 'labor');
+const showingExplorer = computed(() => supportsExplorer.value && boardTab.value === 'explorer');
 const initialReviewPeriod = recentCalendarRange(30);
 const dateRange = ref<Period | null>(null);
 const current = shallowRef<Snapshot>({ production: null, cost: null });
@@ -162,9 +165,9 @@ usePageAiContexts(() => t(module.value.titleKey), () => [{
 watch(() => props.factoryId, () => {
   dateRange.value = null;
   compareError.value = false;
-  costTab.value = 'summary';
+  boardTab.value = 'summary';
 }, { flush: 'sync' });
-watch(() => props.module, () => { costTab.value = 'summary'; });
+watch(() => props.module, () => { boardTab.value = 'summary'; });
 watch([() => props.factoryId, selection, comparisonPeriod, needsProduction, needsCost, revision],
   async ([factoryId, period, before, production, cost], _, onCleanup) => {
     let active = true;
@@ -242,24 +245,35 @@ const collectedAt = computed(() => {
         <template v-if="!showingLabor">
           <CompatDatePicker data-tour="supply.price-filter" :model-value="selection" :aria-label="t('common.blacklakeFixed.board.periodLabel')" type="daterange" value-format="YYYY-MM-DD"
             :start-placeholder="t('common.blacklakeFixed.board.start')" :end-placeholder="t('common.blacklakeFixed.board.end')" @update:model-value="(v: unknown) => dateRange = Array.isArray(v) && v.length === 2 ? [String(v[0]), String(v[1])] : null" />
-          <CompatButton data-tour="dashboard.period" data-tour-action="click"
+          <CompatButton v-if="!showingExplorer" data-tour="dashboard.period" data-tour-action="click"
             :title="t('common.blacklakeFixed.board.matchPeriodHelp')"
             :data-tour-data="!loaded ? 'loading' : snapshot.charts.length ? 'ready' : 'empty'"
             @click="useComparisonPeriod">{{ t('common.blacklakeFixed.board.matchPeriod') }}</CompatButton>
         </template>
       </div>
-      <p v-if="compareError && !showingLabor" role="alert">{{ t('common.blacklakeFixed.board.comparisonFailed') }}</p>
+      <p v-if="compareError && !showingLabor && !showingExplorer" role="alert">{{ t('common.blacklakeFixed.board.comparisonFailed') }}</p>
     </header>
-    <CompatTabs v-if="props.module === 'cost'" v-model="costTab">
-      <CompatTabPane name="summary" :label="t('production.costLaborReview.summaryTab')" />
-      <CompatTabPane name="labor" :label="t('production.costLaborReview.title')" />
+    <CompatTabs v-if="supportsExplorer" v-model="boardTab">
+      <template v-if="props.module === 'cost'">
+        <CompatTabPane name="summary" :label="t('production.costLaborReview.summaryTab')" />
+        <CompatTabPane name="labor" :label="t('production.costLaborReview.title')" />
+        <CompatTabPane name="explorer" :label="t('common.chartExplorer.tabLabel')" />
+      </template>
+      <template v-else>
+        <CompatTabPane name="summary" :label="t('common.chartExplorer.overview')" />
+        <CompatTabPane name="explorer" :label="t('common.chartExplorer.tabLabel')" />
+      </template>
     </CompatTabs>
-    <template v-if="showingLabor">
+    <FactoryChartExplorer v-if="showingExplorer && factoryId" :factory-id="factoryId"
+      :date-range="selection ?? initialReviewPeriod"
+      :default-dataset-kind="props.module === 'cost' ? 'cost' : 'production'"
+      :can-view-price="current.cost ? !current.cost.permissionMessage : Boolean(props.canViewPrice)" />
+    <template v-else-if="showingLabor">
       <BlacklakeCostAnalysis v-if="current.cost" :data="current.cost" :factory-id="factoryId"
         :can-view-price="!current.cost.permissionMessage" :labor-review-dates="selection ?? initialReviewPeriod" />
       <CostLaborReview v-else :factory-id="factoryId" :dates="selection ?? initialReviewPeriod" />
     </template>
-    <div v-show="!showingLabor" class="board-summary">
+    <div v-show="!showingLabor && !showingExplorer" class="board-summary">
     <div v-if="!loaded" role="status">{{ t('common.blacklakeFixed.board.loading') }}</div>
     <template v-else>
       <section class="synthesis" data-tour="dashboard.insight" :data-tour-data="snapshot.charts.length ? 'ready' : 'empty'" data-testid="blacklake-synthesis" :aria-label="t('common.blacklakeFixed.board.summary')">

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GUARDS=.github/workflows/java-gate-pr.yml,scripts/ci/shard-tests.py,scripts/ci/java-gate-fast-patterns.txt,scripts/ci/java-gate-pg-tests.txt,scripts/ci/java-gate-pg-tests-floor.txt,backend/java/cretas-api/src/test/java/**
+# GUARDS=.github/workflows/java-gate-pr.yml,scripts/ci/shard-tests.py,scripts/ci/java_gate_capacity.py,scripts/ci/java-gate-fast-patterns.txt,scripts/ci/java-gate-pg-tests.txt,scripts/ci/java-gate-pg-tests-floor.txt,backend/java/cretas-api/src/test/java/**
 # 分片覆盖闸 (2026-11-10): fast-contracts / postgres-reversal-concurrency 拆成 4 片并行后,
 # 所有分片的并集必须 == 原选择器匹配到的集合, 分片之间不重叠。丢类或丢片必须变红。
 #
@@ -10,7 +10,7 @@
 set -euo pipefail
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 exec python3 -I - "$ROOT_DIR" <<'PY'
-import fnmatch, os, re, subprocess, sys
+import fnmatch, os, re, runpy, subprocess, sys
 
 root = sys.argv[1]
 wf = open(os.path.join(root, ".github/workflows/java-gate-pr.yml"), encoding="utf-8").read()
@@ -66,20 +66,35 @@ def verdict(full, shards):
 
 
 problems = []
+plan = runpy.run_path(os.path.join(root, "scripts/ci/java_gate_capacity.py"))["matrices"]
+selector = runpy.run_path(os.path.join(root, "scripts/ci/shard-tests.py"))
 for job, listfile in JOBS.items():
     blk = job_block(job)
-    m = re.search(r"shard:\s*\[([^\]]*)\]", blk)
-    t = re.search(r"--shards\s+(\d+)", blk)
-    if not m or not t:
-        sys.exit("FAIL: %s 缺 matrix.shard 或 --shards" % job)
-    declared = [int(x) for x in m.group(1).split(",")]
-    total = int(t.group(1))
-    print("READING: %s matrix.shard=%s --shards=%d list=%s" % (job, declared, total, listfile))
-    if declared != list(range(total)):
-        problems.append("%s: matrix.shard %s != 0..%d (漏片)" % (job, declared, total - 1))
+    suite, total = ("fast", 28) if job == "fast-contracts-shard" else ("pg", 22)
+    axis = "shard: ${{ fromJSON(needs.shared-bytecode.outputs." + suite + " || '" + str(list(range(total))) + "') }}"
+    if axis not in [line.strip() for line in blk.splitlines()]:
+        sys.exit("FAIL: %s matrix source or fallback changed" % job)
+    if '--shard "${{ matrix.shard }}" --shards ${{ strategy.job-total }} ' not in blk:
+        sys.exit("FAIL: %s selector must use actual matrix size" % job)
     if listfile not in blk:
         problems.append("%s: 没引用 %s" % (job, listfile))
     full = independent_full(listfile)
+    # Check every live size against the independent selector, then exercise
+    # the complete fallback through the real CLI and its negative controls.
+    weights = selector["read_weights"](selector["WEIGHTS_FILE"], suite)
+    sizes = set()
+    for busy in range(61):
+        axis = plan(busy)[suite]
+        size = len(axis)
+        if not size or axis != list(range(size)):
+            sys.exit("FAIL: %s invalid shard indices %s" % (job, axis))
+        if size in sizes:
+            continue
+        sizes.add(size)
+        owners = selector["assign_balanced"](full, size, weights)
+        dynamic = [{name for name, owner in owners.items() if owner == i} for i in axis]
+        problems.extend("%s/%d: %s" % (job, size, b) for b in verdict(full, dynamic))
+    print("READING: %s live sizes=%s fallback=%d" % (job, sorted(sizes), total))
     shards = []
     for i in range(total):
         out = subprocess.run([sys.executable, os.path.join(root, "scripts/ci/shard-tests.py"),

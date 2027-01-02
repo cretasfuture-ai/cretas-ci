@@ -137,6 +137,7 @@ def test_pg_local_compile_for_migration(tmp_path, shard, runner, restored, exit_
     assert migration["if"] == "${{ matrix.shard == 0 }}"
     assert "test-activity-events-migration.sh" in migration["run"]
     script = pg["run"].replace("${{ matrix.shard }}", str(shard)).replace("${{ runner.environment }}", runner)
+    script = script.replace("${{ strategy.job-total }}", "22")
     # Exercise the actual step with the DB/Maven subprocess stubbed, including set -e.
     setup = """
 GITHUB_WORKSPACE=$PWD RUNNER_TEMP=$PWD GITHUB_ENV=$PWD/exports

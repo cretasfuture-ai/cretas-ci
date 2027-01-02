@@ -481,6 +481,17 @@ async def ai_edit_chart_spec(
             return failed
         if reason is not None:
             return _unsupported(reason) if isinstance(reason, str) and reason.strip() else failed
+        effective_chart = patch.get("chartType", current["chartType"])
+        effective_y = patch.get("y", current["y"])
+        if view_patch.get("percentStack") is True and effective_chart != "stacked_bar":
+            patch = {**patch, "chartType": "stacked_bar"}
+        elif (
+            view_patch.get("horizontal") is True
+            and effective_chart not in ("bar", "stacked_bar")
+            and isinstance(effective_y, list)
+            and len(effective_y) == 1
+        ):
+            patch = {**patch, "chartType": "bar"}
         raw_focus = response.get("focus")
         focus_key = _clean_focus_key(response.get("focusKey"))
         if mode == "answer" and not patch and not view_patch and summary.strip():

@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -188,5 +189,16 @@ class AttendanceStatsToolContractTest {
         Map<String, Object> result = tool.doExecute(FACTORY_ID, baseParams, CONTEXT);
         assertThat(String.valueOf(result.get("message")))
                 .isEqualTo("考勤统计 (2027-01-03 至 2027-01-03)");
+    }
+
+    @Test
+    @DisplayName("B193: context 为空 (缺少 userId) 时不触发拆箱 NullPointerException")
+    void emptyContextDoesNotThrowUnboxingNpe() throws Exception {
+        when(timeClockService.getAllEmployeesAttendanceStatistics(eq(FACTORY_ID), eq(SUNDAY_DATE), eq(SUNDAY_DATE)))
+                .thenReturn(Map.of("totalEmployees", 10L, "attendanceRate", 0.0));
+
+        Map<String, Object> result = tool.doExecute(FACTORY_ID, baseParams, Collections.emptyMap());
+        assertThat(String.valueOf(result.get("message")))
+                .isEqualTo("考勤统计 (2027-01-03 至 2027-01-03): 在册 10 人, 出勤率 0.0%");
     }
 }

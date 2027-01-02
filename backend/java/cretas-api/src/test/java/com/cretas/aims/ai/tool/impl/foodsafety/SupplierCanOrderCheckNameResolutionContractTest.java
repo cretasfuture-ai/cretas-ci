@@ -104,4 +104,20 @@ class SupplierCanOrderCheckNameResolutionContractTest {
         Map<String, Object> result = tool.doExecute(FACTORY, params, Map.of());
         assertThat(String.valueOf(result)).contains("SUP-7").doesNotContain("SUPPLIER_NOT_FOUND");
     }
+
+    @Test
+    @DisplayName("B193: 只给不存在的 supplierName → 提示显示名称而非 null, 并回填 data.supplierName")
+    @SuppressWarnings("unchecked")
+    void unknownSupplierNameDisplaysNameInsteadOfNull() throws Exception {
+        Map<String, Object> params = new HashMap<>();
+        params.put("supplierName", "恒丰牧业");
+        Map<String, Object> result = tool.doExecute(FACTORY, params, Map.of());
+        assertThat(String.valueOf(result.get("message")))
+                .isEqualTo("⛔ 供应商 恒丰牧业 不存在, 无法下单")
+                .doesNotContain("null");
+        Map<String, Object> data = (Map<String, Object>) result.get("data");
+        assertThat(data.get("canOrder")).isEqualTo(false);
+        assertThat(data.get("supplierName")).isEqualTo("恒丰牧业");
+        assertThat(data.get("reason")).isEqualTo("SUPPLIER_NOT_FOUND");
+    }
 }

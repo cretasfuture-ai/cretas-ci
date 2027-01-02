@@ -1351,7 +1351,99 @@
       "dnaMismatchIntent": "Which animal has a DNA mismatch",
       "earTag": "Verify ear tag by photo",
       "earTagDesc": "Take a photo to verify the ear tag"
-    }
+    },
+    "workflowModule": {
+      "sales": "Sales Orders",
+      "purchase": "Purchase Orders",
+      "production": "Production Plans",
+      "finance": "Finance",
+      "inventory": "Inventory"
+    },
+    "workflowNode": {
+      "pending": "Pending",
+      "in_progress": "In Progress",
+      "done": "Completed"
+    },
+    "workflowGreetingWithNode": "Show me {{module}} items with status \"{{node}}\"",
+    "workflowGreeting": "Give me a workflow overview for {{module}}",
+    "scenes": {
+      "PRODUCTION_PLAN": {
+        "q1": "Create production plan",
+        "q2": "Query production batches",
+        "q3": "View scheduling progress",
+        "q4": "Production efficiency analysis"
+      },
+      "WORK_REPORT": {
+        "q1": "Today's production report",
+        "q2": "Query production batches",
+        "q3": "Worker attendance status",
+        "q4": "Output statistics"
+      },
+      "QUALITY_CHECK": {
+        "q1": "View inspection tasks",
+        "q2": "Quality data analysis",
+        "q3": "Non-conforming batches",
+        "q4": "Query quality standards"
+      },
+      "SHIPMENT": {
+        "q1": "Query shipment records",
+        "q2": "Create shipment order",
+        "q3": "Logistics tracking",
+        "q4": "Shipment statistics"
+      },
+      "MATERIAL": {
+        "q1": "Query raw material stock",
+        "q2": "Material inbound records",
+        "q3": "Inventory alerts",
+        "q4": "Supplier lookup"
+      },
+      "PURCHASE": {
+        "q1": "Create purchase order",
+        "q2": "Query purchase records",
+        "q3": "Supplier quotes",
+        "q4": "Procurement statistics"
+      },
+      "EQUIPMENT": {
+        "q1": "Report equipment repair",
+        "q2": "Check equipment status",
+        "q3": "Equipment maintenance logs",
+        "q4": "Equipment runtime statistics"
+      },
+      "ATTENDANCE": {
+        "q1": "Today's attendance status",
+        "q2": "Staff attendance summary",
+        "q3": "Leave approval",
+        "q4": "Shift schedule lookup"
+      }
+    },
+    "executingTitle": "Action in progress",
+    "executingMessage": "Please wait for the current action to finish before starting a new chat.",
+    "newConvConfirmTitle": "Start a new chat?",
+    "newConvConfirmMessage": "There is an unconfirmed action card. Discarding it will not execute any write.",
+    "keepCurrent": "Keep Current",
+    "discardAndStart": "Discard & Start",
+    "newConversation": "New Chat",
+    "statusProcessing": "Processing",
+    "statusUnderstanding": "Understanding your request…",
+    "statusCacheHit": "Cache hit, responding quickly...",
+    "statusIntentRecognized": "Recognized: {{intentName}}",
+    "statusExecuting": "Executing: {{intentName}}...",
+    "sendTimeout": "This request timed out. Please try again. No write operation was executed; writes require confirmation.",
+    "missingFactoryId": "Current account is missing a factory ID. Please sign in again.",
+    "noFactoryAccount": "Current account is not linked to a factory. Please sign in again and retry.",
+    "sendFailedNoWrite": "Request failed. Please check your network and try again. No write operation was executed.",
+    "redirectToPlanFormLabel": "Go to Create Production Plan",
+    "redirectToPlanFormDesc": "Prefill the form with AI-collected parameters",
+    "needMoreInfoHeader": "To complete this action, please provide:",
+    "needMoreInfoTailWithOptions": "Tell me directly, or tap an option below.",
+    "needMoreInfoTail": "Please tell me directly.",
+    "writeSuccessFallback": "Operation succeeded",
+    "copyTitle": "Copy Message",
+    "copyMessage": "Copy this message to the clipboard?",
+    "copyAction": "Copy",
+    "copyFailedTitle": "Copy Failed",
+    "copyFailedMessage": "Unable to copy right now. Please try again later.",
+    "retry": "Try Again"
   },
   "aiReport": {
     "title": "AI Analysis Report",
@@ -1567,5 +1659,51 @@
     "sectionPresets": "Choose a Style Preset",
     "sectionCommands": "Quick Commands",
     "inputPlaceholder": "Describe the layout you want..."
+  },
+  "homeLayoutEditor": {
+    "tabs": {
+      "default": "Default",
+      "morning": "Morning",
+      "morningRange": "6:00-12:00",
+      "afternoon": "Afternoon",
+      "afternoonRange": "12:00-18:00",
+      "evening": "Evening",
+      "eveningRange": "18:00-24:00"
+    },
+    "alerts": {
+      "discardTitle": "Discard changes?",
+      "discardMessage": "You have unsaved changes. Are you sure you want to leave?",
+      "continueEditing": "Keep Editing",
+      "discardChanges": "Discard Changes",
+      "applySuccessTitle": "Applied",
+      "applySuccessMessage": "AI-generated layout applied. Remember to save!",
+      "resetTitle": "Reset Layout",
+      "resetMessage": "Reset to the default layout? All custom changes will be lost.",
+      "cancel": "Cancel",
+      "reset": "Reset",
+      "errorTitle": "Error",
+      "factoryMissing": "Unable to get factory information",
+      "saveSuccessTitle": "Saved",
+      "saveSuccessMessage": "Layout saved as draft",
+      "saveFailed": "Save failed",
+      "needSaveTitle": "Save Required",
+      "needSaveMessage": "Please save your current changes before publishing. Continue?",
+      "saveAndPublish": "Save & Publish",
+      "publishSuccessTitle": "Published",
+      "publishSuccessMessage": "Layout published. Users can now see the new layout!",
+      "operationFailed": "Operation failed",
+      "publishFailed": "Publish failed"
+    },
+    "title": "Home Layout Editor",
+    "unsaved": "Unsaved",
+    "published": "Published",
+    "timeSlotHint": "Time-slot layout is disabled. Enable it in Settings.",
+    "loading": "Loading layout...",
+    "retry": "Retry",
+    "aiAssistant": "AI Assistant",
+    "undo": "Undo",
+    "redo": "Redo",
+    "saveDraft": "Save Draft",
+    "publishLayout": "Publish Layout"
   }
 }

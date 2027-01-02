@@ -22,6 +22,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Icon } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import isapiApiClient, {
   CreateIsapiDeviceRequest,
   IsapiDeviceType,
@@ -36,6 +37,7 @@ import {
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export function IsapiDeviceCreateScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation();
   const [loading, setLoading] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -77,23 +79,23 @@ export function IsapiDeviceCreateScreen() {
   // 验证表单
   const validateForm = (): boolean => {
     if (!deviceName.trim()) {
-      Alert.alert('验证失败', '请输入设备名称');
+      Alert.alert(t('isapiDeviceCreate.validationFailed'), t('isapiDeviceCreate.nameRequired'));
       return false;
     }
     if (!ipAddress.trim()) {
-      Alert.alert('验证失败', '请输入IP地址');
+      Alert.alert(t('isapiDeviceCreate.validationFailed'), t('isapiDeviceCreate.ipRequired'));
       return false;
     }
     if (!isValidIp(ipAddress)) {
-      Alert.alert('验证失败', 'IP地址格式不正确');
+      Alert.alert(t('isapiDeviceCreate.validationFailed'), t('isapiDeviceCreate.ipInvalid'));
       return false;
     }
     if (!username.trim()) {
-      Alert.alert('验证失败', '请输入用户名');
+      Alert.alert(t('isapiDeviceCreate.validationFailed'), t('isapiDeviceCreate.usernameRequired'));
       return false;
     }
     if (!password.trim()) {
-      Alert.alert('验证失败', '请输入密码');
+      Alert.alert(t('isapiDeviceCreate.validationFailed'), t('isapiDeviceCreate.passwordRequired'));
       return false;
     }
     return true;
@@ -102,7 +104,7 @@ export function IsapiDeviceCreateScreen() {
   // 测试连接
   const handleTestConnection = async () => {
     if (!isValidIp(ipAddress)) {
-      Alert.alert('验证失败', '请输入有效的IP地址');
+      Alert.alert(t('isapiDeviceCreate.validationFailed'), t('isapiDeviceCreate.validIpRequired'));
       return;
     }
 
@@ -130,12 +132,12 @@ export function IsapiDeviceCreateScreen() {
 
       setTestResult(result.connected ? 'success' : 'failed');
       Alert.alert(
-        result.connected ? '连接成功' : '连接失败',
-        result.connected ? '设备连接正常，可以保存' : '无法连接到设备，请检查配置'
+        result.connected ? t('isapiDeviceCreate.connectSuccess') : t('isapiDeviceCreate.connectFailed'),
+        result.connected ? t('isapiDeviceCreate.connectOkMessage') : t('isapiDeviceCreate.connectFailMessage'),
       );
     } catch (err) {
       setTestResult('failed');
-      Alert.alert('测试失败', '连接测试时发生错误');
+      Alert.alert(t('isapiDeviceCreate.testFailed'), t('isapiDeviceCreate.testError'));
     } finally {
       setTesting(false);
     }
@@ -161,12 +163,12 @@ export function IsapiDeviceCreateScreen() {
       };
 
       await isapiApiClient.createIsapiDevice(request);
-      Alert.alert('成功', '设备添加成功', [
-        { text: '确定', onPress: () => navigation.goBack() },
+      Alert.alert(t('isapiDeviceCreate.successTitle'), t('isapiDeviceCreate.addSuccess'), [
+        { text: t('isapiDeviceCreate.ok'), onPress: () => navigation.goBack() },
       ]);
     } catch (err) {
       console.error('添加设备失败:', err);
-      Alert.alert('添加失败', '添加设备时发生错误');
+      Alert.alert(t('isapiDeviceCreate.addFailed'), t('isapiDeviceCreate.addError'));
     } finally {
       setLoading(false);
     }
@@ -203,7 +205,7 @@ export function IsapiDeviceCreateScreen() {
   /** 提交文字描述 */
   const handleTextSubmit = async () => {
     if (!textInput.trim()) {
-      Alert.alert('提示', '请输入设备配置信息');
+      Alert.alert(t('isapiDeviceCreate.tipTitle'), t('isapiDeviceCreate.textRequired'));
       return;
     }
     setShowTextInputModal(false);
@@ -246,7 +248,7 @@ export function IsapiDeviceCreateScreen() {
     setShowResultModal(false);
     setParseResult(null);
 
-    Alert.alert('填充成功', '已自动填充识别到的设备信息，请检查并补充其他必填项');
+    Alert.alert(t('isapiDeviceCreate.fillSuccess'), t('isapiDeviceCreate.fillMessage'));
   };
 
   const deviceTypes: IsapiDeviceType[] = ['IPC', 'NVR', 'DVR', 'ENCODER'];
@@ -261,21 +263,21 @@ export function IsapiDeviceCreateScreen() {
         <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
           {/* 基本信息 */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>基本信息</Text>
+            <Text style={styles.sectionTitle}>{t('isapiDeviceCreate.basicInfo')}</Text>
 
             <View style={styles.formGroup}>
-              <Text style={styles.label}>设备名称 *</Text>
+              <Text style={styles.label}>{t('isapiDeviceCreate.deviceNameRequired')}</Text>
               <TextInput
                 style={styles.input}
                 value={deviceName}
                 onChangeText={setDeviceName}
-                placeholder="如：东门入口摄像头"
+                placeholder={t('isapiDeviceCreate.deviceNamePlaceholder')}
                 placeholderTextColor="#a0aec0"
               />
             </View>
 
             <View style={styles.formGroup}>
-              <Text style={styles.label}>设备类型 *</Text>
+              <Text style={styles.label}>{t('isapiDeviceCreate.deviceTypeRequired')}</Text>
               <View style={styles.typeSelector}>
                 {deviceTypes.map((type) => (
                   <TouchableOpacity
@@ -292,23 +294,23 @@ export function IsapiDeviceCreateScreen() {
             </View>
 
             <View style={styles.formGroup}>
-              <Text style={styles.label}>设备型号</Text>
+              <Text style={styles.label}>{t('isapiDeviceCreate.deviceModel')}</Text>
               <TextInput
                 style={styles.input}
                 value={deviceModel}
                 onChangeText={setDeviceModel}
-                placeholder="如：DS-2CD2T45FWD-I5"
+                placeholder={t('isapiDeviceCreate.deviceModelPlaceholder')}
                 placeholderTextColor="#a0aec0"
               />
             </View>
 
             <View style={styles.formGroup}>
-              <Text style={styles.label}>安装位置</Text>
+              <Text style={styles.label}>{t('isapiDeviceCreate.location')}</Text>
               <TextInput
                 style={styles.input}
                 value={locationDescription}
                 onChangeText={setLocationDescription}
-                placeholder="如：东门入口、生产车间A区"
+                placeholder={t('isapiDeviceCreate.locationPlaceholder')}
                 placeholderTextColor="#a0aec0"
               />
             </View>
@@ -316,10 +318,10 @@ export function IsapiDeviceCreateScreen() {
 
           {/* 网络配置 */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>网络配置</Text>
+            <Text style={styles.sectionTitle}>{t('isapiDeviceCreate.networkConfig')}</Text>
 
             <View style={styles.formGroup}>
-              <Text style={styles.label}>IP地址 *</Text>
+              <Text style={styles.label}>{t('isapiDeviceCreate.ipAddressRequired')}</Text>
               <TextInput
                 style={styles.input}
                 value={ipAddress}
@@ -332,7 +334,7 @@ export function IsapiDeviceCreateScreen() {
 
             <View style={styles.formRow}>
               <View style={[styles.formGroup, { flex: 1 }]}>
-                <Text style={styles.label}>HTTP端口</Text>
+                <Text style={styles.label}>{t('isapiDeviceCreate.httpPort')}</Text>
                 <TextInput
                   style={styles.input}
                   value={port}
@@ -344,7 +346,7 @@ export function IsapiDeviceCreateScreen() {
               </View>
               <View style={{ width: 12 }} />
               <View style={[styles.formGroup, { flex: 1 }]}>
-                <Text style={styles.label}>RTSP端口</Text>
+                <Text style={styles.label}>{t('isapiDeviceCreate.rtspPort')}</Text>
                 <TextInput
                   style={styles.input}
                   value={rtspPort}
@@ -357,7 +359,7 @@ export function IsapiDeviceCreateScreen() {
             </View>
 
             <View style={styles.formGroup}>
-              <Text style={styles.label}>协议</Text>
+              <Text style={styles.label}>{t('isapiDeviceCreate.protocol')}</Text>
               <View style={styles.protocolSelector}>
                 {protocols.map((p) => (
                   <TouchableOpacity
@@ -376,10 +378,10 @@ export function IsapiDeviceCreateScreen() {
 
           {/* 认证信息 */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>认证信息</Text>
+            <Text style={styles.sectionTitle}>{t('isapiDeviceCreate.authInfo')}</Text>
 
             <View style={styles.formGroup}>
-              <Text style={styles.label}>用户名 *</Text>
+              <Text style={styles.label}>{t('isapiDeviceCreate.usernameRequiredLabel')}</Text>
               <TextInput
                 style={styles.input}
                 value={username}
@@ -391,12 +393,12 @@ export function IsapiDeviceCreateScreen() {
             </View>
 
             <View style={styles.formGroup}>
-              <Text style={styles.label}>密码 *</Text>
+              <Text style={styles.label}>{t('isapiDeviceCreate.passwordRequiredLabel')}</Text>
               <TextInput
                 style={styles.input}
                 value={password}
                 onChangeText={setPassword}
-                placeholder="输入设备密码"
+                placeholder={t('isapiDeviceCreate.passwordPlaceholder')}
                 placeholderTextColor="#a0aec0"
                 secureTextEntry
               />
@@ -425,14 +427,20 @@ export function IsapiDeviceCreateScreen() {
                 />
               )}
               <Text style={styles.testBtnText}>
-                {testing ? '测试中...' : testResult === 'success' ? '连接成功' : testResult === 'failed' ? '连接失败' : '测试连接'}
+                {testing
+                  ? t('isapiDeviceCreate.testing')
+                  : testResult === 'success'
+                    ? t('isapiDeviceCreate.connectSuccess')
+                    : testResult === 'failed'
+                      ? t('isapiDeviceCreate.connectFailed')
+                      : t('isapiDeviceCreate.testConnection')}
               </Text>
             </TouchableOpacity>
 
             <View style={styles.testHint}>
               <Icon source="information-outline" size={16} color="#718096" />
               <Text style={styles.testHintText}>
-                建议先测试连接，确保设备配置正确后再保存
+                {t('isapiDeviceCreate.testHint')}
               </Text>
             </View>
           </View>
@@ -443,7 +451,7 @@ export function IsapiDeviceCreateScreen() {
               style={[styles.cancelBtn]}
               onPress={() => navigation.goBack()}
             >
-              <Text style={styles.cancelBtnText}>取消</Text>
+              <Text style={styles.cancelBtnText}>{t('isapiDeviceCreate.cancel')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -456,7 +464,7 @@ export function IsapiDeviceCreateScreen() {
               ) : (
                 <Icon source="check" size={20} color="#ffffff" />
               )}
-              <Text style={styles.submitBtnText}>{loading ? '保存中...' : '保存设备'}</Text>
+              <Text style={styles.submitBtnText}>{loading ? t('isapiDeviceCreate.saving') : t('isapiDeviceCreate.saveDevice')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -492,8 +500,8 @@ export function IsapiDeviceCreateScreen() {
         >
           <View style={styles.modalContent}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>AI 智能添加设备</Text>
-            <Text style={styles.modalSubtitle}>选择输入方式</Text>
+            <Text style={styles.modalTitle}>{t('isapiDeviceCreate.aiTitle')}</Text>
+            <Text style={styles.modalSubtitle}>{t('isapiDeviceCreate.aiSubtitle')}</Text>
             <AiImageNotice style={{ marginBottom: 8 }} />
 
             <View style={styles.inputOptionsRow}>
@@ -504,8 +512,8 @@ export function IsapiDeviceCreateScreen() {
                 <View style={[styles.inputOptionIcon, { backgroundColor: '#ebf8ff' }]}>
                   <Icon source="camera" size={28} color="#3182ce" />
                 </View>
-                <Text style={styles.inputOptionLabel}>拍照识别</Text>
-                <Text style={styles.inputOptionHint}>拍摄设备标签</Text>
+                <Text style={styles.inputOptionLabel}>{t('isapiDeviceCreate.takePhoto')}</Text>
+                <Text style={styles.inputOptionHint}>{t('isapiDeviceCreate.takePhotoHint')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -515,8 +523,8 @@ export function IsapiDeviceCreateScreen() {
                 <View style={[styles.inputOptionIcon, { backgroundColor: '#faf5ff' }]}>
                   <Icon source="image" size={28} color="#805ad5" />
                 </View>
-                <Text style={styles.inputOptionLabel}>相册选择</Text>
-                <Text style={styles.inputOptionHint}>选择已有图片</Text>
+                <Text style={styles.inputOptionLabel}>{t('isapiDeviceCreate.gallery')}</Text>
+                <Text style={styles.inputOptionHint}>{t('isapiDeviceCreate.galleryHint')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -526,8 +534,8 @@ export function IsapiDeviceCreateScreen() {
                 <View style={[styles.inputOptionIcon, { backgroundColor: '#f0fff4' }]}>
                   <Icon source="message-text" size={28} color="#38a169" />
                 </View>
-                <Text style={styles.inputOptionLabel}>文字描述</Text>
-                <Text style={styles.inputOptionHint}>输入设备信息</Text>
+                <Text style={styles.inputOptionLabel}>{t('isapiDeviceCreate.textDesc')}</Text>
+                <Text style={styles.inputOptionHint}>{t('isapiDeviceCreate.textDescHint')}</Text>
               </TouchableOpacity>
             </View>
 
@@ -535,7 +543,7 @@ export function IsapiDeviceCreateScreen() {
               style={styles.cancelModalButton}
               onPress={() => setShowAIModal(false)}
             >
-              <Text style={styles.cancelModalButtonText}>取消</Text>
+              <Text style={styles.cancelModalButtonText}>{t('isapiDeviceCreate.cancel')}</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -550,15 +558,15 @@ export function IsapiDeviceCreateScreen() {
       >
         <View style={styles.textInputModalOverlay}>
           <View style={styles.textInputModalContent}>
-            <Text style={styles.textInputModalTitle}>输入设备配置信息</Text>
+            <Text style={styles.textInputModalTitle}>{t('isapiDeviceCreate.textTitle')}</Text>
             <Text style={styles.textInputModalHint}>
-              请输入设备的 IP 地址、端口、用户名等信息，AI 将自动解析
+              {t('isapiDeviceCreate.textHint')}
             </Text>
             <TextInput
               style={styles.textInputArea}
               value={textInput}
               onChangeText={setTextInput}
-              placeholder="例如：IP地址192.168.1.100，端口80，用户名admin，密码123456，型号DS-2CD2T45FWD-I5"
+              placeholder={t('isapiDeviceCreate.textPlaceholder')}
               placeholderTextColor="#a0aec0"
               multiline
               numberOfLines={5}
@@ -572,14 +580,14 @@ export function IsapiDeviceCreateScreen() {
                   setTextInput('');
                 }}
               >
-                <Text style={styles.textInputCancelBtnText}>取消</Text>
+                <Text style={styles.textInputCancelBtnText}>{t('isapiDeviceCreate.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.textInputSubmitBtn}
                 onPress={handleTextSubmit}
               >
                 <Icon source="robot" size={18} color="#fff" />
-                <Text style={styles.textInputSubmitBtnText}>AI 解析</Text>
+                <Text style={styles.textInputSubmitBtnText}>{t('isapiDeviceCreate.aiParse')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -595,66 +603,66 @@ export function IsapiDeviceCreateScreen() {
       >
         <View style={styles.resultModalOverlay}>
           <View style={styles.resultModalContent}>
-            <Text style={styles.resultModalTitle}>设备配置识别结果</Text>
+            <Text style={styles.resultModalTitle}>{t('isapiDeviceCreate.resultTitle')}</Text>
 
             {parseResult && (
               <View style={styles.resultList}>
                 {parseResult.deviceName && (
                   <View style={styles.resultItem}>
-                    <Text style={styles.resultLabel}>设备名称</Text>
+                    <Text style={styles.resultLabel}>{t('isapiDeviceCreate.resDeviceName')}</Text>
                     <Text style={styles.resultValue}>{parseResult.deviceName}</Text>
                   </View>
                 )}
                 {parseResult.ipAddress && (
                   <View style={styles.resultItem}>
-                    <Text style={styles.resultLabel}>IP地址</Text>
+                    <Text style={styles.resultLabel}>{t('isapiDeviceCreate.resIpAddress')}</Text>
                     <Text style={styles.resultValue}>{parseResult.ipAddress}</Text>
                   </View>
                 )}
                 {parseResult.port && (
                   <View style={styles.resultItem}>
-                    <Text style={styles.resultLabel}>HTTP端口</Text>
+                    <Text style={styles.resultLabel}>{t('isapiDeviceCreate.resHttpPort')}</Text>
                     <Text style={styles.resultValue}>{parseResult.port}</Text>
                   </View>
                 )}
                 {parseResult.rtspPort && (
                   <View style={styles.resultItem}>
-                    <Text style={styles.resultLabel}>RTSP端口</Text>
+                    <Text style={styles.resultLabel}>{t('isapiDeviceCreate.resRtspPort')}</Text>
                     <Text style={styles.resultValue}>{parseResult.rtspPort}</Text>
                   </View>
                 )}
                 {parseResult.username && (
                   <View style={styles.resultItem}>
-                    <Text style={styles.resultLabel}>用户名</Text>
+                    <Text style={styles.resultLabel}>{t('isapiDeviceCreate.resUsername')}</Text>
                     <Text style={styles.resultValue}>{parseResult.username}</Text>
                   </View>
                 )}
                 {parseResult.password && (
                   <View style={styles.resultItem}>
-                    <Text style={styles.resultLabel}>密码</Text>
+                    <Text style={styles.resultLabel}>{t('isapiDeviceCreate.resPassword')}</Text>
                     <Text style={styles.resultValue}>{'*'.repeat(parseResult.password.length)}</Text>
                   </View>
                 )}
                 {parseResult.deviceModel && (
                   <View style={styles.resultItem}>
-                    <Text style={styles.resultLabel}>设备型号</Text>
+                    <Text style={styles.resultLabel}>{t('isapiDeviceCreate.resDeviceModel')}</Text>
                     <Text style={styles.resultValue}>{parseResult.deviceModel}</Text>
                   </View>
                 )}
                 {parseResult.serialNumber && (
                   <View style={styles.resultItem}>
-                    <Text style={styles.resultLabel}>序列号</Text>
+                    <Text style={styles.resultLabel}>{t('isapiDeviceCreate.resSerialNumber')}</Text>
                     <Text style={styles.resultValue}>{parseResult.serialNumber}</Text>
                   </View>
                 )}
                 {parseResult.locationDescription && (
                   <View style={styles.resultItem}>
-                    <Text style={styles.resultLabel}>安装位置</Text>
+                    <Text style={styles.resultLabel}>{t('isapiDeviceCreate.resLocation')}</Text>
                     <Text style={styles.resultValue}>{parseResult.locationDescription}</Text>
                   </View>
                 )}
                 <View style={styles.resultItem}>
-                  <Text style={styles.resultLabel}>识别置信度</Text>
+                  <Text style={styles.resultLabel}>{t('isapiDeviceCreate.resConfidence')}</Text>
                   <Text
                     style={[
                       styles.resultValue,
@@ -682,14 +690,14 @@ export function IsapiDeviceCreateScreen() {
                   setParseResult(null);
                 }}
               >
-                <Text style={styles.resultButtonSecondaryText}>取消</Text>
+                <Text style={styles.resultButtonSecondaryText}>{t('isapiDeviceCreate.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.resultButtonPrimary}
                 onPress={() => parseResult && applyParseResult(parseResult)}
               >
                 <Icon source="check" size={18} color="#fff" />
-                <Text style={styles.resultButtonPrimaryText}>应用到表单</Text>
+                <Text style={styles.resultButtonPrimaryText}>{t('isapiDeviceCreate.applyToForm')}</Text>
               </TouchableOpacity>
             </View>
           </View>

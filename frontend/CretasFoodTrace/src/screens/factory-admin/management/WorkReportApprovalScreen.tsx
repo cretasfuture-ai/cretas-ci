@@ -3,6 +3,7 @@ import { View, StyleSheet, FlatList, Alert, RefreshControl, TextInput as RNTextI
 import { Text, Appbar, Card, Chip, Button, ActivityIndicator, SegmentedButtons, Modal, Portal, IconButton } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 import { FAManagementStackParamList } from '../../../types/navigation';
 import { workReportingApiClient } from '../../../services/api/workReportingApiClient';
 import type { WorkReportResponse } from '../../../types/workReporting';
@@ -10,35 +11,36 @@ import { formatNumberWithCommas, formatDate } from '../../../utils/formatters';
 
 type Nav = NativeStackNavigationProp<FAManagementStackParamList>;
 
-const STATUS_MAP: Record<string, { label: string; color: string }> = {
-  SUBMITTED: { label: '待审批', color: '#e6a23c' },
-  APPROVED: { label: '已批准', color: '#67c23a' },
-  REJECTED: { label: '已拒绝', color: '#f56c6c' },
-  DRAFT: { label: '草稿', color: '#909399' },
+const STATUS_MAP: Record<string, { labelKey: string; color: string }> = {
+  SUBMITTED: { labelKey: 'workReportApproval.status.SUBMITTED', color: '#e6a23c' },
+  APPROVED: { labelKey: 'workReportApproval.status.APPROVED', color: '#67c23a' },
+  REJECTED: { labelKey: 'workReportApproval.status.REJECTED', color: '#f56c6c' },
+  DRAFT: { labelKey: 'workReportApproval.status.DRAFT', color: '#909399' },
 };
 
 type FilterValue = 'ALL' | 'SUBMITTED' | 'APPROVED' | 'REJECTED';
 type TypeFilterValue = 'ALL' | 'PROGRESS' | 'HOURS';
 
-const FILTER_TABS: { value: FilterValue; label: string }[] = [
-  { value: 'ALL', label: '全部' },
-  { value: 'SUBMITTED', label: '待审批' },
-  { value: 'APPROVED', label: '已批准' },
-  { value: 'REJECTED', label: '已拒绝' },
+const FILTER_TABS: { value: FilterValue; labelKey: string }[] = [
+  { value: 'ALL', labelKey: 'workReportApproval.tabs.ALL' },
+  { value: 'SUBMITTED', labelKey: 'workReportApproval.tabs.SUBMITTED' },
+  { value: 'APPROVED', labelKey: 'workReportApproval.tabs.APPROVED' },
+  { value: 'REJECTED', labelKey: 'workReportApproval.tabs.REJECTED' },
 ];
 
-const TYPE_FILTER_TABS: { value: TypeFilterValue; label: string }[] = [
-  { value: 'ALL', label: '全部类型' },
-  { value: 'PROGRESS', label: '进度' },
-  { value: 'HOURS', label: '工时' },
+const TYPE_FILTER_TABS: { value: TypeFilterValue; labelKey: string }[] = [
+  { value: 'ALL', labelKey: 'workReportApproval.typeTabs.ALL' },
+  { value: 'PROGRESS', labelKey: 'workReportApproval.typeTabs.PROGRESS' },
+  { value: 'HOURS', labelKey: 'workReportApproval.typeTabs.HOURS' },
 ];
 
-const TYPE_MAP: Record<string, { label: string; color: string }> = {
-  PROGRESS: { label: '进度', color: '#1890ff' },
-  HOURS: { label: '工时', color: '#7c3aed' },
+const TYPE_MAP: Record<string, { labelKey: string; color: string }> = {
+  PROGRESS: { labelKey: 'workReportApproval.types.PROGRESS', color: '#1890ff' },
+  HOURS: { labelKey: 'workReportApproval.types.HOURS', color: '#7c3aed' },
 };
 
 export default function WorkReportApprovalScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<Nav>();
   const [reports, setReports] = useState<WorkReportResponse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -62,12 +64,12 @@ export default function WorkReportApprovalScreen() {
         setAllReports(items);
       }
     } catch {
-      Alert.alert('错误', '加载报工列表失败');
+      Alert.alert(t('workReportApproval.alerts.errorTitle'), t('workReportApproval.alerts.loadFailed'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     let filtered = allReports;
@@ -85,20 +87,26 @@ export default function WorkReportApprovalScreen() {
   const onRefresh = () => { setRefreshing(true); loadReports(); };
 
   const handleApprove = (reportId: number) => {
-    Alert.alert('确认审批', '确定批准该报工记录？', [
-      { text: '取消', style: 'cancel' },
-      {
-        text: '批准', onPress: async () => {
-          try {
-            const res = await workReportingApiClient.approveReport(reportId, true);
-            if (res.success) {
-              Alert.alert('成功', '已批准');
-              loadReports();
+    Alert.alert(
+      t('workReportApproval.alerts.confirmApproveTitle'),
+      t('workReportApproval.alerts.confirmApproveMessage'),
+      [
+        { text: t('workReportApproval.alerts.cancel'), style: 'cancel' },
+        {
+          text: t('workReportApproval.alerts.approve'), onPress: async () => {
+            try {
+              const res = await workReportingApiClient.approveReport(reportId, true);
+              if (res.success) {
+                Alert.alert(t('workReportApproval.alerts.successTitle'), t('workReportApproval.alerts.approved'));
+                loadReports();
+              }
+            } catch {
+              Alert.alert(t('workReportApproval.alerts.errorTitle'), t('workReportApproval.alerts.approveFailed'));
             }
-          } catch { Alert.alert('错误', '审批失败'); }
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   const handleReject = (reportId: number) => {
@@ -110,7 +118,7 @@ export default function WorkReportApprovalScreen() {
   const confirmReject = async () => {
     if (!rejectingId) return;
     if (!rejectReason.trim()) {
-      Alert.alert('提示', '请填写拒绝原因');
+      Alert.alert(t('workReportApproval.alerts.tipTitle'), t('workReportApproval.alerts.rejectReasonRequired'));
       return;
     }
     setSubmitting(true);
@@ -118,50 +126,52 @@ export default function WorkReportApprovalScreen() {
       const res = await workReportingApiClient.approveReport(rejectingId, false, rejectReason.trim());
       if (res.success) {
         setRejectModalVisible(false);
-        Alert.alert('成功', '已拒绝');
+        Alert.alert(t('workReportApproval.alerts.successTitle'), t('workReportApproval.alerts.rejected'));
         loadReports();
       }
-    } catch { Alert.alert('错误', '操作失败'); }
+    } catch { Alert.alert(t('workReportApproval.alerts.errorTitle'), t('workReportApproval.alerts.operationFailed')); }
     finally { setSubmitting(false); }
   };
 
   const renderReport = ({ item }: { item: WorkReportResponse }) => {
-    const status = STATUS_MAP[item.status || ''] || { label: item.status || '-', color: '#909399' };
-    const typeInfo = TYPE_MAP[item.reportType] || { label: item.reportType || '-', color: '#909399' };
+    const statusInfo = STATUS_MAP[item.status || ''];
+    const status = { label: statusInfo ? t(statusInfo.labelKey) : (item.status || '-'), color: statusInfo?.color || '#909399' };
+    const typeEntry = TYPE_MAP[item.reportType];
+    const typeInfo = { label: typeEntry ? t(typeEntry.labelKey) : (item.reportType || '-'), color: typeEntry?.color || '#909399' };
     return (
       <Card style={styles.card}>
         <Card.Content>
           <View style={styles.cardHeader}>
             <View style={styles.cardHeaderLeft}>
               <Text variant="titleMedium" style={styles.reporterName}>
-                {item.reporterName || `工人#${item.workerId}`}
+                {item.reporterName || t('workReportApproval.workerFallback', { workerId: item.workerId })}
               </Text>
               <Chip
                 style={[styles.typeChip, { backgroundColor: typeInfo.color + '15' }]}
                 textStyle={{ color: typeInfo.color, fontSize: 11 }}
                 compact
               >
-                {typeInfo.label}
+                {String(typeInfo.label)}
               </Chip>
             </View>
             <Chip
               style={[styles.chip, { backgroundColor: status.color + '20' }]}
               textStyle={{ color: status.color, fontSize: 12 }}
             >
-              {status.label}
+              {String(status.label)}
             </Chip>
           </View>
 
           {item.productName ? (
             <View style={styles.cardRow}>
-              <Text style={styles.label}>产品</Text>
+              <Text style={styles.label}>{t('workReportApproval.labelProduct')}</Text>
               <Text style={styles.value}>{item.productName}</Text>
             </View>
           ) : null}
 
           {item.processCategory ? (
             <View style={styles.cardRow}>
-              <Text style={styles.label}>工序</Text>
+              <Text style={styles.label}>{t('workReportApproval.labelProcess')}</Text>
               <Text style={styles.value}>{item.processCategory}</Text>
             </View>
           ) : null}
@@ -170,23 +180,23 @@ export default function WorkReportApprovalScreen() {
             <>
               {item.totalWorkMinutes != null && (
                 <View style={styles.cardRow}>
-                  <Text style={styles.label}>总工时</Text>
+                  <Text style={styles.label}>{t('workReportApproval.labelTotalHours')}</Text>
                   <Text style={[styles.value, styles.outputQty]}>
-                    {Math.round(item.totalWorkMinutes / 60 * 10) / 10}小时
+                    {t('workReportApproval.hoursValue', { hours: Math.round(item.totalWorkMinutes / 60 * 10) / 10 })}
                   </Text>
                 </View>
               )}
               {item.totalWorkers != null && (
                 <View style={styles.cardRow}>
-                  <Text style={styles.label}>工人数</Text>
-                  <Text style={styles.value}>{item.totalWorkers}人</Text>
+                  <Text style={styles.label}>{t('workReportApproval.labelTotalWorkers')}</Text>
+                  <Text style={styles.value}>{t('workReportApproval.workersValue', { count: item.totalWorkers })}</Text>
                 </View>
               )}
             </>
           ) : (
             <>
               <View style={styles.cardRow}>
-                <Text style={styles.label}>产量</Text>
+                <Text style={styles.label}>{t('workReportApproval.labelOutput')}</Text>
                 <Text style={[styles.value, styles.outputQty]}>
                   {formatNumberWithCommas(item.outputQuantity || 0)}
                 </Text>
@@ -194,14 +204,14 @@ export default function WorkReportApprovalScreen() {
 
               {item.goodQuantity != null && (
                 <View style={styles.cardRow}>
-                  <Text style={styles.label}>良品</Text>
+                  <Text style={styles.label}>{t('workReportApproval.labelGoodQty')}</Text>
                   <Text style={styles.value}>{formatNumberWithCommas(item.goodQuantity)}</Text>
                 </View>
               )}
 
               {item.defectQuantity != null && Number(item.defectQuantity) > 0 && (
                 <View style={styles.cardRow}>
-                  <Text style={styles.label}>不良品</Text>
+                  <Text style={styles.label}>{t('workReportApproval.labelDefectQty')}</Text>
                   <Text style={[styles.value, { color: '#f56c6c' }]}>
                     {formatNumberWithCommas(item.defectQuantity)}
                   </Text>
@@ -211,13 +221,13 @@ export default function WorkReportApprovalScreen() {
           )}
 
           <View style={styles.cardRow}>
-            <Text style={styles.label}>日期</Text>
+            <Text style={styles.label}>{t('workReportApproval.labelDate')}</Text>
             <Text style={styles.value}>{item.reportDate || '-'}</Text>
           </View>
 
           {item.status === 'REJECTED' && item.rejectionReason ? (
             <View style={styles.rejectionRow}>
-              <Text style={styles.rejectionLabel}>拒绝原因</Text>
+              <Text style={styles.rejectionLabel}>{t('workReportApproval.labelRejectionReason')}</Text>
               <Text style={styles.rejectionText}>{item.rejectionReason}</Text>
             </View>
           ) : null}
@@ -231,7 +241,7 @@ export default function WorkReportApprovalScreen() {
                 style={styles.actionBtn}
                 buttonColor="#67c23a"
               >
-                批准
+                {t('workReportApproval.alerts.approve')}
               </Button>
               <Button
                 mode="outlined"
@@ -240,7 +250,7 @@ export default function WorkReportApprovalScreen() {
                 onPress={() => handleReject(item.id)}
                 style={styles.actionBtn}
               >
-                拒绝
+                {t('workReportApproval.reject')}
               </Button>
             </View>
           )}
@@ -253,7 +263,7 @@ export default function WorkReportApprovalScreen() {
     <View style={styles.container}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="生产报工审批" />
+        <Appbar.Content title={String(t('workReportApproval.title'))} />
         <Appbar.Action icon="refresh" onPress={onRefresh} />
       </Appbar.Header>
 
@@ -261,13 +271,13 @@ export default function WorkReportApprovalScreen() {
         <SegmentedButtons
           value={filter}
           onValueChange={(v) => setFilter(v as FilterValue)}
-          buttons={FILTER_TABS}
+          buttons={FILTER_TABS.map((tab) => ({ value: tab.value, label: t(tab.labelKey) }))}
           style={styles.segmented}
         />
         <SegmentedButtons
           value={typeFilter}
           onValueChange={(v) => setTypeFilter(v as TypeFilterValue)}
-          buttons={TYPE_FILTER_TABS}
+          buttons={TYPE_FILTER_TABS.map((tab) => ({ value: tab.value, label: t(tab.labelKey) }))}
           style={styles.typeSegmented}
           density="small"
         />
@@ -282,7 +292,7 @@ export default function WorkReportApprovalScreen() {
           renderItem={renderReport}
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          ListEmptyComponent={<Text style={styles.empty}>暂无报工记录</Text>}
+          ListEmptyComponent={<Text style={styles.empty}>{t('workReportApproval.empty')}</Text>}
         />
       )}
 
@@ -293,13 +303,13 @@ export default function WorkReportApprovalScreen() {
           contentContainerStyle={styles.modalContainer}
         >
           <View style={styles.modalHeader}>
-            <Text variant="titleMedium" style={styles.modalTitle}>拒绝报工</Text>
+            <Text variant="titleMedium" style={styles.modalTitle}>{t('workReportApproval.rejectModalTitle')}</Text>
             <IconButton icon="close" size={20} onPress={() => !submitting && setRejectModalVisible(false)} />
           </View>
-          <Text style={styles.modalHint}>请填写拒绝原因，以便报工人了解并修正：</Text>
+          <Text style={styles.modalHint}>{t('workReportApproval.rejectModalHint')}</Text>
           <RNTextInput
             style={styles.reasonInput}
-            placeholder="例如：产量数据与实际不符，请核实后重新提交"
+            placeholder={t('workReportApproval.rejectPlaceholder')}
             multiline
             numberOfLines={4}
             textAlignVertical="top"
@@ -315,7 +325,7 @@ export default function WorkReportApprovalScreen() {
               disabled={submitting}
               style={styles.modalBtn}
             >
-              取消
+              {t('workReportApproval.alerts.cancel')}
             </Button>
             <Button
               mode="contained"
@@ -325,7 +335,7 @@ export default function WorkReportApprovalScreen() {
               disabled={submitting || !rejectReason.trim()}
               style={styles.modalBtn}
             >
-              确认拒绝
+              {t('workReportApproval.confirmReject')}
             </Button>
           </View>
         </Modal>

@@ -16,6 +16,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTranslation } from 'react-i18next';
 
 import { FAManagementStackParamList } from '../../../types/navigation';
 import { salesApiClient, CreateSalesOrderRequest, SalesOrder } from '../../../services/api/salesApiClient';
@@ -83,6 +84,7 @@ const blankItem = (): DraftItem => ({
 });
 
 export default function SalesOrderCreateScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<Nav>();
   const { user } = useAuthStore();
   const factoryId = user?.factoryId;
@@ -120,13 +122,13 @@ export default function SalesOrderCreateScreen() {
         setCustomers(customerList || []);
         setProducts(productList || []);
       } catch (error) {
-        const message = error instanceof Error ? error.message : '页面数据加载失败';
-        Alert.alert('错误', message);
+        const message = error instanceof Error ? error.message : t('salesOrderCreate.loadFailed');
+        Alert.alert(t('salesOrderCreate.errorTitle'), message);
       } finally {
         setLoading(false);
       }
     })();
-  }, [factoryId]);
+  }, [factoryId, t]);
 
   const totalAmount = useMemo(() => {
     return items.reduce((sum, item) => {
@@ -200,24 +202,24 @@ export default function SalesOrderCreateScreen() {
       const specs = await productTypeApiClient.getPackagingSpecs(product.id, factoryId);
       updateItem(item.key, { packagingSpecs: specs });
     } catch (error) {
-      const message = error instanceof Error ? error.message : '包装规格加载失败';
-      Alert.alert('错误', message);
+      const message = error instanceof Error ? error.message : t('salesOrderCreate.specsLoadFailed');
+      Alert.alert(t('salesOrderCreate.errorTitle'), message);
     }
   };
 
   const validate = (): DraftItem[] | null => {
     if (!customerId) {
-      Alert.alert('提示', '请选择客户');
+      Alert.alert(t('salesOrderCreate.tipTitle'), t('salesOrderCreate.selectCustomer'));
       return null;
     }
     if (requiredDeliveryDate && !/^\d{4}-\d{2}-\d{2}$/.test(requiredDeliveryDate)) {
-      Alert.alert('提示', '要求交付日期格式应为 YYYY-MM-DD');
+      Alert.alert(t('salesOrderCreate.tipTitle'), t('salesOrderCreate.invalidDeliveryDate'));
       return null;
     }
 
     const cleanedItems = items.filter((item) => item.productTypeId || item.quantity || item.unitPrice);
     if (cleanedItems.length === 0) {
-      Alert.alert('提示', '至少填写一行产品明细');
+      Alert.alert(t('salesOrderCreate.tipTitle'), t('salesOrderCreate.emptyItems'));
       return null;
     }
 
@@ -230,7 +232,7 @@ export default function SalesOrderCreateScreen() {
     });
 
     if (invalidLine) {
-      Alert.alert('提示', '产品、数量、单位、单价必须填写完整；数量需大于 0，单价不能小于 0，税率应在 0–100 之间');
+      Alert.alert(t('salesOrderCreate.tipTitle'), t('salesOrderCreate.invalidLine'));
       return null;
     }
 
@@ -240,10 +242,11 @@ export default function SalesOrderCreateScreen() {
     const missingTaxRate = cleanedItems.find((item) => taxDecisionOf(item).kind === 'must-ask');
     if (missingTaxRate) {
       Alert.alert(
-        '请填写税率',
-        `客户「${customerName || '（未命名）'}」没有配置默认税率，留空会按 0% 计税。\n\n`
-          + `请为「${missingTaxRate.productName || '该产品'}」填写本单税率，`
-          + '或先在客户资料里维护默认税率。',
+        t('salesOrderCreate.missingTaxRateTitle'),
+        t('salesOrderCreate.missingTaxRateMessage', {
+          customer: customerName || t('salesOrderCreate.unnamedCustomer'),
+          product: missingTaxRate.productName || t('salesOrderCreate.defaultProductName'),
+        }),
       );
       return null;
     }
@@ -252,7 +255,12 @@ export default function SalesOrderCreateScreen() {
       (item) => packagingOptions(item).length > 1 && !item.packagingSpecId
     );
     if (missingPackaging) {
-      Alert.alert('提示', `${missingPackaging.productName || '产品'}有多个装箱规格，请选择本次使用的箱规`);
+      Alert.alert(
+        t('salesOrderCreate.tipTitle'),
+        t('salesOrderCreate.missingPackagingMessage', {
+          product: missingPackaging.productName || t('salesOrderCreate.fallbackProductLabel'),
+        }),
+      );
       return null;
     }
 
@@ -305,8 +313,8 @@ export default function SalesOrderCreateScreen() {
       const response = await salesApiClient.createOrder(payload, factoryId);
       setCreatedOrder(response.data);
     } catch (error) {
-      const message = error instanceof Error ? error.message : '创建销售订单失败';
-      Alert.alert('错误', message);
+      const message = error instanceof Error ? error.message : t('salesOrderCreate.createFailed');
+      Alert.alert(t('salesOrderCreate.errorTitle'), message);
     } finally {
       setSubmitting(false);
     }
@@ -317,11 +325,11 @@ export default function SalesOrderCreateScreen() {
       <SafeAreaView style={styles.container} edges={['top']} testID="sales-order-create-screen">
         <Appbar.Header>
           <Appbar.BackAction onPress={() => navigation.goBack()} />
-          <Appbar.Content title="新建销售订单" />
+          <Appbar.Content title={String(t('salesOrderCreate.title'))} />
         </Appbar.Header>
         <View style={styles.center}>
           <ActivityIndicator size="large" />
-          <Text style={styles.loadingText}>加载中...</Text>
+          <Text style={styles.loadingText}>{t('salesOrderCreate.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -331,7 +339,7 @@ export default function SalesOrderCreateScreen() {
     <SafeAreaView style={styles.container} edges={['top']} testID="sales-order-create-screen">
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="新建销售订单" />
+        <Appbar.Content title={String(t('salesOrderCreate.title'))} />
         <Appbar.Action icon="check" testID="sales-create-submit-icon" disabled={submitting || !!createdOrder} onPress={handleSubmit} />
       </Appbar.Header>
 
@@ -339,20 +347,20 @@ export default function SalesOrderCreateScreen() {
         {createdOrder && (
           <Card style={styles.successCard} testID="sales-create-success-card">
             <Card.Content>
-              <Text style={styles.successTitle}>订单已创建</Text>
+              <Text style={styles.successTitle}>{t('salesOrderCreate.successTitle')}</Text>
               <Text style={styles.successText}>{createdOrder.orderNumber || createdOrder.id}</Text>
-              <Text style={styles.successHint}>状态为草稿，确认后进入后续财务/生产流程。</Text>
+              <Text style={styles.successHint}>{t('salesOrderCreate.successHint')}</Text>
             </Card.Content>
           </Card>
         )}
 
         <Card style={styles.card}>
           <Card.Content>
-            <Text style={styles.sectionTitle}>订单信息</Text>
+            <Text style={styles.sectionTitle}>{t('salesOrderCreate.orderInfo')}</Text>
             <SearchableDropdown
-              label="客户"
+              label={t('salesOrderCreate.customer')}
               required
-              placeholder="搜索并选择客户"
+              placeholder={t('salesOrderCreate.customerPlaceholder')}
               options={customers.map((customer) => ({
                 value: customer.id,
                 label: `${customer.name}${customer.customerCode ? ` (${customer.customerCode})` : ''}`,
@@ -370,11 +378,11 @@ export default function SalesOrderCreateScreen() {
             {/* 2026-08-26 改成滚轮选, 不再手打
                 (editable={false} + 外层 TouchableOpacity + 内层 pointerEvents="none") */}
             <View style={styles.fieldBlock}>
-              <Text style={styles.fieldLabel}>要求交付日期</Text>
+              <Text style={styles.fieldLabel}>{t('salesOrderCreate.requiredDeliveryDate')}</Text>
               <TouchableOpacity
                 onPress={() => setDatePickerVisible(true)}
                 accessibilityRole="button"
-                accessibilityLabel="选择要求交付日期"
+                accessibilityLabel={t('salesOrderCreate.selectRequiredDeliveryDate')}
                 testID="sales-create-required-date-picker"
               >
                 <View pointerEvents="none">
@@ -391,7 +399,7 @@ export default function SalesOrderCreateScreen() {
             </View>
 
             <View style={styles.fieldBlock}>
-              <Text style={styles.fieldLabel}>备注</Text>
+              <Text style={styles.fieldLabel}>{t('salesOrderCreate.remark')}</Text>
               <TextInput
                 testID="sales-create-remark"
                 value={remark}
@@ -408,14 +416,14 @@ export default function SalesOrderCreateScreen() {
         <Card style={styles.card}>
           <Card.Content>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>产品明细</Text>
-              <Button compact mode="outlined" onPress={addItem} testID="sales-create-add-item">加一行</Button>
+              <Text style={styles.sectionTitle}>{t('salesOrderCreate.productDetails')}</Text>
+              <Button compact mode="outlined" onPress={addItem} testID="sales-create-add-item">{t('salesOrderCreate.addItem')}</Button>
             </View>
 
             {items.map((item, index) => (
               <View key={item.key} style={styles.itemBlock} testID={`sales-create-item-${index}`}>
                 <View style={styles.itemHeader}>
-                  <Text style={styles.itemTitle}>第 {index + 1} 行</Text>
+                  <Text style={styles.itemTitle}>{t('salesOrderCreate.itemIndex', { index: index + 1 })}</Text>
                   {items.length > 1 && (
                     <IconButton
                       icon="delete-outline"
@@ -427,9 +435,9 @@ export default function SalesOrderCreateScreen() {
                 </View>
 
                 <SearchableDropdown
-                  label="产品"
+                  label={t('salesOrderCreate.product')}
                   required
-                  placeholder="按名称或 SKU 搜索"
+                  placeholder={t('salesOrderCreate.productPlaceholder')}
                   options={products.map((product) => ({
                     value: product.id,
                     label: `${product.name}${product.productCode ? ` (${product.productCode})` : ''}`,
@@ -446,7 +454,7 @@ export default function SalesOrderCreateScreen() {
 
                 <View style={styles.threeColumns}>
                   <View style={styles.thirdField}>
-                    <Text style={styles.fieldLabel}>数量</Text>
+                    <Text style={styles.fieldLabel}>{t('salesOrderCreate.quantity')}</Text>
                     <TextInput
                       testID={`sales-create-quantity-${index}`}
                       value={item.quantity}
@@ -458,9 +466,9 @@ export default function SalesOrderCreateScreen() {
                   </View>
                   <View style={styles.thirdField}>
                     <SearchableDropdown
-                      label="单位"
+                      label={t('salesOrderCreate.unit')}
                       required
-                      placeholder={item.productTypeId ? '请选择单位' : '先选产品'}
+                      placeholder={item.productTypeId ? t('salesOrderCreate.selectUnit') : t('salesOrderCreate.selectProductFirst')}
                       options={salesUnitOptions(
                         products.find((product) => product.id === item.productTypeId)?.unit || '',
                         item.packagingSpecs,
@@ -472,7 +480,7 @@ export default function SalesOrderCreateScreen() {
                     />
                   </View>
                   <View style={styles.thirdField}>
-                    <Text style={styles.fieldLabel}>单价</Text>
+                    <Text style={styles.fieldLabel}>{t('salesOrderCreate.unitPrice')}</Text>
                     <TextInput
                       testID={`sales-create-unit-price-${index}`}
                       value={item.unitPrice}
@@ -484,7 +492,7 @@ export default function SalesOrderCreateScreen() {
                   </View>
                 </View>
                 <View style={styles.fieldBlock}>
-                  <Text style={styles.fieldLabel}>税率 (%)</Text>
+                  <Text style={styles.fieldLabel}>{t('salesOrderCreate.taxRate')}</Text>
                   <TextInput
                     testID={`sales-create-tax-rate-${index}`}
                     value={item.taxRate}
@@ -493,8 +501,8 @@ export default function SalesOrderCreateScreen() {
                     keyboardType="decimal-pad"
                     placeholder={
                       taxDecisionOf(item).kind === 'customer-default'
-                        ? `留空按客户默认 ${selectedCustomer?.defaultTaxRate}%`
-                        : '请填写本单税率'
+                        ? t('salesOrderCreate.taxRatePlaceholderDefault', { rate: selectedCustomer?.defaultTaxRate })
+                        : t('salesOrderCreate.taxRatePlaceholderRequired')
                     }
                     style={styles.input}
                   />
@@ -504,7 +512,7 @@ export default function SalesOrderCreateScreen() {
                     if (decision.kind === 'customer-default') {
                       return (
                         <Text style={styles.hintText} testID={`sales-create-tax-hint-${index}`}>
-                          留空将使用客户「{customerName}」的默认税率 {decision.customerDefaultTaxRate}%
+                          {t('salesOrderCreate.taxHintDefault', { customer: customerName, rate: decision.customerDefaultTaxRate })}
                         </Text>
                       );
                     }
@@ -512,8 +520,8 @@ export default function SalesOrderCreateScreen() {
                       return (
                         <Text style={styles.warnText} testID={`sales-create-tax-hint-${index}`}>
                           {customerId
-                            ? `客户「${customerName}」未配置默认税率 —— 留空会按 0% 计税，请填写`
-                            : '请先选择客户，才能判断留空时用哪个默认税率'}
+                            ? t('salesOrderCreate.taxHintMissingCustomer', { customer: customerName })
+                            : t('salesOrderCreate.taxHintSelectCustomer')}
                         </Text>
                       );
                     }
@@ -526,16 +534,20 @@ export default function SalesOrderCreateScreen() {
                 {!!item.productTypeId && (
                   <View style={styles.snapshotRow} testID={`sales-create-snapshot-${index}`}>
                     <Text style={styles.snapshotText} testID={`sales-create-specification-${index}`}>
-                      规格：{item.specification || '产品字典未维护规格'}
+                      {t('salesOrderCreate.specificationLabel', {
+                        spec: item.specification || t('salesOrderCreate.specificationMissing'),
+                      })}
                     </Text>
                     <Text style={styles.snapshotText} testID={`sales-create-box-quantity-${index}`}>
-                      箱数：{(() => {
-                        const box = boxQuantityOf(item);
-                        if (box !== undefined) return String(box);
-                        return item.specification.trim() === '抄码'
-                          ? '抄码品不计箱数'
-                          : '未配置箱规，请在产品字典维护';
-                      })()}
+                      {t('salesOrderCreate.boxQuantityLabel', {
+                        box: (() => {
+                          const box = boxQuantityOf(item);
+                          if (box !== undefined) return String(box);
+                          return item.specification.trim() === '抄码'
+                            ? t('salesOrderCreate.catchWeightNoBox')
+                            : t('salesOrderCreate.noBoxSpec');
+                        })(),
+                      })}
                     </Text>
                   </View>
                 )}
@@ -545,7 +557,7 @@ export default function SalesOrderCreateScreen() {
                     onDismiss={() => setOpenMenuFor(null)}
                     anchor={
                       <View style={styles.selectorBlock}>
-                        <Text style={styles.fieldLabel}>包装规格</Text>
+                        <Text style={styles.fieldLabel}>{t('salesOrderCreate.packagingSpec')}</Text>
                         <Button
                           mode="outlined"
                           icon="chevron-down"
@@ -558,7 +570,9 @@ export default function SalesOrderCreateScreen() {
                                 const spec = packagingOptions(item).find((entry) => entry.id === item.packagingSpecId)!;
                                 return `1${spec.packageUnit}=${spec.conversionFactor}${spec.baseUnit}`;
                               })()
-                            : packagingOptions(item).length > 1 ? '请选择本次箱规' : '默认箱规'}
+                            : packagingOptions(item).length > 1
+                              ? t('salesOrderCreate.selectBoxSpec')
+                              : t('salesOrderCreate.defaultBoxSpec')}
                         </Button>
                       </View>
                     }
@@ -583,10 +597,10 @@ export default function SalesOrderCreateScreen() {
         <Card style={styles.summaryCard}>
           <Card.Content>
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>订单合计</Text>
+              <Text style={styles.summaryLabel}>{t('salesOrderCreate.orderTotal')}</Text>
               <Text style={styles.summaryAmount}>¥{formatNumberWithCommas(totalAmount)}</Text>
             </View>
-            <Text style={styles.guardText}>低毛利、超账期、授信异常由财务审批规则复核；销售端先保证客户、数量、价格清楚。</Text>
+            <Text style={styles.guardText}>{t('salesOrderCreate.guardText')}</Text>
           </Card.Content>
         </Card>
       </ScrollView>
@@ -601,7 +615,7 @@ export default function SalesOrderCreateScreen() {
           testID="sales-create-submit"
           style={styles.submitButton}
         >
-          {createdOrder ? '返回订单列表' : '创建订单'}
+          {createdOrder ? t('salesOrderCreate.backToList') : t('salesOrderCreate.createOrder')}
         </Button>
       </View>
 
@@ -610,7 +624,7 @@ export default function SalesOrderCreateScreen() {
       {datePickerVisible && (Platform.OS === 'ios' ? (
         <Portal>
           <Dialog visible onDismiss={() => setDatePickerVisible(false)}>
-            <Dialog.Title>选择要求交付日期</Dialog.Title>
+            <Dialog.Title>{t('salesOrderCreate.selectRequiredDeliveryDate')}</Dialog.Title>
             <Dialog.Content>
               <DateTimePicker
                 value={pickerInitialDate}
@@ -622,7 +636,7 @@ export default function SalesOrderCreateScreen() {
               />
             </Dialog.Content>
             <Dialog.Actions>
-              <Button onPress={() => setDatePickerVisible(false)}>完成</Button>
+              <Button onPress={() => setDatePickerVisible(false)}>{t('salesOrderCreate.done')}</Button>
             </Dialog.Actions>
           </Dialog>
         </Portal>

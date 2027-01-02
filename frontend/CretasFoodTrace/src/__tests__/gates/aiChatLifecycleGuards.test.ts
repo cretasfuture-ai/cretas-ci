@@ -131,7 +131,12 @@ function sending(behavior?: (args: StreamCall) => void | Promise<void>) {
         } => ({ mode: 'quick' }), generateMessageId: () => String(++id),
         setMessages: (update: (previous: Message[]) => Message[]) => { state.messages = update(state.messages); },
         messages: [] as Message[], buildRecentTurns: () => [],
-        scrollToBottom() { }, detectRichData: () => null, parseRestaurantAgentLaunch: () => undefined, t: (key: string) => key,
+        scrollToBottom() { }, detectRichData: () => null, parseRestaurantAgentLaunch: () => undefined,
+        t: (key: string) => {
+            const zhHome = require('../../i18n/locales/zh-CN/home.json');
+            const val = key.split('.').reduce<unknown>((acc, part) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[part] : undefined), zhHome);
+            return typeof val === 'string' ? val : key;
+        },
         // 真实现: handleSend 的 onResult 用它判断要不要出写确认卡。少了它 onResult 会 ReferenceError,
         // 而 handleSend 的 catch 会把它吞成一条错误消息 —— 下面 'success releases guard' 断言正文就是为抓这个。
         writeConfirmFromStreamResult,

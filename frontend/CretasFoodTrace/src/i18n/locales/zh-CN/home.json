@@ -1176,7 +1176,99 @@
       "dnaMismatchIntent": "哪一头牛的 DNA 比对不匹配",
       "earTag": "拍耳标认牛",
       "earTagDesc": "拍照核验耳标"
-    }
+    },
+    "workflowModule": {
+      "sales": "销售订单",
+      "purchase": "采购订单",
+      "production": "生产计划",
+      "finance": "财务",
+      "inventory": "库存"
+    },
+    "workflowNode": {
+      "pending": "待处理",
+      "in_progress": "进行中",
+      "done": "已完成"
+    },
+    "workflowGreetingWithNode": "帮我查看{{module}}中\"{{node}}\"状态的项目",
+    "workflowGreeting": "给我{{module}}的工作流概览",
+    "scenes": {
+      "PRODUCTION_PLAN": {
+        "q1": "创建生产计划",
+        "q2": "查询生产批次",
+        "q3": "查看排产进度",
+        "q4": "生产效率分析"
+      },
+      "WORK_REPORT": {
+        "q1": "今日生产汇报",
+        "q2": "查询生产批次",
+        "q3": "工人出勤情况",
+        "q4": "产量统计"
+      },
+      "QUALITY_CHECK": {
+        "q1": "查看质检任务",
+        "q2": "质检数据分析",
+        "q3": "不合格批次",
+        "q4": "质检标准查询"
+      },
+      "SHIPMENT": {
+        "q1": "查询发货记录",
+        "q2": "创建发货单",
+        "q3": "物流跟踪",
+        "q4": "发货统计"
+      },
+      "MATERIAL": {
+        "q1": "查询原料库存",
+        "q2": "原料入库记录",
+        "q3": "库存预警",
+        "q4": "供应商查询"
+      },
+      "PURCHASE": {
+        "q1": "创建采购订单",
+        "q2": "查询采购记录",
+        "q3": "供应商报价",
+        "q4": "采购统计"
+      },
+      "EQUIPMENT": {
+        "q1": "设备报修",
+        "q2": "查询设备状态",
+        "q3": "设备维护记录",
+        "q4": "设备运行统计"
+      },
+      "ATTENDANCE": {
+        "q1": "今日考勤情况",
+        "q2": "员工出勤统计",
+        "q3": "请假审批",
+        "q4": "排班查询"
+      }
+    },
+    "executingTitle": "操作正在执行",
+    "executingMessage": "请等待当前操作完成后再开始新对话。",
+    "newConvConfirmTitle": "确认开始新对话",
+    "newConvConfirmMessage": "还有未确认的操作卡，丢弃后不会执行任何写入。",
+    "keepCurrent": "继续保留",
+    "discardAndStart": "丢弃并开始",
+    "newConversation": "新对话",
+    "statusProcessing": "正在处理",
+    "statusUnderstanding": "正在理解你的话…",
+    "statusCacheHit": "命中缓存，快速响应...",
+    "statusIntentRecognized": "识别到: {{intentName}}",
+    "statusExecuting": "正在执行: {{intentName}}...",
+    "sendTimeout": "这次没处理完，请再说一遍。没有执行任何写操作，写操作都要先经过确认卡。",
+    "missingFactoryId": "当前账号缺少工厂标识，请重新登录",
+    "noFactoryAccount": "当前账号没有关联工厂，请重新登录后再试。",
+    "sendFailedNoWrite": "这次没有处理成功，请检查网络后再试。没有执行任何写操作。",
+    "redirectToPlanFormLabel": "前往创建生产计划",
+    "redirectToPlanFormDesc": "使用AI收集的参数预填表单",
+    "needMoreInfoHeader": "为了完成操作，还需要以下信息：",
+    "needMoreInfoTailWithOptions": "请直接告诉我，或点击下方选项。",
+    "needMoreInfoTail": "请直接告诉我。",
+    "writeSuccessFallback": "操作成功",
+    "copyTitle": "复制消息",
+    "copyMessage": "要把这条消息复制到剪贴板吗？",
+    "copyAction": "复制",
+    "copyFailedTitle": "复制失败",
+    "copyFailedMessage": "暂时无法复制，请稍后重试。",
+    "retry": "再试一次"
   },
   "aiReport": {
     "title": "AI 分析报告",
@@ -1557,5 +1649,51 @@
     "sectionPresets": "选择风格预设",
     "sectionCommands": "快捷指令",
     "inputPlaceholder": "描述你想要的布局..."
+  },
+  "homeLayoutEditor": {
+    "tabs": {
+      "default": "默认",
+      "morning": "早间",
+      "morningRange": "6-12点",
+      "afternoon": "午间",
+      "afternoonRange": "12-18点",
+      "evening": "晚间",
+      "eveningRange": "18-24点"
+    },
+    "alerts": {
+      "discardTitle": "放弃更改？",
+      "discardMessage": "你有未保存的更改，确定要离开吗？",
+      "continueEditing": "继续编辑",
+      "discardChanges": "放弃更改",
+      "applySuccessTitle": "应用成功",
+      "applySuccessMessage": "AI生成的布局已应用，记得保存哦！",
+      "resetTitle": "重置布局",
+      "resetMessage": "确定要重置为默认布局吗？这将丢失所有自定义更改。",
+      "cancel": "取消",
+      "reset": "重置",
+      "errorTitle": "错误",
+      "factoryMissing": "无法获取工厂信息",
+      "saveSuccessTitle": "保存成功",
+      "saveSuccessMessage": "布局已保存为草稿",
+      "saveFailed": "保存失败",
+      "needSaveTitle": "需要先保存",
+      "needSaveMessage": "发布前需要先保存当前更改，是否继续？",
+      "saveAndPublish": "保存并发布",
+      "publishSuccessTitle": "发布成功",
+      "publishSuccessMessage": "布局已发布，用户现在可以看到新布局了！",
+      "operationFailed": "操作失败",
+      "publishFailed": "发布失败"
+    },
+    "title": "首页布局编辑",
+    "unsaved": "未保存",
+    "published": "已发布",
+    "timeSlotHint": "时段布局未启用，请在设置中开启",
+    "loading": "加载布局中...",
+    "retry": "重试",
+    "aiAssistant": "AI助手",
+    "undo": "撤销",
+    "redo": "重做",
+    "saveDraft": "保存草稿",
+    "publishLayout": "发布布局"
   }
 }

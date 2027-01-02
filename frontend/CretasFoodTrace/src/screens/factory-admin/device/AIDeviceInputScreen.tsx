@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Icon } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
 import * as ImagePicker from 'expo-image-picker';
 import { VoiceMicButton } from '../../../components/common/VoiceMicButton';
 import formAssistantApiClient from '../../../services/api/formAssistantApiClient';
@@ -56,6 +57,7 @@ const SCALE_PROTOCOLS = [
 ];
 
 export function AIDeviceInputScreen() {
+  const { t } = useTranslation('management');
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<RouteProps>();
   const { deviceType } = route.params;
@@ -84,7 +86,7 @@ export function AIDeviceInputScreen() {
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('权限不足', '需要相机权限才能拍照识别');
+        Alert.alert(t('aiDeviceInput.alerts.permissionDenied'), t('aiDeviceInput.alerts.cameraPermissionNeeded'));
         return;
       }
 
@@ -99,7 +101,7 @@ export function AIDeviceInputScreen() {
       }
     } catch (error) {
       console.error('拍照失败:', error);
-      Alert.alert('拍照失败', '请重试');
+      Alert.alert(t('aiDeviceInput.alerts.takePhotoFailed'), t('aiDeviceInput.alerts.pleaseRetry'));
     }
   };
 
@@ -108,7 +110,7 @@ export function AIDeviceInputScreen() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('权限不足', '需要相册权限才能选择图片');
+        Alert.alert(t('aiDeviceInput.alerts.permissionDenied'), t('aiDeviceInput.alerts.galleryPermissionNeeded'));
         return;
       }
 
@@ -123,7 +125,7 @@ export function AIDeviceInputScreen() {
       }
     } catch (error) {
       console.error('选择图片失败:', error);
-      Alert.alert('选择失败', '请重试');
+      Alert.alert(t('aiDeviceInput.alerts.selectFailed'), t('aiDeviceInput.alerts.pleaseRetry'));
     }
   };
 
@@ -178,18 +180,18 @@ export function AIDeviceInputScreen() {
 
         if (recognized.length > 0) {
           Alert.alert(
-            '识别成功',
-            `已识别 ${recognized.length} 个字段，请确认或补充其他信息`
+            t('aiDeviceInput.alerts.ocrSuccessTitle'),
+            t('aiDeviceInput.alerts.ocrSuccessMessage', { count: recognized.length }),
           );
         } else {
-          Alert.alert('识别结果', '未能识别到设备信息，请手动输入');
+          Alert.alert(t('aiDeviceInput.alerts.ocrResultTitle'), t('aiDeviceInput.alerts.ocrNoInfo'));
         }
       } else {
-        Alert.alert('识别失败', response.message || '请尝试重新拍照或手动输入');
+        Alert.alert(t('aiDeviceInput.alerts.ocrFailedTitle'), response.message || t('aiDeviceInput.alerts.ocrRetryHint'));
       }
     } catch (error) {
       console.error('AI识别失败:', error);
-      Alert.alert('识别失败', '请检查网络连接或手动输入');
+      Alert.alert(t('aiDeviceInput.alerts.ocrFailedTitle'), t('aiDeviceInput.alerts.ocrNetworkHint'));
     } finally {
       setIsProcessing(false);
     }
@@ -226,25 +228,25 @@ export function AIDeviceInputScreen() {
   // Validate form
   const validateForm = (): boolean => {
     if (!formData.name.trim()) {
-      Alert.alert('提示', '请输入设备名称');
+      Alert.alert(t('aiDeviceInput.alerts.tipTitle'), t('aiDeviceInput.alerts.nameRequired'));
       return false;
     }
     if (!formData.ip.trim()) {
-      Alert.alert('提示', '请输入IP地址');
+      Alert.alert(t('aiDeviceInput.alerts.tipTitle'), t('aiDeviceInput.alerts.ipRequired'));
       return false;
     }
     // Validate IP format
     const ipRegex = /^(\d{1,3}\.){3}\d{1,3}$/;
     if (!ipRegex.test(formData.ip.trim())) {
-      Alert.alert('提示', '请输入有效的IP地址');
+      Alert.alert(t('aiDeviceInput.alerts.tipTitle'), t('aiDeviceInput.alerts.ipInvalid'));
       return false;
     }
     if (isCamera && !formData.password.trim()) {
-      Alert.alert('提示', '请输入设备密码');
+      Alert.alert(t('aiDeviceInput.alerts.tipTitle'), t('aiDeviceInput.alerts.passwordRequired'));
       return false;
     }
     if (!isCamera && !formData.port.trim()) {
-      Alert.alert('提示', '请输入端口号');
+      Alert.alert(t('aiDeviceInput.alerts.tipTitle'), t('aiDeviceInput.alerts.portRequired'));
       return false;
     }
     return true;
@@ -269,9 +271,9 @@ export function AIDeviceInputScreen() {
           password: formData.password.trim(),
         });
 
-        Alert.alert('添加成功', '摄像头已添加到设备列表', [
+        Alert.alert(t('aiDeviceInput.alerts.addSuccessTitle'), t('aiDeviceInput.alerts.cameraAdded'), [
           {
-            text: '确定',
+            text: t('aiDeviceInput.alerts.confirm'),
             onPress: () => navigation.navigate('IsapiDeviceList'),
           },
         ]);
@@ -287,9 +289,9 @@ export function AIDeviceInputScreen() {
           }),
         });
 
-        Alert.alert('添加成功', '电子秤已添加到设备列表', [
+        Alert.alert(t('aiDeviceInput.alerts.addSuccessTitle'), t('aiDeviceInput.alerts.scaleAdded'), [
           {
-            text: '确定',
+            text: t('aiDeviceInput.alerts.confirm'),
             onPress: () => navigation.navigate('IotDeviceList'),
           },
         ]);
@@ -297,8 +299,8 @@ export function AIDeviceInputScreen() {
     } catch (error) {
       console.error('添加设备失败:', error);
       Alert.alert(
-        '添加失败',
-        getErrorMsg(error) || '请检查设备信息后重试'
+        t('aiDeviceInput.alerts.addFailedTitle'),
+        getErrorMsg(error) || t('aiDeviceInput.alerts.addFailedFallback'),
       );
     } finally {
       setIsSubmitting(false);
@@ -326,7 +328,7 @@ export function AIDeviceInputScreen() {
           <Icon source="arrow-left" size={24} color="#2d3748" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>
-          添加{isCamera ? '摄像头' : '电子秤'}
+          {isCamera ? t('aiDeviceInput.addCamera') : t('aiDeviceInput.addScale')}
         </Text>
         <View style={styles.headerRight} />
       </View>
@@ -353,7 +355,7 @@ export function AIDeviceInputScreen() {
                   inputMode === 'photo' && styles.modeButtonTextActive,
                 ]}
               >
-                拍照识别
+                {t('aiDeviceInput.modePhoto')}
               </Text>
             </TouchableOpacity>
 
@@ -372,7 +374,7 @@ export function AIDeviceInputScreen() {
                   inputMode === 'voice' && styles.modeButtonTextActive,
                 ]}
               >
-                语音输入
+                {t('aiDeviceInput.modeVoice')}
               </Text>
             </TouchableOpacity>
 
@@ -391,7 +393,7 @@ export function AIDeviceInputScreen() {
                   inputMode === 'manual' && styles.modeButtonTextActive,
                 ]}
               >
-                手动输入
+                {t('aiDeviceInput.modeManual')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -412,8 +414,8 @@ export function AIDeviceInputScreen() {
                     ) : (
                       <Icon source="camera" size={32} color="#3182ce" />
                     )}
-                    <Text style={styles.aiActionText}>拍照识别</Text>
-                    <Text style={styles.aiActionHint}>拍摄设备标签或配置文档</Text>
+                    <Text style={styles.aiActionText}>{t('aiDeviceInput.takePhoto')}</Text>
+                    <Text style={styles.aiActionHint}>{t('aiDeviceInput.takePhotoHint')}</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -422,8 +424,8 @@ export function AIDeviceInputScreen() {
                     disabled={isProcessing}
                   >
                     <Icon source="image" size={32} color="#805ad5" />
-                    <Text style={styles.aiActionText}>从相册选择</Text>
-                    <Text style={styles.aiActionHint}>选择已有的配置图片</Text>
+                    <Text style={styles.aiActionText}>{t('aiDeviceInput.pickGallery')}</Text>
+                    <Text style={styles.aiActionHint}>{t('aiDeviceInput.pickGalleryHint')}</Text>
                   </TouchableOpacity>
                 </>
               ) : (
@@ -434,9 +436,9 @@ export function AIDeviceInputScreen() {
                     color="#38a169"
                     activeColor="#EF4444"
                   />
-                  <Text style={styles.aiActionText}>点击开始语音输入</Text>
+                  <Text style={styles.aiActionText}>{t('aiDeviceInput.voiceTitle')}</Text>
                   <Text style={styles.aiActionHint}>
-                    说出设备名称、IP地址等信息
+                    {t('aiDeviceInput.voiceHint')}
                   </Text>
                 </View>
               )}
@@ -446,15 +448,15 @@ export function AIDeviceInputScreen() {
           {/* Form Fields */}
           <View style={styles.formContainer}>
             <Text style={styles.formTitle}>
-              {inputMode === 'manual' ? '设备信息' : '确认或补充信息'}
+              {inputMode === 'manual' ? t('aiDeviceInput.formTitleManual') : t('aiDeviceInput.formTitleConfirm')}
             </Text>
 
             {/* Device Name */}
             <View style={styles.formGroup}>
               <Text style={styles.formLabel}>
-                设备名称 <Text style={styles.required}>*</Text>
+                {t('aiDeviceInput.deviceName')} <Text style={styles.required}>*</Text>
                 {recognizedFields.includes('name') && (
-                  <Text style={styles.aiTag}> AI识别</Text>
+                  <Text style={styles.aiTag}>{t('aiDeviceInput.aiTag')}</Text>
                 )}
               </Text>
               <TextInput
@@ -464,7 +466,7 @@ export function AIDeviceInputScreen() {
                 ]}
                 value={formData.name}
                 onChangeText={(v) => updateFormField('name', v)}
-                placeholder="例如：东门入口摄像头"
+                placeholder={t('aiDeviceInput.deviceNamePlaceholder')}
                 placeholderTextColor="#a0aec0"
               />
             </View>
@@ -472,9 +474,9 @@ export function AIDeviceInputScreen() {
             {/* IP Address */}
             <View style={styles.formGroup}>
               <Text style={styles.formLabel}>
-                IP 地址 <Text style={styles.required}>*</Text>
+                {t('aiDeviceInput.ipAddress')} <Text style={styles.required}>*</Text>
                 {recognizedFields.includes('ip') && (
-                  <Text style={styles.aiTag}> AI识别</Text>
+                  <Text style={styles.aiTag}>{t('aiDeviceInput.aiTag')}</Text>
                 )}
               </Text>
               <TextInput
@@ -484,7 +486,7 @@ export function AIDeviceInputScreen() {
                 ]}
                 value={formData.ip}
                 onChangeText={(v) => updateFormField('ip', v)}
-                placeholder="例如：192.168.1.100"
+                placeholder={t('aiDeviceInput.ipPlaceholder')}
                 placeholderTextColor="#a0aec0"
                 keyboardType="numeric"
               />
@@ -493,9 +495,9 @@ export function AIDeviceInputScreen() {
             {/* Port */}
             <View style={styles.formGroup}>
               <Text style={styles.formLabel}>
-                端口
+                {t('aiDeviceInput.port')}
                 {recognizedFields.includes('port') && (
-                  <Text style={styles.aiTag}> AI识别</Text>
+                  <Text style={styles.aiTag}>{t('aiDeviceInput.aiTag')}</Text>
                 )}
               </Text>
               <TextInput
@@ -505,7 +507,7 @@ export function AIDeviceInputScreen() {
                 ]}
                 value={formData.port}
                 onChangeText={(v) => updateFormField('port', v)}
-                placeholder={isCamera ? '默认 80' : '默认 502'}
+                placeholder={isCamera ? t('aiDeviceInput.defaultPort80') : t('aiDeviceInput.defaultPort502')}
                 placeholderTextColor="#a0aec0"
                 keyboardType="numeric"
               />
@@ -516,9 +518,9 @@ export function AIDeviceInputScreen() {
               <>
                 <View style={styles.formGroup}>
                   <Text style={styles.formLabel}>
-                    用户名
+                    {t('aiDeviceInput.username')}
                     {recognizedFields.includes('username') && (
-                      <Text style={styles.aiTag}> AI识别</Text>
+                      <Text style={styles.aiTag}>{t('aiDeviceInput.aiTag')}</Text>
                     )}
                   </Text>
                   <TextInput
@@ -528,7 +530,7 @@ export function AIDeviceInputScreen() {
                     ]}
                     value={formData.username}
                     onChangeText={(v) => updateFormField('username', v)}
-                    placeholder="默认 admin"
+                    placeholder={t('aiDeviceInput.defaultAdmin')}
                     placeholderTextColor="#a0aec0"
                     autoCapitalize="none"
                   />
@@ -536,9 +538,9 @@ export function AIDeviceInputScreen() {
 
                 <View style={styles.formGroup}>
                   <Text style={styles.formLabel}>
-                    密码 <Text style={styles.required}>*</Text>
+                    {t('aiDeviceInput.password')} <Text style={styles.required}>*</Text>
                     {recognizedFields.includes('password') && (
-                      <Text style={styles.aiTag}> AI识别</Text>
+                      <Text style={styles.aiTag}>{t('aiDeviceInput.aiTag')}</Text>
                     )}
                   </Text>
                   <TextInput
@@ -548,7 +550,7 @@ export function AIDeviceInputScreen() {
                     ]}
                     value={formData.password}
                     onChangeText={(v) => updateFormField('password', v)}
-                    placeholder="设备登录密码"
+                    placeholder={t('aiDeviceInput.passwordPlaceholder')}
                     placeholderTextColor="#a0aec0"
                     secureTextEntry
                   />
@@ -560,7 +562,7 @@ export function AIDeviceInputScreen() {
             {!isCamera && (
               <View style={styles.formGroup}>
                 <Text style={styles.formLabel}>
-                  通信协议 <Text style={styles.required}>*</Text>
+                  {t('aiDeviceInput.protocol')} <Text style={styles.required}>*</Text>
                 </Text>
                 <View style={styles.protocolSelector}>
                   {SCALE_PROTOCOLS.map((protocol) => (
@@ -599,7 +601,7 @@ export function AIDeviceInputScreen() {
             ) : (
               <>
                 <Icon source="check" size={20} color="#ffffff" />
-                <Text style={styles.submitButtonText}>添加设备</Text>
+                <Text style={styles.submitButtonText}>{t('aiDeviceInput.submit')}</Text>
               </>
             )}
           </TouchableOpacity>

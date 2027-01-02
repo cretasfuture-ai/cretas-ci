@@ -227,86 +227,128 @@ type AIChatRouteProp = RouteProp<FAAIStackParamList, 'AIChat'>;
 
 // U-NAV-1 (Sprint 2 Track G): 工作流节点进入 AIChat 的 contextual greeting 构造.
 // entryContext 由 WorkflowVisualizer 节点长按 / AI 入口按钮传入.
-const WORKFLOW_MODULE_LABEL: Record<string, string> = {
-  sales: '销售订单',
-  purchase: '采购订单',
-  production: '生产计划',
-  finance: '财务',
-  inventory: '库存',
+const WORKFLOW_MODULE_LABEL_KEYS: Record<string, string> = {
+  sales: 'aiChat.workflowModule.sales',
+  purchase: 'aiChat.workflowModule.purchase',
+  production: 'aiChat.workflowModule.production',
+  finance: 'aiChat.workflowModule.finance',
+  inventory: 'aiChat.workflowModule.inventory',
 };
-const WORKFLOW_NODE_LABEL: Record<string, string> = {
-  pending: '待处理',
-  in_progress: '进行中',
-  done: '已完成',
+const WORKFLOW_NODE_LABEL_KEYS: Record<string, string> = {
+  pending: 'aiChat.workflowNode.pending',
+  in_progress: 'aiChat.workflowNode.in_progress',
+  done: 'aiChat.workflowNode.done',
 };
-function buildWorkflowGreeting(ctx: {
-  module: string;
-  node?: string;
-}): string {
-  const moduleLabel = WORKFLOW_MODULE_LABEL[ctx.module] ?? ctx.module;
+function buildWorkflowGreeting(
+  ctx: { module: string; node?: string },
+  t: (key: string, opts?: Record<string, unknown>) => string,
+): string {
+  const moduleKey = WORKFLOW_MODULE_LABEL_KEYS[ctx.module];
+  const moduleLabel = moduleKey ? t(moduleKey) : ctx.module;
   if (ctx.node) {
-    const nodeLabel = WORKFLOW_NODE_LABEL[ctx.node] ?? ctx.node;
-    return `帮我查看${moduleLabel}中"${nodeLabel}"状态的项目`;
+    const nodeKey = WORKFLOW_NODE_LABEL_KEYS[ctx.node];
+    const nodeLabel = nodeKey ? t(nodeKey) : ctx.node;
+    return t('aiChat.workflowGreetingWithNode', { module: moduleLabel, node: nodeLabel });
   }
-  return `给我${moduleLabel}的工作流概览`;
+  return t('aiChat.workflowGreeting', { module: moduleLabel });
 }
 
 // 场景专属快捷问题和允许的操作 actionCode
 const SCENE_CONFIG: Record<string, {
-  quickQuestions: string[];
+  quickQuestionKeys: string[];
   allowedActionCodes: string[];
 }> = {
   PRODUCTION_PLAN: {
-    quickQuestions: ['创建生产计划', '查询生产批次', '查看排产进度', '生产效率分析'],
+    quickQuestionKeys: [
+      'aiChat.scenes.PRODUCTION_PLAN.q1',
+      'aiChat.scenes.PRODUCTION_PLAN.q2',
+      'aiChat.scenes.PRODUCTION_PLAN.q3',
+      'aiChat.scenes.PRODUCTION_PLAN.q4',
+    ],
     allowedActionCodes: [
       'PRODUCTION_PLAN_CREATE', 'PROCESSING_BATCH_LIST', 'PRODUCTION_PLAN_QUERY',
       'PRODUCTION_TRACKING', 'REPHRASE', 'SHOW_INTENTS',
     ],
   },
   WORK_REPORT: {
-    quickQuestions: ['今日生产汇报', '查询生产批次', '工人出勤情况', '产量统计'],
+    quickQuestionKeys: [
+      'aiChat.scenes.WORK_REPORT.q1',
+      'aiChat.scenes.WORK_REPORT.q2',
+      'aiChat.scenes.WORK_REPORT.q3',
+      'aiChat.scenes.WORK_REPORT.q4',
+    ],
     allowedActionCodes: [
       'WORK_REPORT_CREATE', 'WORK_REPORT_QUERY', 'PROCESSING_BATCH_LIST',
       'PERSONNEL_QUERY', 'REPHRASE', 'SHOW_INTENTS',
     ],
   },
   QUALITY_CHECK: {
-    quickQuestions: ['查看质检任务', '质检数据分析', '不合格批次', '质检标准查询'],
+    quickQuestionKeys: [
+      'aiChat.scenes.QUALITY_CHECK.q1',
+      'aiChat.scenes.QUALITY_CHECK.q2',
+      'aiChat.scenes.QUALITY_CHECK.q3',
+      'aiChat.scenes.QUALITY_CHECK.q4',
+    ],
     allowedActionCodes: [
       'QUALITY_CHECK_LIST', 'QUALITY_CHECK_CREATE', 'QUALITY_ANALYSIS',
       'PROCESSING_BATCH_LIST', 'REPHRASE', 'SHOW_INTENTS',
     ],
   },
   SHIPMENT: {
-    quickQuestions: ['查询发货记录', '创建发货单', '物流跟踪', '发货统计'],
+    quickQuestionKeys: [
+      'aiChat.scenes.SHIPMENT.q1',
+      'aiChat.scenes.SHIPMENT.q2',
+      'aiChat.scenes.SHIPMENT.q3',
+      'aiChat.scenes.SHIPMENT.q4',
+    ],
     allowedActionCodes: [
       'SHIPMENT_QUERY', 'SHIPMENT_CREATE', 'SHIPMENT_LIFECYCLE',
       'REPHRASE', 'SHOW_INTENTS',
     ],
   },
   MATERIAL: {
-    quickQuestions: ['查询原料库存', '原料入库记录', '库存预警', '供应商查询'],
+    quickQuestionKeys: [
+      'aiChat.scenes.MATERIAL.q1',
+      'aiChat.scenes.MATERIAL.q2',
+      'aiChat.scenes.MATERIAL.q3',
+      'aiChat.scenes.MATERIAL.q4',
+    ],
     allowedActionCodes: [
       'MATERIAL_BATCH_QUERY', 'MATERIAL_INBOUND_QUERY', 'INVENTORY_ANALYSIS',
       'SUPPLIER_QUERY', 'REPHRASE', 'SHOW_INTENTS',
     ],
   },
   PURCHASE: {
-    quickQuestions: ['创建采购订单', '查询采购记录', '供应商报价', '采购统计'],
+    quickQuestionKeys: [
+      'aiChat.scenes.PURCHASE.q1',
+      'aiChat.scenes.PURCHASE.q2',
+      'aiChat.scenes.PURCHASE.q3',
+      'aiChat.scenes.PURCHASE.q4',
+    ],
     allowedActionCodes: [
       'PURCHASE_ORDER_CREATE', 'PURCHASE_ORDER_QUERY', 'SUPPLIER_QUERY',
       'REPHRASE', 'SHOW_INTENTS',
     ],
   },
   EQUIPMENT: {
-    quickQuestions: ['设备报修', '查询设备状态', '设备维护记录', '设备运行统计'],
+    quickQuestionKeys: [
+      'aiChat.scenes.EQUIPMENT.q1',
+      'aiChat.scenes.EQUIPMENT.q2',
+      'aiChat.scenes.EQUIPMENT.q3',
+      'aiChat.scenes.EQUIPMENT.q4',
+    ],
     allowedActionCodes: [
       'EQUIPMENT_MAINTENANCE', 'EQUIPMENT_STATUS_QUERY', 'EQUIPMENT_DIAGNOSIS',
       'REPHRASE', 'SHOW_INTENTS',
     ],
   },
   ATTENDANCE: {
-    quickQuestions: ['今日考勤情况', '员工出勤统计', '请假审批', '排班查询'],
+    quickQuestionKeys: [
+      'aiChat.scenes.ATTENDANCE.q1',
+      'aiChat.scenes.ATTENDANCE.q2',
+      'aiChat.scenes.ATTENDANCE.q3',
+      'aiChat.scenes.ATTENDANCE.q4',
+    ],
     allowedActionCodes: [
       'ATTENDANCE_QUERY', 'PERSONNEL_QUERY', 'SCHEDULING_LIST',
       'REPHRASE', 'SHOW_INTENTS',
@@ -414,7 +456,7 @@ function AIChatScreenContent() {
   const sceneConfig = entityType ? SCENE_CONFIG[entityType] : undefined;
 
   // 快捷问题列表：场景专属 > 通用
-  const QUICK_QUESTIONS = sceneConfig?.quickQuestions || (isRestaurantMode ? [
+  const QUICK_QUESTIONS = sceneConfig?.quickQuestionKeys.map((k) => t(k)) || (isRestaurantMode ? [
     t('aiChat.restaurantQuestion1'),
     t('aiChat.restaurantQuestion2'),
     t('aiChat.restaurantQuestion3'),
@@ -607,18 +649,18 @@ function AIChatScreenContent() {
     const hasPendingWrite = messages.some((message) => message.writeConfirm?.phase === 'ready');
     const hasExecutingWrite = messages.some((message) => message.writeConfirm?.phase === 'executing');
     if (hasExecutingWrite) {
-      appAlert('操作正在执行', '请等待当前操作完成后再开始新对话。');
+      appAlert(t('aiChat.executingTitle'), t('aiChat.executingMessage'));
       return;
     }
     if (!hasPendingWrite) {
       resetConversation();
       return;
     }
-    appAlert('确认开始新对话', '还有未确认的操作卡，丢弃后不会执行任何写入。', [
-      { text: '继续保留', style: 'cancel' },
-      { text: '丢弃并开始', style: 'destructive', onPress: resetConversation },
+    appAlert(t('aiChat.newConvConfirmTitle'), t('aiChat.newConvConfirmMessage'), [
+      { text: t('aiChat.keepCurrent'), style: 'cancel' },
+      { text: t('aiChat.discardAndStart'), style: 'destructive', onPress: resetConversation },
     ]);
-  }, [messages, resetConversation]);
+  }, [messages, resetConversation, t]);
 
   useEffect(() => {
     navigation.setOptions?.({
@@ -627,16 +669,16 @@ function AIChatScreenContent() {
         <TouchableOpacity
           testID="ai-chat-new-conversation"
           accessibilityRole="button"
-          accessibilityLabel="新对话"
+          accessibilityLabel={t('aiChat.newConversation')}
           onPress={requestNewConversation}
           style={{ minWidth: 80, minHeight: 44, justifyContent: 'center', alignItems: 'center', marginRight: 8 }}
         >
-          <Text variant="labelLarge" style={{ color: theme.colors.onPrimary }}>新对话</Text>
+          <Text variant="labelLarge" style={{ color: theme.colors.onPrimary }}>{t('aiChat.newConversation')}</Text>
         </TouchableOpacity>
       ),
     });
     return () => navigation.setOptions?.({ headerRight: undefined });
-  }, [navigation, requestNewConversation, theme.colors.primary]);
+  }, [navigation, requestNewConversation, theme.colors.primary, t]);
 
   // 清理函数
   useEffect(() => {
@@ -655,7 +697,7 @@ function AIChatScreenContent() {
     const explicitMsg = params?.initialMessage || params?.initialQuery;
     const entryContext = params?.entryContext;
     const initialMsg = explicitMsg
-      || (entryContext?.module ? buildWorkflowGreeting(entryContext) : undefined);
+      || (entryContext?.module ? buildWorkflowGreeting(entryContext, t) : undefined);
     if (initialMsg && !initialMessageSentRef.current) {
       initialMessageSentRef.current = true;
       // 延迟发送，等待组件完全挂载
@@ -668,8 +710,8 @@ function AIChatScreenContent() {
   // 流式状态文本（显示处理进度）
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
   useEffect(() => {
-    setShowSlowLoading(streamStatus === '正在处理');
-  }, [streamStatus]);
+    setShowSlowLoading(streamStatus === t('aiChat.statusProcessing'));
+  }, [streamStatus, t]);
 
   // 处理建议选项点击
   const handleSuggestedActionClick = async (action: SuggestedAction, messageId: string) => {
@@ -753,12 +795,12 @@ function AIChatScreenContent() {
       setIsLoading(true);
       setStreamStatus(null);
       slowTimer = setTimeout(() => {
-        if (isCurrentStream()) setStreamStatus('正在处理');
+        if (isCurrentStream()) setStreamStatus(t('aiChat.statusProcessing'));
       }, 3000);
       timeoutTimer = setTimeout(() => {
         if (isCurrentStream()) {
           setMessages((prev) => prev.map((msg) => msg.id === assistantMessageId
-            ? { ...msg, content: '这次没处理完，请再说一遍。没有执行任何写操作，写操作都要先经过确认卡。', isLoading: false, error: true }
+            ? { ...msg, content: t('aiChat.sendTimeout'), isLoading: false, error: true }
             : msg));
           setStreamStatus(null);
           setIsLoading(false);
@@ -791,7 +833,7 @@ function AIChatScreenContent() {
 
       const factoryId = currentFactoryId;
       if (!factoryId) {
-        throw new Error('当前账号缺少工厂标识，请重新登录');
+        throw new Error(t('aiChat.missingFactoryId'));
       }
       const callbacks: IntentSSECallbacks = {
         isCurrentRequest: isCurrentStream,
@@ -807,7 +849,7 @@ function AIChatScreenContent() {
 
         onCacheHit: (data) => {
           if (!isCurrentStream()) return;
-          setStreamStatus('命中缓存，快速响应...');
+          setStreamStatus(t('aiChat.statusCacheHit'));
           console.log('[AI Stream] Cache hit:', data.cacheType, data.latencyMs + 'ms');
         },
 
@@ -824,7 +866,7 @@ function AIChatScreenContent() {
 
         onIntentRecognized: (data) => {
           if (!isCurrentStream()) return;
-          setStreamStatus(`识别到: ${data.intentName}`);
+          setStreamStatus(t('aiChat.statusIntentRecognized', { intentName: data.intentName }));
           console.log('[AI Stream] Intent:', data.intentCode, data.confidence);
           // 更新消息的意图信息
           setMessages((prev) =>
@@ -838,7 +880,7 @@ function AIChatScreenContent() {
 
         onExecuting: (intentName) => {
           if (!isCurrentStream()) return;
-          setStreamStatus(`正在执行: ${intentName}...`);
+          setStreamStatus(t('aiChat.statusExecuting', { intentName }));
           console.log('[AI Stream] Executing:', intentName);
         },
 
@@ -942,9 +984,9 @@ function AIChatScreenContent() {
           if (result.actionCode === 'REDIRECT_TO_PLAN_FORM' || result.redirectAction === 'REDIRECT_TO_PLAN_FORM') {
             const params = (result.collectedParams || result.params || {}) as Record<string, unknown>;
             suggestedActions = [{
-              label: '前往创建生产计划',
+              label: t('aiChat.redirectToPlanFormLabel'),
               value: 'REDIRECT_TO_PLAN_FORM',
-              description: '使用AI收集的参数预填表单',
+              description: t('aiChat.redirectToPlanFormDesc'),
               params,
             }];
           }
@@ -1003,8 +1045,8 @@ function AIChatScreenContent() {
           }
 
           if (needMoreInfoQuestions.length > 0) {
-            const tail = suggestedActions.length > 0 ? '请直接告诉我，或点击下方选项。' : '请直接告诉我。';
-            replyMessage = `为了完成操作，还需要以下信息：\n\n${needMoreInfoQuestions.map((q, i) => `${i + 1}. ${q}`).join('\n')}\n\n${tail}`;
+            const tail = suggestedActions.length > 0 ? t('aiChat.needMoreInfoTailWithOptions') : t('aiChat.needMoreInfoTail');
+            replyMessage = `${t('aiChat.needMoreInfoHeader')}\n\n${needMoreInfoQuestions.map((q, i) => `${i + 1}. ${q}`).join('\n')}\n\n${tail}`;
             streamedContent = replyMessage;
           }
 
@@ -1066,7 +1108,7 @@ function AIChatScreenContent() {
             const status = (resultData as Record<string, unknown>).status as string | undefined;
             const isWrite = category === 'DATA_OPERATION' || category === 'WRITE';
             if (isWrite && status === 'SUCCESS') {
-              const msg = (resultData as Record<string, unknown>).message as string || '操作成功';
+              const msg = (resultData as Record<string, unknown>).message as string || t('aiChat.writeSuccessFallback');
               feedbackSounds.onWriteSuccess(msg, userRole);
             } else if (status === 'NEED_MORE_INFO') {
               feedbackSounds.onNeedMoreInfo(userRole);
@@ -1085,9 +1127,9 @@ function AIChatScreenContent() {
                     degradedNotice: readDegradedNotice(availability) ?? readDegradedNotice(resultData),
                     content: (() => {
                       const raw = message || '';
-                      if (/timeout|aborted|abort|超时/i.test(raw)) return '这次没处理完，请再说一遍。没有执行任何写操作，写操作都要先经过确认卡。';
-                      if (/factory|工厂标识/i.test(raw)) return '当前账号没有关联工厂，请重新登录后再试。';
-                      return '这次没有处理成功，请检查网络后再试。没有执行任何写操作。';
+                      if (/timeout|aborted|abort|超时/i.test(raw)) return t('aiChat.sendTimeout');
+                      if (/factory|工厂标识/i.test(raw)) return t('aiChat.noFactoryAccount');
+                      return t('aiChat.sendFailedNoWrite');
                     })(),
                     isLoading: false,
                     error: true,
@@ -1139,10 +1181,10 @@ function AIChatScreenContent() {
         // 无内容时显示错误
         const rawError = error instanceof Error ? error.message : '';
         const errorMessage = /timeout|aborted|abort|超时/i.test(rawError)
-          ? '这次没处理完，请再说一遍。没有执行任何写操作，写操作都要先经过确认卡。'
+          ? t('aiChat.sendTimeout')
           : (/factory|工厂标识/i.test(rawError)
-            ? '当前账号没有关联工厂，请重新登录后再试。'
-            : '这次没有处理成功，请检查网络后再试。没有执行任何写操作。');
+            ? t('aiChat.noFactoryAccount')
+            : t('aiChat.sendFailedNoWrite'));
         setMessages((prev) =>
           prev.map((msg) =>
             msg.id === assistantMessageId
@@ -1328,15 +1370,15 @@ function AIChatScreenContent() {
   // 渲染消息
   const handleCopyMessage = useCallback((message: Message) => {
     if (!message.content || message.isLoading) return;
-    appAlert('复制消息', '要把这条消息复制到剪贴板吗？', [
-      { text: '取消', style: 'cancel' },
-      { text: '复制', onPress: () => {
+    appAlert(t('aiChat.copyTitle'), t('aiChat.copyMessage'), [
+      { text: t('aiChat.cancel'), style: 'cancel' },
+      { text: t('aiChat.copyAction'), onPress: () => {
         void import('expo-clipboard')
           .then(({ setStringAsync }) => setStringAsync(message.content))
-          .catch(() => appAlert('复制失败', '暂时无法复制，请稍后重试。'));
+          .catch(() => appAlert(t('aiChat.copyFailedTitle'), t('aiChat.copyFailedMessage')));
       } },
     ]);
-  }, []);
+  }, [t]);
 
   const renderMessage = (message: Message) => {
     const isUser = message.role === 'user';
@@ -1347,7 +1389,7 @@ function AIChatScreenContent() {
         <View key={message.id} style={styles.assistantMessageRow}>
           <View testID="ai-chat-assistant-body" style={styles.aiMessageContainer}>
             <Text variant="bodyLarge" style={[styles.loadingText, tone.muted]}>
-              {showSlowLoading ? '正在处理' : '正在理解你的话…'}
+              {showSlowLoading ? t('aiChat.statusProcessing') : t('aiChat.statusUnderstanding')}
             </Text>
             <LoadingSkeleton barStyle={tone.loadingSkeleton} />
           </View>
@@ -1421,12 +1463,12 @@ function AIChatScreenContent() {
                 <TouchableOpacity
                   testID="ai-chat-retry"
                   accessibilityRole="button"
-                  accessibilityLabel="再试一次"
+                  accessibilityLabel={t('aiChat.retry')}
                   style={[styles.retryButton, tone.retryButton]}
                   onPress={() => { void handleSend(message.userQuestion); }}
                   disabled={isLoading}
                 >
-                  <Text variant="labelLarge" style={tone.retryText}>再试一次</Text>
+                  <Text variant="labelLarge" style={tone.retryText}>{t('aiChat.retry')}</Text>
                 </TouchableOpacity>
               ) : null}
             </View>

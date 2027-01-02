@@ -1206,7 +1206,99 @@
       "dnaMismatchIntent": "In quale bovino il confronto del DNA non coincide?",
       "earTag": "Identificare da foto",
       "earTagDesc": "Fotografare la marca auricolare per verificarla"
-    }
+    },
+    "workflowModule": {
+      "sales": "Ordini di vendita",
+      "purchase": "Ordini di acquisto",
+      "production": "Piani di produzione",
+      "finance": "Finanza",
+      "inventory": "Inventario"
+    },
+    "workflowNode": {
+      "pending": "In attesa",
+      "in_progress": "In corso",
+      "done": "Completato"
+    },
+    "workflowGreetingWithNode": "Mostrami gli elementi di {{module}} in stato \"{{node}}\"",
+    "workflowGreeting": "Dammi una panoramica del flusso di lavoro per {{module}}",
+    "scenes": {
+      "PRODUCTION_PLAN": {
+        "q1": "Crea piano di produzione",
+        "q2": "Cerca lotti di produzione",
+        "q3": "Vedi avanzamento pianificazione",
+        "q4": "Analisi efficienza produttiva"
+      },
+      "WORK_REPORT": {
+        "q1": "Report produzione di oggi",
+        "q2": "Cerca lotti di produzione",
+        "q3": "Stato presenze operai",
+        "q4": "Statistiche produzione"
+      },
+      "QUALITY_CHECK": {
+        "q1": "Vedi attività di controllo qualità",
+        "q2": "Analisi dati qualità",
+        "q3": "Lotti non conformi",
+        "q4": "Cerca standard qualità"
+      },
+      "SHIPMENT": {
+        "q1": "Cerca registri spedizioni",
+        "q2": "Crea ordine di spedizione",
+        "q3": "Tracciamento logistica",
+        "q4": "Statistiche spedizioni"
+      },
+      "MATERIAL": {
+        "q1": "Cerca scorte materie prime",
+        "q2": "Registri ingresso materiali",
+        "q3": "Avvisi inventario",
+        "q4": "Cerca fornitori"
+      },
+      "PURCHASE": {
+        "q1": "Crea ordine di acquisto",
+        "q2": "Cerca registri acquisti",
+        "q3": "Preventivi fornitori",
+        "q4": "Statistiche acquisti"
+      },
+      "EQUIPMENT": {
+        "q1": "Segnala riparazione attrezzatura",
+        "q2": "Verifica stato attrezzature",
+        "q3": "Registri manutenzione",
+        "q4": "Statistiche funzionamento"
+      },
+      "ATTENDANCE": {
+        "q1": "Stato presenze di oggi",
+        "q2": "Riepilogo presenze personale",
+        "q3": "Approvazione permessi",
+        "q4": "Cerca turni"
+      }
+    },
+    "executingTitle": "Operazione in corso",
+    "executingMessage": "Attendi il completamento dell’operazione corrente prima di avviare una nuova chat.",
+    "newConvConfirmTitle": "Avviare una nuova chat?",
+    "newConvConfirmMessage": "È presente una scheda azione non confermata. Scartandola non verrà eseguita alcuna scrittura.",
+    "keepCurrent": "Mantieni",
+    "discardAndStart": "Scarta e avvia",
+    "newConversation": "Nuova chat",
+    "statusProcessing": "Elaborazione in corso",
+    "statusUnderstanding": "Sto comprendendo la tua richiesta…",
+    "statusCacheHit": "Risposta rapida dalla cache...",
+    "statusIntentRecognized": "Riconosciuto: {{intentName}}",
+    "statusExecuting": "Esecuzione: {{intentName}}...",
+    "sendTimeout": "Richiesta scaduta. Riprova. Nessuna scrittura eseguita: le modifiche richiedono conferma.",
+    "missingFactoryId": "Account privo di ID stabilimento. Effettua di nuovo l’accesso.",
+    "noFactoryAccount": "Account non associato a uno stabilimento. Accedi di nuovo e riprova.",
+    "sendFailedNoWrite": "Operazione non riuscita. Controlla la rete e riprova. Nessuna scrittura eseguita.",
+    "redirectToPlanFormLabel": "Vai a Crea piano di produzione",
+    "redirectToPlanFormDesc": "Precompila il modulo con i parametri raccolti dall’AI",
+    "needMoreInfoHeader": "Per completare l’operazione servono queste informazioni:",
+    "needMoreInfoTailWithOptions": "Scrivimelo direttamente oppure tocca una delle opzioni sotto.",
+    "needMoreInfoTail": "Scrivimelo direttamente.",
+    "writeSuccessFallback": "Operazione riuscita",
+    "copyTitle": "Copia messaggio",
+    "copyMessage": "Copiare questo messaggio negli appunti?",
+    "copyAction": "Copia",
+    "copyFailedTitle": "Copia non riuscita",
+    "copyFailedMessage": "Impossibile copiare al momento. Riprova più tardi.",
+    "retry": "Riprova"
   },
   "aiReport": {
     "title": "Report di analisi AI",
@@ -1589,5 +1681,51 @@
     "sectionPresets": "Scegli uno stile predefinito",
     "sectionCommands": "Comandi rapidi",
     "inputPlaceholder": "Descrivi il layout che desideri..."
+  },
+  "homeLayoutEditor": {
+    "tabs": {
+      "default": "Predefinito",
+      "morning": "Mattina",
+      "morningRange": "6:00-12:00",
+      "afternoon": "Pomeriggio",
+      "afternoonRange": "12:00-18:00",
+      "evening": "Sera",
+      "eveningRange": "18:00-24:00"
+    },
+    "alerts": {
+      "discardTitle": "Scartare le modifiche?",
+      "discardMessage": "Hai modifiche non salvate. Vuoi davvero uscire?",
+      "continueEditing": "Continua a modificare",
+      "discardChanges": "Scarta modifiche",
+      "applySuccessTitle": "Applicato",
+      "applySuccessMessage": "Layout generato da AI applicato. Ricorda di salvare!",
+      "resetTitle": "Ripristina layout",
+      "resetMessage": "Ripristinare il layout predefinito? Tutte le personalizzazioni andranno perse.",
+      "cancel": "Annulla",
+      "reset": "Ripristina",
+      "errorTitle": "Errore",
+      "factoryMissing": "Impossibile recuperare i dati dello stabilimento",
+      "saveSuccessTitle": "Salvato",
+      "saveSuccessMessage": "Layout salvato come bozza",
+      "saveFailed": "Salvataggio non riuscito",
+      "needSaveTitle": "Salvataggio richiesto",
+      "needSaveMessage": "Salva le modifiche correnti prima di pubblicare. Continuare?",
+      "saveAndPublish": "Salva e pubblica",
+      "publishSuccessTitle": "Pubblicato",
+      "publishSuccessMessage": "Layout pubblicato. Gli utenti ora vedono il nuovo layout!",
+      "operationFailed": "Operazione non riuscita",
+      "publishFailed": "Pubblicazione non riuscita"
+    },
+    "title": "Editor layout home",
+    "unsaved": "Non salvato",
+    "published": "Pubblicato",
+    "timeSlotHint": "Layout per fascia oraria disabilitato. Attivalo nelle impostazioni.",
+    "loading": "Caricamento layout...",
+    "retry": "Riprova",
+    "aiAssistant": "Assistente AI",
+    "undo": "Annulla azione",
+    "redo": "Ripeti",
+    "saveDraft": "Salva bozza",
+    "publishLayout": "Pubblica layout"
   }
 }

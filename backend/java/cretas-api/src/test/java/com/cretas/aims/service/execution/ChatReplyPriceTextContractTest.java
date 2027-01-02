@@ -376,7 +376,15 @@ class ChatReplyPriceTextContractTest {
                         assertThat(response.getFormattedText()).as("%s %s", language, role).isEqualTo(original);
                         assertThat(original).contains("847", "kg", "37", "29");
                     } else if (role.equals("finance_manager")) {
-                        assertThat(response.getFormattedText()).isEqualTo(original).contains("¥-3.00", "设备¥2.00");
+                        String equipment = switch (language) {
+                            case "en-US" -> "Equipment ¥2.00";
+                            case "it-IT" -> "Attrezzature ¥2.00";
+                            default -> "设备¥2.00";
+                        };
+                        assertThat(response.getFormattedText()).isEqualTo(original).contains("¥-3.00", equipment);
+                        if (!"zh-CN".equals(language)) {
+                            assertThat(response.getFormattedText()).doesNotContainPattern("\\p{IsHan}");
+                        }
                     } else {
                         assertThat(response.getFormattedText()).isNotBlank();
                         assertThat(innerData(response).get("equipmentCost")).isNull();

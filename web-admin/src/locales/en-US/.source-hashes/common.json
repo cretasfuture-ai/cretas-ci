@@ -1626,5 +1626,16 @@
   "common.bizHub.cost.yieldHint": "e769937087da12a25fd08fd1c26534ab2030895eddf097fa94e88fbbd61e4c81",
   "common.bizHub.cost.emptyRange": "694018cd571733da30e74dd48734709ce6f9b77788ff27ee01e40a77f49d9605",
   "common.bizHub.cost.emptyBreakdown": "a008f62007ea232b47ee235024ddc7a81dedffd2e4f7d3fa799e2f44d8ec53ca",
-  "common.chartExplorer.unknownUnit": "0b3bbce2914f0ca357f1f2456ada66fdb0d215a56d7b9cd2f2dd41ce103a25f5"
+  "common.chartExplorer.unknownUnit": "0b3bbce2914f0ca357f1f2456ada66fdb0d215a56d7b9cd2f2dd41ce103a25f5",
+  "common.chartExplorer.filters": "b5f15473fdc0fefe54938ded6af1586874e43b8b6012627bf5fb325f75912cc3",
+  "common.chartExplorer.smartAnalysis": "db519dbfde577b09e304cf33fa1e8a0121cbbfa976b4eb19069425c180ad8bca",
+  "common.chartExplorer.aiCopilot": "4ca38d60354ef8c8b8f79611e41a9bc389b5f6c2b53dac63b3c4233ffa87132b",
+  "common.chartExplorer.aiEmptyHint": "d896c934c69e14d936f1c3f2371a8b3eed8ead752213592d0d315c488bc5ad3c",
+  "common.chartExplorer.restoreView": "b6b4a5091556474a92e7e4be0318b03b941e5e70181886e4c013d69e163f9d9c",
+  "common.chartExplorer.changed": "434203a723b4614e84218b11aba23aa89a032b5438ea2c7d74c8e13abba6c1ee",
+  "common.chartExplorer.stageParse": "1bfef7626c3db13d00e2fad6a441c88d3d5212f1929dfb08767a9c3198cca862",
+  "common.chartExplorer.stageValidate": "2315b354128805e41924e3e13886952b9786896d188571d0fbba78bd3849e923",
+  "common.chartExplorer.stageRender": "8bab7dc92990372238f02c1ddbe1ba2f3fd58a8801723fc478cd2bf4efb7e33b",
+  "common.chartExplorer.highlightHint": "57c0d8caba8c42c7686a0bbd5f51cc40f941276317ef66eb4d3e3d6ca418e407",
+  "common.chartExplorer.send": "edecf0ae6e5144f9e297af730f9f6ce2ac17914f3368e72ead50c22aacd15db6"
 }

@@ -3610,5 +3610,16 @@
   "common.bizHub.cost.yieldHint": "Production reporting must include the actual output quantity for at least two days.",
   "common.bizHub.cost.emptyRange": "No costs in this period. Add material and labor costs during production reporting.",
   "common.bizHub.cost.emptyBreakdown": "No breakdown available. Individual costs may be missing from production reporting.",
-  "common.chartExplorer.unknownUnit": "Unspecified unit"
+  "common.chartExplorer.unknownUnit": "Unspecified unit",
+  "common.chartExplorer.filters": "Filters",
+  "common.chartExplorer.smartAnalysis": "Smart analysis",
+  "common.chartExplorer.aiCopilot": "AI chart copilot",
+  "common.chartExplorer.aiEmptyHint": "Ask for dimensions, metrics or comparisons — follow-ups edit the current view incrementally.",
+  "common.chartExplorer.restoreView": "Restore view",
+  "common.chartExplorer.changed": "Updated",
+  "common.chartExplorer.stageParse": "Understanding",
+  "common.chartExplorer.stageValidate": "Validating",
+  "common.chartExplorer.stageRender": "Building chart",
+  "common.chartExplorer.highlightHint": "Hover to highlight, click for details",
+  "common.chartExplorer.send": "Send"
 }
